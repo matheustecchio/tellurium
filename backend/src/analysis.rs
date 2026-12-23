@@ -1,6 +1,7 @@
 use crate::dto::{Analysis, AnalysisRequest, Story};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+mod budget;
 mod credentials;
 mod external;
 mod local;
@@ -42,12 +43,14 @@ pub enum ProviderError {
     Conflict,
     Disabled,
     Policy,
+    Limited,
     Unavailable,
     Response,
 }
 impl ProviderError {
     pub fn status(&self) -> u16 {
         match self {
+            Self::Limited => 429,
             Self::Invalid | Self::Consent => 400,
             Self::Conflict => 409,
             Self::Disabled | Self::Policy => 403,
@@ -61,6 +64,7 @@ impl ProviderError {
             Self::Conflict => "analysis_changed",
             Self::Disabled => "provider_disabled",
             Self::Policy => "source_policy",
+            Self::Limited => "rate_limited",
             Self::Unavailable => "provider_unavailable",
             Self::Response => "invalid_provider_response",
         }
@@ -72,6 +76,7 @@ impl ProviderError {
             Self::Conflict => "Refresh the story and provider configuration",
             Self::Disabled => "Provider is not enabled",
             Self::Policy => "Source policy forbids model use",
+            Self::Limited => "Too many analysis requests. Try again later.",
             Self::Unavailable => "Provider temporarily unavailable",
             Self::Response => "Provider returned an unsupported interpretation",
         }
@@ -180,6 +185,7 @@ async fn analyze_with(
         config,
     )
     .await?;
+    budget::reserve_external(pool, reader.ok_or(ProviderError::Disabled)?).await?;
     external::interpret(config, &settings.model, &key, story, request, lang).await
 }
 fn validate(story: &Story, request: &AnalysisRequest, lang: &str) -> Result<(), ProviderError> {

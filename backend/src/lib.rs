@@ -4,3 +4,7 @@ pub mod db;
 pub mod dto;
 pub mod ingestion;
 pub mod seed;
+
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+pub(crate) mod test_db;

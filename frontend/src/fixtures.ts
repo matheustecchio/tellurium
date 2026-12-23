@@ -1,0 +1,65 @@
+import type { Story } from "./api";
+export const storyFixture: Story = {
+  id: "route-24",
+  topic: "transport",
+  title: "Route 24 departure moves to 08:35",
+  summary:
+    "The morning service from Harbour Square to Northbank will leave 20 minutes later.",
+  updated_at: "2026-03-16T19:05:00Z",
+  event_at: "2026-03-17T08:35:00Z",
+  revision: 2,
+  read_revision: 1,
+  unread_count: 1,
+  source_count: 2,
+  bookmarked: false,
+  context:
+    "The departure applies to the 17 March morning service. Arrival time has not been established.",
+  timeline: [
+    {
+      revision: 2,
+      title: "Departure revised",
+      detail: "Harbour Transit revises the departure.",
+      status: "confirmed",
+      previous_value: "08:15",
+      new_value: "08:35",
+      evidence_id: "change",
+      occurred_at: "2026-03-16T19:05:00Z",
+    },
+    {
+      revision: 1,
+      title: "Timetable announced",
+      detail: "The initial departure is published.",
+      status: "confirmed",
+      previous_value: null,
+      new_value: "08:15",
+      evidence_id: "initial",
+      occurred_at: "2026-03-16T06:30:00Z",
+    },
+  ],
+  sources: [
+    {
+      id: "change",
+      publisher: "Harbour Transit",
+      title: "Revised timetable bulletin",
+      url: "/api/v1/evidence/change",
+      published_at: "2026-03-16T19:05:00Z",
+      attribution: "Fictional local evidence for the timetable scenario.",
+    },
+    {
+      id: "initial",
+      publisher: "Harbour Transit",
+      title: "Initial timetable bulletin",
+      url: "/api/v1/evidence/initial",
+      published_at: "2026-03-16T06:30:00Z",
+      attribution: "Fictional initial reporting.",
+    },
+    {
+      id: "duplicate",
+      publisher: "Northbank Bulletin",
+      title: "Independent departure confirmation",
+      url: "/api/v1/evidence/duplicate",
+      published_at: "2026-03-16T18:30:00Z",
+      attribution: "Fictional independent confirmation.",
+    },
+  ],
+};

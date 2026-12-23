@@ -7,7 +7,7 @@ async fn main() {
     }
 }
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
-    for name in ["SESSION_SECURE", "ALLOW_LIVE_SOURCES"] {
+    for name in ["SESSION_SECURE", "ALLOW_LIVE_SOURCES", "ALLOW_EXTERNAL_AI"] {
         match std::env::var(name) {
             Ok(value) if !matches!(value.as_str(), "true" | "false") => {
                 return Err("invalid boolean configuration".into());

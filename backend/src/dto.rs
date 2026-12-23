@@ -60,7 +60,9 @@ pub struct AnalysisRequest {
 pub struct Analysis {
     pub provider: String,
     pub model: String,
+    pub reporting: String,
     pub text: String,
+    pub question: Option<String>,
     pub evidence_ids: Vec<String>,
     pub used_context: bool,
 }

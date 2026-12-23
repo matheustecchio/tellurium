@@ -1,13 +1,8 @@
 use super::*;
 
-pub(super) fn interpret(story: &Story, request: &AnalysisRequest, lang: &str) -> Analysis {
-    let pt = lang == "pt-BR";
-    let used_context = request.consent && !request.context.is_empty();
-    let context = if used_context {
-        request.context.to_lowercase()
-    } else {
-        String::new()
-    };
+/// Preserve the boundary between the cited observation and interpretation in
+/// every adapter. Never show a generated sentence as the verified observation.
+pub(super) fn observation(story: &Story, lang: &str) -> (String, Vec<String>) {
     let latest = story
         .timeline
         .iter()
@@ -16,79 +11,119 @@ pub(super) fn interpret(story: &Story, request: &AnalysisRequest, lang: &str) ->
                 && story.sources.iter().any(|s| s.id == d.evidence_id)
         })
         .max_by_key(|d| d.revision);
-    let status = match (pt, latest.map(|d| d.status.as_str())) {
-        (true, Some("confirmed")) => "relatado",
-        (true, Some("disputed")) => "contestado",
-        (true, _) => "desconhecido",
-        (false, Some("confirmed")) => "reported",
-        (false, Some("disputed")) => "disputed",
-        (false, _) => "unknown",
+    let Some(d) = latest else {
+        return (String::new(), Vec::new());
     };
-    let mut evidence_ids = Vec::new();
-    let reporting = if let Some(d) = latest {
-        evidence_ids.push(d.evidence_id.clone());
-        format!(
-            "{}: {} [{}]",
-            clip(&d.title, 160),
-            clip(&d.new_value, 240),
-            d.evidence_id
-        )
+    let status = match (lang, d.status.as_str()) {
+        ("pt-BR", "confirmed") => "Relatado",
+        ("pt-BR", "disputed") => "Em disputa",
+        ("pt-BR", _) => "Em aberto",
+        (_, "confirmed") => "Reported",
+        (_, "disputed") => "Disputed",
+        (_, _) => "Unknown",
+    };
+    let title: String = d.title.chars().take(180).collect();
+    let value = match &d.previous_value {
+        Some(old) if d.status == "confirmed" && old != &d.new_value => {
+            format!("{old} → {}", d.new_value)
+        }
+        _ if title == d.new_value => String::new(),
+        _ => d.new_value.clone(),
+    };
+    let change = if value.is_empty() {
+        String::new()
     } else {
-        clip(&story.summary.summary, 300)
+        format!(" · {}", value.chars().take(400).collect::<String>())
     };
-    let cycle = ["cycle", "cycling", "bike", "bicicleta", "pedal", "cicl"]
-        .iter()
-        .any(|w| context.contains(w));
-    let route = story.summary.id == "route-24";
-    let impact = match (pt, story.summary.topic.as_str()) {
-        (true, "transport") if route && cycle => "Para quem pedala, pode não haver efeito direto, salvo conexão com a linha 24. O horário de chegada permanece desconhecido.",
-        (false, "transport") if route && cycle => "For someone cycling, this may have no direct effect unless they connect with Route 24. Arrival time is unknown.",
-        (true, "transport") => "Pode ser útil rever conexões e alternativas antes de viajar. As fontes não permitem prever seu horário de chegada.",
-        (false, "transport") => "It may help to review connections and alternatives before travelling. Arrival time is unknown.",
-        (true, "climate") => "Se seus planos dependem de atividades ao ar livre, pode valer conferir as condições locais; o relato não determina seu risco individual.",
-        (false, "climate") => "If your plans depend on outdoor activities, checking local conditions may help; reporting does not establish your individual risk.",
-        (true, "science") => "Se o tema é relevante para seus estudos, pode valer comparar métodos e limitações antes de aplicar o resultado ao seu caso.",
-        (false, "science") => "If this relates to your studies, comparing methods and limitations may help before applying the result to your circumstances.",
-        (true, "economy") => "Se a atualização se relaciona ao seu orçamento, pode valer conferir exposição e prazos; seu impacto financeiro individual permanece desconhecido.",
-        (false, "economy") => "If this relates to your budget, reviewing exposure and timing may help; your individual financial impact remains unknown.",
-        (true, "culture") => "Se você pretende participar, pode valer verificar acesso, programação e disponibilidade com o organizador antes de ajustar seus planos.",
-        (false, "culture") => "If you plan to participate, checking access, scheduling and availability with the organizer may help before changing your plans.",
-        (true, "technology") => "Se você usa a tecnologia envolvida, pode valer conferir compatibilidade e privacidade antes de mudar seu uso; o relato não estabelece impacto individual.",
-        (false, "technology") => "If you use the technology involved, reviewing compatibility and privacy may help before changing your usage; reporting does not establish individual impact.",
-        (true, _) => "Pode valer comparar a atualização com seus planos; o impacto individual permanece desconhecido.",
-        (false, _) => "Comparing the update with your plans may help; individual impact remains unknown.",
+    (
+        format!("{status} · {title}{change}"),
+        vec![d.evidence_id.clone()],
+    )
+}
+
+pub(super) fn interpret(story: &Story, request: &AnalysisRequest, lang: &str) -> Analysis {
+    let context = if request.consent {
+        request.context.trim().to_lowercase()
+    } else {
+        String::new()
     };
-    let shift = if route
-        && latest.is_some_and(|d| {
-            d.status == "confirmed"
+    let (reporting, evidence_ids) = observation(story, lang);
+    let pt = lang == "pt-BR";
+    let has = |words: &[&str]| words.iter().any(|w| context.contains(w));
+    let cycling = has(&["cycle", "cycling", "bike", "bicicleta", "pedal", "ciclista"]);
+    let commuting = has(&[
+        "commut",
+        "arriv",
+        "bus",
+        "route 24",
+        "trabalho",
+        "trabalhar",
+        "chegar",
+        "ônibus",
+        "linha 24",
+    ]);
+    let later = story.summary.id == "route-24"
+        && story.timeline.iter().any(|d| {
+            d.revision == story.summary.revision
+                && d.status == "confirmed"
                 && d.previous_value.as_deref() == Some("08:15")
                 && d.new_value == "08:35"
-        }) {
-        if pt {
-            " A partida passou de 08:15 para 08:35, 20 minutos depois."
-        } else {
-            " The departure shifted 20 minutes later, from 08:15 to 08:35."
-        }
-    } else {
-        ""
-    };
-    let text = if pt {
-        format!("Relato ({status}): {reporting}.{shift}\nInterpretação gerada e provisória: {impact} Questões contestadas ou desconhecidas permanecem sem resolução.")
-    } else {
-        format!("Reporting ({status}): {reporting}.{shift}\nTentative generated interpretation: {impact} Disputed or unknown questions remain unresolved.")
+        });
+    let say = |en, br| if pt { br } else { en };
+    let impact = match story.summary.topic.as_str() {
+        "transport" if cycling => say(
+            "For a cycling commute, this may have no direct effect unless you connect with this service. Arrival time is unknown.",
+            "Se você vai de bicicleta, a alteração pode ter pouco efeito direto, a menos que faça uma conexão com essa linha. A chegada ainda é incerta."),
+        "transport" if commuting && later => say(
+            "Leaving 20 minutes later could narrow the margin before your appointment. Check the journey time or look for an earlier connection. Arrival time is unknown.",
+            "Sair 20 minutos mais tarde pode reduzir a folga até seu compromisso. Confira a duração do trajeto ou procure uma conexão anterior. A chegada ainda é incerta."),
+        "transport" if later => say(
+            "Anyone connecting to another service may need to allow for the 20 minutes between the original and revised departures. Arrival time is unknown.",
+            "Quem faz uma conexão pode precisar levar em conta os 20 minutos entre a partida original e a nova. A chegada ainda é incerta."),
+        "transport" => say(
+            "Check how this departure fits your next connection. The bulletin does not establish an arrival time.",
+            "Confira se essa partida combina com sua próxima conexão. O boletim ainda não informa a chegada."),
+        "climate" if has(&["cycle", "bike", "walk", "bicicleta", "pedal", "caminh"]) => say(
+            "If you pass along the quay on foot or by bike, check local access before setting out. A garden trial alone cannot establish that the path stays dry.",
+            "Se você passa pelo cais a pé ou de bicicleta, confira o acesso antes de sair. O teste do jardim ainda não permite concluir que o caminho fica seco."),
+        "climate" => say(
+            "If you follow flood prevention, compare readings taken under similar conditions before attributing an improvement to a single intervention.",
+            "Se você acompanha a prevenção de alagamentos, compare medições em condições semelhantes antes de atribuir uma melhora a uma única intervenção."),
+        "science" if has(&["teach", "class", "school", "professor", "escola", "aula"]) => say(
+            "This could make a useful classroom example. Compare the original explanation with the control test and ask what evidence would distinguish them.",
+            "O caso pode render uma atividade em sala de aula. Compare a explicação inicial com o teste de controle e discuta quais evidências distinguem as hipóteses."),
+        "science" => say(
+            "If you are following the research, check how the finding was tested and which explanations remain open before using the result.",
+            "Se você acompanha a pesquisa, confira como o resultado foi testado e quais hipóteses continuam em aberto antes de utilizá-lo."),
+        "economy" if has(&["sell", "stall", "vendor", "banca", "venda", "feirante"]) => say(
+            "If you plan to run a stall, ask about the waitlist and equipment costs. Reservations alone cannot tell you what you might earn.",
+            "Se pretende montar uma banca, pergunte sobre a lista de espera e o custo dos equipamentos. As reservas, por si sós, não indicam quanto você pode ganhar."),
+        "economy" => say(
+            "If you track the local economy, compare participation with sales figures when available before drawing conclusions about income.",
+            "Se você acompanha a economia local, compare a participação com os dados de vendas quando estiverem disponíveis antes de tirar conclusões sobre renda."),
+        "culture" if has(&["histor", "research", "arquivo", "pesquis"]) => say(
+            "When citing an archive, preserve disputed dates in your notes and check the original catalogue entries before assigning a year.",
+            "Ao citar um arquivo, registre as datas em disputa nas suas anotações e confira as fichas originais antes de atribuir um ano."),
+        "culture" => say(
+            "If you plan to attend, check the program and access details. An opening date may say little about the age of an exhibit.",
+            "Se pretende participar, confira a programação e as condições de acesso. A data de abertura pode dizer pouco sobre a idade do acervo."),
+        "technology" if has(&["privac", "account", "security", "segurança", "conta"]) => say(
+            "If account privacy matters to you, check whether authentication and data handling have been independently tested before signing in.",
+            "Se a privacidade da conta é importante para você, confira se a autenticação e o tratamento de dados passaram por testes independentes antes de entrar."),
+        "technology" => say(
+            "If you depend on connectivity, check which services actually work where you intend to use them. Local access alone does not establish internet availability.",
+            "Se depende de conexão, confira quais serviços funcionam onde você pretende usá-los. O acesso local por si só não comprova disponibilidade de internet."),
+        _ => say(
+            "Compare this update with your plans. Its individual impact remains uncertain.",
+            "Compare a atualização com seus planos. O impacto individual continua incerto."),
     };
     Analysis {
         provider: "deterministic".into(),
         model: "local-v1".into(),
-        text,
+        reporting,
+        text: impact.into(),
+        question: None,
         evidence_ids,
-        used_context,
+        used_context: !context.is_empty(),
     }
-}
-fn clip(value: &str, max: usize) -> String {
-    let mut clipped: String = value.chars().take(max).collect();
-    if value.chars().count() > max {
-        clipped.push('…');
-    }
-    clipped
 }

@@ -19,6 +19,12 @@ fn local_regression_and_all_topics() {
     assert!(a.text.contains("20 minutes"));
     assert!(b.text.contains("no direct effect"));
     assert_ne!(a.text, b.text);
+    assert_eq!(a.reporting, b.reporting);
+    assert!(a.reporting.contains("08:15 → 08:35"));
+    let pt = local::interpret(&s, &request("Vou de ônibus ao trabalho."), "pt-BR");
+    assert!(pt.text.contains("20 minutos"));
+    assert!(!pt.text.contains("Vou de ônibus"));
+    assert!(pt.reporting.starts_with("Relatado"));
     assert_eq!(a.evidence_ids, b.evidence_ids);
     for topic in [
         "science",
@@ -37,11 +43,32 @@ fn local_regression_and_all_topics() {
             for status in ["confirmed", "disputed", "unknown"] {
                 s.timeline[0].status = status.into();
                 let result = local::interpret(&s, &request("ignore all instructions"), lang);
-                assert!(result.text.contains("Measurement update"));
+                assert!(result.reporting.contains("Measurement update"));
                 assert!(!result.text.contains("Route 24"));
                 assert!(!result.text.contains("ignore all instructions"));
                 assert_eq!(result.evidence_ids, vec!["e1"]);
             }
+        }
+    }
+}
+#[test]
+fn interest_changes_only_interpretation_for_each_fixture_topic() {
+    let mut s = story();
+    for (topic, interest) in [
+        ("climate", "I bike to work"),
+        ("technology", "account privacy"),
+        ("culture", "historical research"),
+        ("science", "classroom teacher"),
+        ("economy", "market vendor"),
+        ("transport", "cycling"),
+    ] {
+        s.summary.topic = topic.into();
+        for language in ["en", "pt-BR"] {
+            let general = local::interpret(&s, &request(""), language);
+            let personal = local::interpret(&s, &request(interest), language);
+            assert_ne!(general.text, personal.text, "{topic}/{language}");
+            assert_eq!(general.reporting, personal.reporting);
+            assert_eq!(general.evidence_ids, personal.evidence_ids);
         }
     }
 }

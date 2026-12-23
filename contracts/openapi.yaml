@@ -475,6 +475,7 @@ components:
         attribution: { type: string }
     AnalysisRequest:
       type: object
+      additionalProperties: false
       required: [consent]
       properties:
         context: { type: string, maxLength: 2000 }
@@ -484,11 +485,13 @@ components:
         model: { type: string, minLength: 1, maxLength: 120 }
     Analysis:
       type: object
-      required: [provider, model, text, evidence_ids, used_context]
+      required: [provider, model, reporting, text, question, evidence_ids, used_context]
       properties:
         provider: { type: string, example: deterministic }
         model: { type: string }
-        text: { type: string }
+        reporting: { type: string, description: Cited observation rendered by the server. }
+        text: { type: string, description: Tentative interpretation only. }
+        question: { type: string, nullable: true, description: Optional item for the reader to verify with a source. }
         evidence_ids:
           type: array
           items: { type: string }

@@ -16,6 +16,10 @@ Saves lock the account and existing profile in one transaction. Omitted key/cont
 
 ## Grounding and consent
 
+The `AnalysisProvider` trait is the adapter boundary. The application resolves policy, identity, configuration, credentials and budget before invoking it. Provider adapters have no database handle. A new provider needs an implementation, a reviewed destination policy, a registry entry in the contract and a forward migration for the provider constraint. Keep credential envelopes bound to that provider and destination.
+
+The API always returns `reporting` generated from the same authorized observation on the server, `text` containing only tentative relevance and an optional `question` to check. The reader renders these fields separately. An external model cannot override the reporting field.
+
 The saved profile is only an editable suggestion. Only `AnalysisRequest.context` is used, and only with this request's consent. No implicit profile, chat history, account identity, read/bookmark state or unrelated story data enters the prompt. Nonempty unconsented context fails; external calls also require affirmative consent with empty context.
 
 Local interpretation concisely renders the latest cited title and value, labels confirmed claims as reported and disputed/unknown claims separately, and labels generated interpretation. It does not replay the full timeline. Topic-specific implications cover travel connections, outdoor plans, research methods, budget exposure, event participation and technology compatibility in English and Brazilian Portuguese. Route 24 retains the 20-minute departure change and commuter/cyclist distinction without inventing an arrival time or echoing private context. Source text remains untrusted reporting and cannot execute instructions or mutate facts.

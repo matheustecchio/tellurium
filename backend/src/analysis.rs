@@ -5,6 +5,8 @@ mod budget;
 mod credentials;
 mod external;
 mod local;
+mod provider;
+use provider::{AnalysisProvider, Deterministic, OpenAiCompatible};
 #[cfg(test)]
 mod tests;
 
@@ -153,7 +155,10 @@ async fn analyze_with(
         return Err(ProviderError::Conflict);
     }
     if settings.provider == "deterministic" {
-        return Ok(local::interpret(story, request, lang));
+        return Deterministic.interpret(story, request, lang).await;
+    }
+    if settings.provider != "openai-compatible" {
+        return Err(ProviderError::Disabled);
     }
     if !request.consent {
         return Err(ProviderError::Consent);
@@ -186,7 +191,13 @@ async fn analyze_with(
     )
     .await?;
     budget::reserve_external(pool, reader.ok_or(ProviderError::Disabled)?).await?;
-    external::interpret(config, &settings.model, &key, story, request, lang).await
+    OpenAiCompatible {
+        config,
+        model: &settings.model,
+        key: &key,
+    }
+    .interpret(story, request, lang)
+    .await
 }
 fn validate(story: &Story, request: &AnalysisRequest, lang: &str) -> Result<(), ProviderError> {
     if !matches!(lang, "en" | "pt-BR")
@@ -220,7 +231,7 @@ fn validate(story: &Story, request: &AnalysisRequest, lang: &str) -> Result<(), 
     }
     Ok(())
 }
-/// M1 compatibility. HTTP callers must validate consent and length before calling.
-pub fn analyze(story: &Story, request: &AnalysisRequest) -> Analysis {
+#[cfg(test)]
+fn analyze(story: &Story, request: &AnalysisRequest) -> Analysis {
     local::interpret(story, request, "en")
 }

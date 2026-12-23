@@ -44,7 +44,14 @@ impl Config {
         let endpoint = endpoint
             .filter(|value| !value.trim().is_empty())
             .map(|base| checked_endpoint(&base, allowed))
-            .transpose()?;
+            .transpose();
+        // An unused, unapproved destination must never block local analysis.
+        // When the operator opts in we reject a misconfigured destination.
+        let endpoint = if enabled {
+            endpoint?
+        } else {
+            endpoint.unwrap_or(None)
+        };
         Ok(Self {
             key,
             endpoint,
@@ -318,6 +325,12 @@ mod tests {
     }
     #[test]
     fn operator_endpoint_allowlist() {
+        let unused = Some("https://provider.example/v1".to_owned());
+        let offline = Config::parse(None, unused.clone(), false, "").unwrap();
+        assert!(offline.endpoint.is_none());
+        assert!(!defaults(&offline).external_enabled);
+        assert_eq!(defaults(&offline).provider, "deterministic");
+        assert!(Config::parse(None, unused, true, "").is_err());
         assert_eq!(
             checked_endpoint("https://provider.example/v1", "provider.example").unwrap(),
             "https://provider.example/v1"

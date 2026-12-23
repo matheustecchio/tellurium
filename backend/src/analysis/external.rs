@@ -76,7 +76,7 @@ async fn exchange(
     request: &AnalysisRequest,
     lang: &str,
 ) -> Result<Analysis, ProviderError> {
-    let local = local::interpret(story, request, lang);
+    let (observation, mut evidence_ids) = local::observation(story, lang);
     let ids: Vec<&str> = story
         .timeline
         .iter()
@@ -185,21 +185,6 @@ async fn exchange(
             return Err(ProviderError::Response);
         }
     }
-    let heading = if lang == "pt-BR" {
-        "Interpretação pessoal gerada e provisória (não é um relato verificado)"
-    } else {
-        "Tentative generated personal interpretation (not verified reporting)"
-    };
-    let question_heading = if lang == "pt-BR" {
-        "Pergunta a verificar"
-    } else {
-        "Question to verify"
-    };
-    let question = generated
-        .question
-        .map(|q| format!("\n{question_heading}: {q}"))
-        .unwrap_or_default();
-    let mut evidence_ids = local.evidence_ids;
     for id in &selected {
         if !evidence_ids.contains(id) {
             evidence_ids.push(id.clone());
@@ -209,14 +194,11 @@ async fn exchange(
     Ok(Analysis {
         provider: "openai-compatible".into(),
         model: model.into(),
-        text: format!(
-            "{}\n{heading}: {} [{}]{question}",
-            local.text,
-            generated.relevance,
-            selected.join(", ")
-        ),
+        reporting: observation,
+        text: generated.relevance,
+        question: generated.question,
         evidence_ids,
-        used_context: local.used_context,
+        used_context: request.consent && !request.context.trim().is_empty(),
     })
 }
 

@@ -1,35 +1,220 @@
 use crate::dto::{Analysis, AnalysisRequest, Story};
-pub fn analyze(story: &Story, request: &AnalysisRequest) -> Analysis {
-    let used_context = !request.context.is_empty();
-    let context = request.context.to_lowercase();
-    let impact = if ["cycle", "cycling", "bike", "bicicleta", "pedal", "cicl"]
-        .iter()
-        .any(|word| context.contains(word))
-    {
-        "For someone cycling, this bus departure change may have no direct effect unless they connect with Route 24."
-    } else if [
-        "commut", "bus", "route 24", "09:00", "ônibus", "onibus", "trabalho",
-    ]
-    .iter()
-    .any(|word| context.contains(word))
-    {
-        "Route 24 commuters with a morning arrival deadline could be affected. Check the operator and consider an alternative; the evidence cannot establish whether a 09:00 arrival is possible."
-    } else {
-        "Passengers planning to use Route 24 could be affected; individual impact cannot be determined from the available evidence."
-    };
-    let latest = story.timeline.first();
-    let departure = latest.map_or("unknown", |d| d.new_value.as_str());
-    let shift = if latest
-        .is_some_and(|d| d.previous_value.as_deref() == Some("08:15") && d.new_value == "08:35")
-    {
-        " The departure shifted 20 minutes later, from 08:15 to 08:35."
-    } else {
-        ""
-    };
-    Analysis {
-        provider: "deterministic".into(), model: "local-v1".into(),
-        text: format!("Generated interpretation: the reported departure is {departure}.{shift} {impact} Arrival time is unknown."),
-        evidence_ids: story.timeline.iter().map(|d| d.evidence_id.clone()).collect(),
-        used_context,
+use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
+mod credentials;
+mod external;
+mod local;
+#[cfg(test)]
+mod tests;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProviderInput {
+    pub provider: String,
+    pub model: String,
+    pub api_key: Option<String>,
+    pub context: Option<String>,
+}
+impl std::fmt::Debug for ProviderInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ProviderInput { redacted }")
     }
+}
+#[derive(Serialize)]
+pub struct ProviderSettings {
+    pub provider: String,
+    pub model: String,
+    pub has_key: bool,
+    pub context: String,
+    pub endpoint: Option<String>,
+    pub storage_available: bool,
+    pub external_enabled: bool,
+}
+impl std::fmt::Debug for ProviderSettings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ProviderSettings { redacted }")
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProviderError {
+    Invalid,
+    Consent,
+    Conflict,
+    Disabled,
+    Policy,
+    Unavailable,
+    Response,
+}
+impl ProviderError {
+    pub fn status(&self) -> u16 {
+        match self {
+            Self::Invalid | Self::Consent => 400,
+            Self::Conflict => 409,
+            Self::Disabled | Self::Policy => 403,
+            Self::Unavailable | Self::Response => 503,
+        }
+    }
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Invalid => "invalid_analysis",
+            Self::Consent => "consent_required",
+            Self::Conflict => "analysis_changed",
+            Self::Disabled => "provider_disabled",
+            Self::Policy => "source_policy",
+            Self::Unavailable => "provider_unavailable",
+            Self::Response => "invalid_provider_response",
+        }
+    }
+    pub fn message(&self) -> &'static str {
+        match self {
+            Self::Invalid => "Invalid provider or analysis request",
+            Self::Consent => "Explicit context consent required",
+            Self::Conflict => "Refresh the story and provider configuration",
+            Self::Disabled => "Provider is not enabled",
+            Self::Policy => "Source policy forbids model use",
+            Self::Unavailable => "Provider temporarily unavailable",
+            Self::Response => "Provider returned an unsupported interpretation",
+        }
+    }
+}
+impl std::fmt::Display for ProviderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.message())
+    }
+}
+impl std::error::Error for ProviderError {}
+impl From<sqlx::Error> for ProviderError {
+    fn from(_: sqlx::Error) -> Self {
+        Self::Unavailable
+    }
+}
+
+pub async fn settings(pool: &PgPool, reader: &str) -> Result<ProviderSettings, ProviderError> {
+    credentials::settings(pool, reader, &credentials::Config::load()?).await
+}
+pub async fn save(
+    pool: &PgPool,
+    reader: &str,
+    input: ProviderInput,
+) -> Result<ProviderSettings, ProviderError> {
+    credentials::save(pool, reader, input, &credentials::Config::load()?).await
+}
+pub async fn clear(pool: &PgPool, reader: &str) -> Result<(), ProviderError> {
+    sqlx::query("DELETE FROM provider_settings WHERE reader_id = $1")
+        .bind(reader)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+pub async fn analyze_for(
+    pool: &PgPool,
+    reader: Option<&str>,
+    story: &Story,
+    request: &AnalysisRequest,
+    lang: &str,
+) -> Result<Analysis, ProviderError> {
+    analyze_with(
+        pool,
+        reader,
+        story,
+        request,
+        lang,
+        &credentials::Config::load()?,
+    )
+    .await
+}
+async fn analyze_with(
+    pool: &PgPool,
+    reader: Option<&str>,
+    story: &Story,
+    request: &AnalysisRequest,
+    lang: &str,
+    config: &credentials::Config,
+) -> Result<Analysis, ProviderError> {
+    validate(story, request, lang)?;
+    let settings = match reader {
+        Some(id) => credentials::settings(pool, id, config).await?,
+        None => credentials::defaults(config),
+    };
+    if request
+        .provider
+        .as_deref()
+        .is_some_and(|p| p != settings.provider)
+        || request
+            .model
+            .as_deref()
+            .is_some_and(|m| m != settings.model)
+    {
+        return Err(ProviderError::Conflict);
+    }
+    if settings.provider == "deterministic" {
+        return Ok(local::interpret(story, request, lang));
+    }
+    if !request.consent {
+        return Err(ProviderError::Consent);
+    }
+    if request.revision != Some(story.summary.revision)
+        || request.provider.as_deref() != Some(settings.provider.as_str())
+        || request.model.as_deref() != Some(settings.model.as_str())
+    {
+        return Err(ProviderError::Conflict);
+    }
+    if !config.enabled || reader.is_none() {
+        return Err(ProviderError::Disabled);
+    }
+    // Recheck the authoritative policy and revision immediately before sending data.
+    let allowed: Option<(i32, bool)> =
+        sqlx::query_as("SELECT revision, ai_allowed FROM visible_stories WHERE id = $1")
+            .bind(&story.summary.id)
+            .fetch_optional(pool)
+            .await?;
+    match allowed {
+        Some((revision, true)) if revision == story.summary.revision => (),
+        Some((_, false)) | None => return Err(ProviderError::Policy),
+        _ => return Err(ProviderError::Conflict),
+    }
+    let key = credentials::key(
+        pool,
+        reader.ok_or(ProviderError::Disabled)?,
+        &settings.model,
+        config,
+    )
+    .await?;
+    external::interpret(config, &settings.model, &key, story, request, lang).await
+}
+fn validate(story: &Story, request: &AnalysisRequest, lang: &str) -> Result<(), ProviderError> {
+    if !matches!(lang, "en" | "pt-BR")
+        || request.context.chars().count() > 2000
+        || request.context.len() > 8000
+        || story.sources.len() > 100
+        || story.timeline.len() > 100
+        || serde_json::to_vec(story)
+            .map_err(|_| ProviderError::Invalid)?
+            .len()
+            > 65536
+    {
+        return Err(ProviderError::Invalid);
+    }
+    if !request.context.is_empty() && !request.consent {
+        return Err(ProviderError::Consent);
+    }
+    if request
+        .revision
+        .is_some_and(|r| r != story.summary.revision)
+    {
+        return Err(ProviderError::Conflict);
+    }
+    if !story.summary.ai_allowed {
+        return Err(ProviderError::Policy);
+    }
+    if story.timeline.iter().any(|d| {
+        d.revision > story.summary.revision || !story.sources.iter().any(|s| s.id == d.evidence_id)
+    }) {
+        return Err(ProviderError::Invalid);
+    }
+    Ok(())
+}
+/// M1 compatibility. HTTP callers must validate consent and length before calling.
+pub fn analyze(story: &Story, request: &AnalysisRequest) -> Analysis {
+    local::interpret(story, request, "en")
 }

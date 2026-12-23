@@ -1,114 +1,194 @@
-import { useState } from "react";
-import { api, type Story, type Analysis } from "./api";
+import { useEffect, useState } from "react";
+import { api, ApiError, type Story, type Analysis, type Provider } from "./api";
+import { useReader } from "./ReaderContext";
+import { externalHref } from "./external";
 import { Citation } from "./StoryReporting";
+const local: Provider = {
+  provider: "deterministic",
+  model: "local-v1",
+  has_key: false,
+  context: "",
+  endpoint: null,
+  storage_available: false,
+  external_enabled: false,
+};
 export function AnalysisPanel({ story }: { story: Story }) {
+  const { user, locale, t } = useReader();
+  const [config, setConfig] = useState<Provider | null>(user ? null : local);
+  const [configError, setConfigError] = useState(false);
   const [context, setContext] = useState("");
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<Analysis>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    api
+      .provider()
+      .then((value) => {
+        if (active) setConfig(value);
+      })
+      .catch(() => {
+        if (active) setConfigError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
   function edit(value: string) {
     setContext(value);
     setConsent(false);
     setResult(undefined);
+    setError(false);
   }
+  const external = config?.provider === "openai-compatible";
+  const eligible =
+    story.ai_allowed &&
+    config &&
+    (!external ||
+      (config.external_enabled &&
+        config.has_key &&
+        config.endpoint &&
+        externalHref(config.endpoint)));
   async function analyze() {
+    if (!config || !consent || !eligible || pending) return;
     setPending(true);
     setError(false);
     setResult(undefined);
     try {
       setResult(
-        await api.analyze(story.id, { context: context.trim(), consent }),
+        await api.analyze(
+          story.id,
+          {
+            context: context.trim(),
+            consent: true,
+            revision: story.revision,
+            provider: config.provider,
+            model: config.model,
+          },
+          locale,
+        ),
       );
-    } catch {
+    } catch (failure) {
       setError(true);
+      setConsent(false);
+      setContext("");
+      if (failure instanceof ApiError && failure.status === 409) setStale(true);
     } finally {
       setPending(false);
     }
   }
   return (
     <section className="analysis" aria-labelledby="analysis-title">
-      <p className="eyebrow">A different lens</p>
-      <h2 id="analysis-title">What could this mean for you?</h2>
-      <p>
-        Optional interpretation, separate from the reporting. Your context
-        changes the analysis, never the facts.
-      </p>
-      <label htmlFor="context">
-        Your context{" "}
-        <span className="meta">(optional, up to 2,000 characters)</span>
-      </label>
-      <textarea
-        id="context"
-        value={context}
-        maxLength={2000}
-        rows={3}
-        disabled={pending}
-        onChange={(event) => edit(event.target.value)}
-        placeholder="Only include what you want considered."
-      />
-      <div className="samples">
-        <span>Try a sample:</span>
-        <button
-          disabled={pending}
-          onClick={() =>
-            edit("I commute on Route 24 and need to arrive by 09:00.")
-          }
-        >
-          Commuter
-        </button>
-        <button
-          disabled={pending}
-          onClick={() => edit("I cycle to work instead of taking Route 24.")}
-        >
-          Cyclist
-        </button>
-        <button disabled={pending} onClick={() => edit("")}>
-          Clear
-        </button>
-      </div>
-      <p className="meta">
-        Sent only when you request analysis, to the server-configured provider
-        (deterministic by default). This page keeps context in memory only. Do
-        not include sensitive information.
-      </p>
-      <label className="consent">
-        <input
-          type="checkbox"
-          checked={consent}
-          disabled={pending}
-          onChange={(event) => setConsent(event.target.checked)}
-        />
-        I agree to send this story and any context above for this analysis.
-      </label>
-      <button
-        className="primary"
-        disabled={!consent || pending}
-        onClick={() => void analyze()}
-      >
-        {pending ? "Preparing interpretation…" : "Request analysis ↗"}
-      </button>
-      {error && (
-        <p role="alert">
-          Analysis is unavailable. You can try requesting it again.
-        </p>
-      )}
-      {result && (
-        <div className="analysis-result" role="status">
-          <p className="eyebrow">
-            Generated interpretation · {result.provider} / {result.model}
+      <p className="eyebrow">{t("interpretation")}</p>
+      <h2 id="analysis-title">{t("analysisTitle")}</h2>
+      <p>{t("analysisIntro")}</p>
+      {!story.ai_allowed ? (
+        <p className="notice-inline">{t("analysisBlocked")}</p>
+      ) : configError ? (
+        <p role="alert">{t("providerUnavailable")}</p>
+      ) : !config ? (
+        <p role="status">{t("loading")}</p>
+      ) : (
+        <>
+          <dl className="provider-disclosure">
+            <div>
+              <dt>{t("provider")}</dt>
+              <dd>{config.provider}</dd>
+            </div>
+            <div>
+              <dt>{t("model")}</dt>
+              <dd>{config.model}</dd>
+            </div>
+            <div>
+              <dt>{t("destination")}</dt>
+              <dd>
+                {external
+                  ? (config.endpoint ?? t("destinationDisabled"))
+                  : t("localDestination")}
+              </dd>
+            </div>
+          </dl>
+          {!eligible && <p role="alert">{t("destinationDisabled")}</p>}
+          <label htmlFor="analysis-context">{t("optionalContext")}</label>
+          <textarea
+            id="analysis-context"
+            value={context}
+            maxLength={2000}
+            rows={3}
+            disabled={pending}
+            aria-describedby="context-hint"
+            onChange={(event) => edit(event.target.value)}
+          />
+          <p className="meta" id="context-hint">
+            {t("contextHint")}
           </p>
-          <p>{result.text}</p>
-          <p className="meta">
-            {result.used_context
-              ? "Uses the context you supplied."
-              : "No personal context used."}{" "}
-            Arrival time is not established by the departure time.
-          </p>
-          {result.evidence_ids.map((id) => (
-            <Citation key={id} id={id} label="Analysis evidence" />
-          ))}
-        </div>
+          {config.context && (
+            <button
+              className="text-button"
+              disabled={pending}
+              onClick={() => edit(config.context)}
+            >
+              {t("useProfile")}
+            </button>
+          )}
+          <div className="samples">
+            <span>{t("sample")}:</span>
+            <button disabled={pending} onClick={() => edit(t("commuterText"))}>
+              {t("commuter")}
+            </button>
+            <button disabled={pending} onClick={() => edit(t("cyclistText"))}>
+              {t("cyclist")}
+            </button>
+            <button disabled={pending} onClick={() => edit("")}>
+              {t("clear")}
+            </button>
+          </div>
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={consent}
+              disabled={pending || !eligible || stale}
+              onChange={(event) => {
+                setConsent(event.target.checked);
+                setResult(undefined);
+                if (!event.target.checked) setContext("");
+              }}
+            />
+            {t("consent")}
+          </label>
+          <button
+            className="primary"
+            data-action="request-analysis"
+            disabled={!consent || pending || !eligible || stale}
+            onClick={() => void analyze()}
+          >
+            {t(pending ? "preparing" : "requestAnalysis")}
+          </button>
+          {error && (
+            <p role="alert">
+              {t("analysisError")}{" "}
+              {stale && <a href={window.location.pathname}>{t("retry")}</a>}
+            </p>
+          )}
+          {result && (
+            <div className="analysis-result" role="status">
+              <p className="eyebrow">
+                {t("generated")} · {result.provider} / {result.model}
+              </p>
+              <p>{result.text}</p>
+              <p className="meta">
+                {t(result.used_context ? "usedContext" : "noContext")}{" "}
+                {story.id === "route-24" && t("arrivalUnknown")}
+              </p>
+              {result.evidence_ids.map((id) => (
+                <Citation key={id} id={id} label={t("analysisEvidence")} />
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
   );

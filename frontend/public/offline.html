@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><meta name="theme-color" content="#171a1c" /><title>
+    Tellurium — Offline</title
+  ><style>
+    body {
+      margin: 64px auto;
+      padding: 24px;
+      max-width: 640px;
+      font: 18px/1.6 system-ui;
+      color: #171a1c;
+      background: #fff;
+    }
+    h1 {
+      font-size: 36px;
+    }
+    a {
+      color: #0f766e;
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background: #171a1c;
+        color: #f4f5f6;
+      }
+      a {
+        color: #5eead4;
+      }
+    }
+  </style>
+  <h1>Tellurium</h1>
+  <p id="message">
+    Your reading will continue when you reconnect. Private data is never cached.
+  </p>
+  <a id="retry" href="/">Try again</a>
+  <script>
+    if (navigator.language.startsWith("pt")) {
+      document.documentElement.lang = "pt-BR";
+      document.getElementById("message").textContent =
+        "Sua leitura continua quando a conexão voltar. Dados privados nunca ficam em cache.";
+      document.getElementById("retry").textContent = "Tentar novamente";
+    }
+  </script>
+</html>

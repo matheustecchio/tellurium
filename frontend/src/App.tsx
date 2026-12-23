@@ -1,103 +1,229 @@
-import { useEffect, useState } from "react";
-import { api, type Story, type Summary } from "./api";
-import { copy } from "./i18n";
+import { useState } from "react";
+import { ReaderProvider, useReader } from "./ReaderContext";
+import { api } from "./api";
 import { Satellite } from "./Illustrations";
 import { Home } from "./Home";
 import { StoryPage } from "./StoryPage";
-function Failure({ retry }: { retry: () => void }) {
-  return (
-    <div className="notice" role="alert">
-      <h1>Reporting is temporarily unavailable</h1>
-      <p>{copy.error}</p>
-      <button onClick={retry}>{copy.retry}</button>
-    </div>
-  );
+import {
+  AuthPage,
+  TopicsPage,
+  SettingsPage,
+  PrivateGate,
+} from "./AccountPages";
+import { ProviderPage } from "./ProviderPage";
+import { SourcesPage } from "./SourcesPage";
+import { Loading } from "./UI";
+function decodePath(value: string): string | null {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
 }
-
-export default function App() {
-  const [data, setData] = useState<{ stories: Summary[] } | Story>();
+function Page() {
+  const { t } = useReader();
+  const path = location.pathname;
+  const story = path.match(/^\/stories\/([^/]+)$/);
+  const topic = path.match(/^\/topics\/([^/]+)$/);
+  if (story) {
+    const id = decodePath(story[1]);
+    return id ? <StoryPage id={id} /> : <h1>{t("notFound")}</h1>;
+  }
+  if (topic) {
+    const id = decodePath(topic[1]);
+    return id ? <Home topic={id} /> : <h1>{t("notFound")}</h1>;
+  }
+  switch (path) {
+    case "/":
+      return <Home />;
+    case "/latest":
+      return <Home view="latest" />;
+    case "/following":
+      return (
+        <PrivateGate>
+          <Home view="following" />
+        </PrivateGate>
+      );
+    case "/saved":
+      return (
+        <PrivateGate>
+          <Home view="bookmarks" />
+        </PrivateGate>
+      );
+    case "/history":
+      return (
+        <PrivateGate>
+          <Home view="history" />
+        </PrivateGate>
+      );
+    case "/search":
+      return <Home search view="latest" />;
+    case "/topics":
+      return <TopicsPage />;
+    case "/sources":
+      return <SourcesPage />;
+    case "/settings":
+      return <SettingsPage />;
+    case "/settings/analysis":
+      return (
+        <PrivateGate>
+          <ProviderPage />
+        </PrivateGate>
+      );
+    case "/login":
+      return <AuthPage />;
+    case "/signup":
+      return <AuthPage register />;
+    default:
+      return (
+        <div className="notice">
+          <h1>{t("notFound")}</h1>
+          <a href="/">{t("front")}</a>
+        </div>
+      );
+  }
+}
+function Shell() {
+  const {
+    user,
+    ready,
+    locale,
+    theme,
+    t,
+    identity,
+    preferences,
+    sessionError,
+    choiceError,
+  } = useReader();
+  const [menu, setMenu] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const path = window.location.pathname;
-  const isStory = path === "/stories/route-24";
-  const knownPath = path === "/" || isStory;
-  useEffect(() => {
-    let active = true;
-    if (knownPath)
-      (isStory ? api.story("route-24") : api.feed())
-        .then((value) => {
-          if (active) setData(value);
-        })
-        .catch(() => {
-          if (active) setError(true);
-        });
-    return () => {
-      active = false;
-    };
-  }, [isStory, knownPath, attempt]);
+  const path = location.pathname;
+  async function logout() {
+    setSigningOut(true);
+    setError(false);
+    try {
+      await api.logout();
+      identity(null);
+      location.assign("/");
+    } catch {
+      setError(true);
+      setSigningOut(false);
+    }
+  }
+  const links = [
+    ["/", "front"],
+    ["/latest", "latest"],
+    ["/following", "following"],
+    ["/topics", "topics"],
+    ["/saved", "saved"],
+    ["/history", "history"],
+    ["/sources", "sources"],
+  ] as const;
   return (
     <>
       <a className="skip-link" href="#main">
-        Skip to content
+        {t("skip")}
       </a>
       <div className="page">
         <header className="masthead">
           <a className="brand" href="/">
             <Satellite />
             <span>
-              Tellurium<small>{copy.tagline}</small>
+              Tellurium<small>{t("tagline")}</small>
             </span>
           </a>
-          <span className="masthead-note">
-            The developing edition
-            <br />
-            Transport
-          </span>
+          <div className="reader-tools">
+            <label className="sr-only" htmlFor="header-lang">
+              {t("language")}
+            </label>
+            <select
+              id="header-lang"
+              value={locale}
+              onChange={(event) =>
+                void preferences(event.target.value as "en" | "pt-BR", theme)
+              }
+            >
+              <option value="en">EN</option>
+              <option value="pt-BR">PT-BR</option>
+            </select>
+            <a href="/settings">{t("settings")}</a>
+            {ready &&
+              (user ? (
+                <button
+                  className="text-button"
+                  disabled={signingOut}
+                  onClick={() => void logout()}
+                >
+                  {t(signingOut ? "busy" : "signout")}
+                </button>
+              ) : (
+                <a href="/login">{t("signin")}</a>
+              ))}
+          </div>
         </header>
-        <nav className="navigation" aria-label="Main">
-          <a href="/" aria-current={!isStory ? "page" : undefined}>
-            The front page
-          </a>
-          <a
-            href="/stories/route-24"
-            aria-current={isStory ? "page" : undefined}
+        <nav className="navigation" aria-label={t("feedLabel")}>
+          <button
+            className="mobile-menu"
+            aria-expanded={menu}
+            aria-controls="edition-navigation"
+            onClick={() => setMenu(!menu)}
           >
-            The timetable story
+            {t("topics")} {menu ? "−" : "+"}
+          </button>
+          <div
+            className={`nav-links ${menu ? "nav-open" : ""}`}
+            id="edition-navigation"
+          >
+            {links.map(([href, key]) => (
+              <a
+                key={href}
+                href={href}
+                aria-current={path === href ? "page" : undefined}
+              >
+                {t(key)}
+              </a>
+            ))}
+          </div>
+          <a className="search-link" href="/search">
+            ⌕ {t("search")}
           </a>
         </nav>
-        <main id="main" tabIndex={-1}>
-          {!knownPath ? (
-            <div className="notice">
-              <h1>Page not found</h1>
-              <a href="/">Return to the front page</a>
-            </div>
-          ) : error ? (
-            <Failure
-              retry={() => {
-                setError(false);
-                setAttempt(attempt + 1);
-              }}
-            />
-          ) : !data ? (
-            <div className="loading" role="status">
-              <p>{copy.loading}</p>
-              <div />
-              <div />
-            </div>
-          ) : "stories" in data ? (
-            <Home stories={data.stories} />
+        {sessionError && (
+          <p className="notice-inline" role="status">
+            {t("sessionError")}
+          </p>
+        )}
+        {(choiceError || error) && <p role="alert">{t("saveError")}</p>}
+        <main id="main" tabIndex={-1} key={`${user?.id ?? "guest"}:${locale}`}>
+          {!ready &&
+          [
+            "/saved",
+            "/following",
+            "/history",
+            "/settings",
+            "/settings/analysis",
+          ].includes(path) ? (
+            <Loading />
           ) : (
-            <StoryPage story={data} />
+            <Page />
           )}
         </main>
         <footer>
           <strong>
             Tellurium<span> / </span>
           </strong>
-          <span>{copy.tagline}</span>
-          <p>Fictional timetable scenario</p>
+          <span>{t("tagline")}</span>
+          <a href="/sources">{t("sources")}</a>
         </footer>
       </div>
     </>
+  );
+}
+export default function App() {
+  return (
+    <ReaderProvider>
+      <Shell />
+    </ReaderProvider>
   );
 }

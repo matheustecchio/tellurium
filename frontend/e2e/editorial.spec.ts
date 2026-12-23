@@ -1,63 +1,28 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { storyFixture } from "../src/fixtures";
+import { mockApi } from "./mock-api";
 for (const width of [320, 768, 1024, 1440]) {
-  test(`editorial layout, keyboard access and analysis at ${width}px`, async ({
+  test(`public newspaper and original subjects at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
-    const errors: string[] = [];
-    page.on("pageerror", (error) => errors.push(error.message));
-    let revision = 1;
-    const posts: unknown[] = [];
-    await page.route("**/api/v1/**", async (route) => {
-      const request = route.request();
-      if (request.method() === "PUT") {
-        expect(request.postDataJSON()).toEqual({ revision: 2 });
-        revision = 2;
-        await route.fulfill({ status: 204 });
-        return;
-      }
-      if (request.method() === "POST") {
-        posts.push(request.postDataJSON());
-        await route.fulfill({
-          json: {
-            provider: "deterministic",
-            model: "local",
-            text: "Arrival time is unknown. Check the revised departure.",
-            evidence_ids: ["change"],
-            used_context: true,
-          },
-        });
-        return;
-      }
-      if (request.url().includes("/evidence/")) {
-        await route.fulfill({ json: storyFixture.sources[0] });
-        return;
-      }
-      const story = {
-        ...storyFixture,
-        read_revision: revision,
-        unread_count: revision === 1 ? 1 : 0,
-      };
-      await route.fulfill({
-        json: request.url().endsWith("/stories") ? { stories: [story] } : story,
-      });
-    });
+    const state = await mockApi(page);
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: storyFixture.title, level: 1 }),
+      page.getByRole("heading", {
+        name: "Route 24 departure moves to 08:35",
+        level: 1,
+      }),
     ).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
+    await expect(
+      page.getByRole("heading", { name: /River observatory/ }),
+    ).toBeVisible();
+    expect(state.writes).toHaveLength(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
-    await page.screenshot({
-      path: `test-results/home-${width}.png`,
-      fullPage: true,
-    });
     await page.keyboard.press("Tab");
     await expect(
       page.getByRole("link", { name: "Skip to content" }),
@@ -70,59 +35,375 @@ for (const width of [320, 768, 1024, 1440]) {
     );
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     await page.screenshot({
-      path: `test-results/home-${width}.png`,
+      path: `test-results/public-${width}.png`,
       fullPage: true,
     });
-    await page.getByRole("link", { name: /Follow the story/ }).click();
-    await expect(page.getByText(/Reading saved/)).toBeVisible();
+    await page
+      .getByRole("link", { name: "Read the story", exact: true })
+      .click();
     await expect(
-      page.getByRole("heading", { name: /what changed/i }),
+      page.getByText(
+        "Sign in to keep your reading place. The complete reporting is available below.",
+      ),
     ).toBeVisible();
-    const changes = page.locator(".changes");
-    const illustration = page.locator(".route-art");
-    expect((await changes.boundingBox())!.y).toBeLessThan(
-      (await illustration.boundingBox())!.y,
-    );
-    await page.getByRole("button", { name: /View source/ }).click();
+    await page
+      .locator(".timeline")
+      .getByRole("button", { name: /Harbour Transit/ })
+      .first()
+      .click();
     await expect(page.getByText("Revised timetable bulletin")).toBeVisible();
-    expect(posts).toHaveLength(0);
-    await page.getByRole("button", { name: "Commuter" }).click();
-    await expect(
-      page.getByRole("button", { name: /Request analysis/ }),
-    ).toBeDisabled();
+    expect(state.writes).toHaveLength(0);
+    expect(state.analysis).toHaveLength(0);
+    await page.getByRole("button", { name: "Commuter", exact: true }).click();
     await page.getByRole("checkbox").check();
-    await page.getByRole("button", { name: /Request analysis/ }).click();
+    await page
+      .getByRole("button", { name: "Request analysis", exact: true })
+      .click();
     await expect(
-      page.getByText("Arrival time is unknown. Check the revised departure."),
+      page.getByText("Interpretation only. Arrival time remains unknown."),
     ).toBeVisible();
-    expect(posts).toEqual([
-      {
-        context: "I commute on Route 24 and need to arrive by 09:00.",
-        consent: true,
-      },
-    ]);
+    expect(state.analysis).toHaveLength(1);
     expect(
       await page.evaluate(() => [localStorage.length, sessionStorage.length]),
     ).toEqual([0, 0]);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await page.screenshot({
-      path: `test-results/story-${width}.png`,
-      fullPage: true,
-    });
-    await page
-      .getByRole("link", { name: /The front page/ })
-      .first()
-      .click();
-    await page.getByRole("link", { name: /Follow the story/ }).click();
-    await expect(
-      page.getByText("No new material developments since your last reading."),
-    ).toBeVisible();
-    await expect(page.getByRole("textbox")).toHaveValue("");
-    expect(errors).toEqual([]);
+    expect(state.errors).toEqual([]);
   });
 }
+test("account journey: sign up, follow, search, save, read history, settings and sign out", async ({
+  page,
+}) => {
+  const state = await mockApi(page);
+  await page.goto("/signup");
+  await page.getByLabel("Display name", { exact: true }).fill("Civic Reader");
+  await page.getByLabel("Email", { exact: true }).fill("civic@example.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic test password");
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeVisible();
+  await page.goto("/topics");
+  const climate = page
+    .locator(".topic-row")
+    .filter({ has: page.getByRole("heading", { name: "Climate" }) });
+  await climate.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(
+    climate.getByRole("button", { name: "Following · Unfollow" }),
+  ).toBeVisible();
+  await page.goto("/following");
+  await expect(
+    page.getByRole("heading", { name: /canopy plan/i }),
+  ).toBeVisible();
+  expect(state.follows.has("climate")).toBe(true);
+  await page.goto("/search");
+  await page.getByRole("searchbox").fill("Route 24");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: /Route 24 departure/ }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/q=Route/);
+  await expect(page.locator(".story-card")).toHaveCount(1);
+  await page
+    .locator('[data-story-id="route-24"]')
+    .getByRole("button", { name: "◇ Save story", exact: true })
+    .click();
+  await page.goto("/saved");
+  await expect(
+    page.getByRole("heading", { name: /Route 24 departure/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", {
+      name: "Route 24 departure moves to 08:35",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByText(/Reading saved/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /what changed/i }),
+  ).toBeVisible();
+  await page.goto("/history");
+  await expect(
+    page.getByRole("heading", { name: /Route 24 departure/ }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", {
+      name: "Route 24 departure moves to 08:35",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByText("No new material developments since your last reading."),
+  ).toBeVisible();
+  await page.goto("/settings");
+  await page.getByLabel("Display name", { exact: true }).fill("Updated Reader");
+  await page
+    .getByRole("combobox", { name: "Language", exact: true })
+    .last()
+    .selectOption("pt-BR");
+  await page
+    .getByRole("combobox", { name: "Theme", exact: true })
+    .selectOption("dark");
+  await page
+    .getByRole("button", { name: "Save settings", exact: true })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /plano de arborização/i }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Sair", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+  ).toEqual([0, 0]);
+  expect(state.errors).toEqual([]);
+});
+test("private provider context is an editable suggestion and credentials stay write-only", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { signedIn: true });
+  await page.goto("/settings/analysis");
+  await page
+    .getByLabel("Saved context (optional)", { exact: true })
+    .fill("I need accessible public transport.");
+  await page
+    .getByRole("button", { name: "Save analysis settings", exact: true })
+    .click();
+  await expect(
+    page.getByText("Analysis settings saved.", { exact: true }),
+  ).toBeVisible();
+  await page.goto("/stories/route-24");
+  await expect(page.getByText(/Reading saved/)).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Your context (optional)", exact: true }),
+  ).toHaveValue("");
+  expect(state.analysis).toHaveLength(0);
+  await page
+    .getByRole("button", {
+      name: "Use saved context as an editable suggestion",
+      exact: true,
+    })
+    .click();
+  await expect(page.getByRole("textbox")).toHaveValue(
+    "I need accessible public transport.",
+  );
+  await page.getByRole("checkbox").check();
+  await page
+    .getByRole("button", { name: "Request analysis", exact: true })
+    .click();
+  await expect(
+    page.getByText("Interpretation only. Arrival time remains unknown."),
+  ).toBeVisible();
+  await page.getByRole("checkbox").uncheck();
+  await expect(page.getByRole("textbox")).toHaveValue("");
+  await expect(
+    page.getByText("Interpretation only. Arrival time remains unknown."),
+  ).toHaveCount(0);
+  await page.goto("/settings/analysis");
+  await page
+    .getByRole("button", { name: "Remove key and saved context", exact: true })
+    .click();
+  await expect(
+    page.getByText("Key and saved context removed. Local analysis restored.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", { name: "Saved context (optional)" }),
+  ).toHaveValue("");
+  expect(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+  ).toEqual([0, 0]);
+  expect(state.errors).toEqual([]);
+});
+test("admin source controls preserve policy and source health", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { signedIn: true, admin: true });
+  await page.goto("/sources");
+  const civic = page.locator(".source-record").filter({
+    has: page.getByRole("heading", {
+      name: "Northbank Civic Desk",
+      exact: true,
+    }),
+  });
+  await civic
+    .getByRole("button", { name: "Pause intake", exact: true })
+    .click();
+  await expect(civic.getByText("Intake paused", { exact: true })).toBeVisible();
+  const pending = page.locator(".source-record").filter({
+    has: page.getByRole("heading", { name: "Discovery review", exact: true }),
+  });
+  await expect(
+    pending.getByRole("button", { name: "Enable intake", exact: true }),
+  ).toBeDisabled();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(state.errors).toEqual([]);
+});
+test("Portuguese dark mobile edition, navigation and evidence remain accessible", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const state = await mockApi(page, { signedIn: true, locale: "pt-BR" });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", {
+      name: "Partida da linha 24 muda para 08:35",
+      level: 1,
+    }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Configurações", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Tema", exact: true })
+    .selectOption("dark");
+  await page
+    .getByRole("button", { name: "Salvar configurações", exact: true })
+    .click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.goto("/stories/route-24");
+  await expect(page.getByText(/Leitura salva/)).toBeVisible();
+  await expect(
+    page.getByRole("img", {
+      name: "Ilustração original da linha 24 cruzando o porto; não é um mapa geográfico",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Ver fonte/ }).click();
+  await expect(page.getByText("Revised timetable bulletin")).toBeVisible();
+  await page.getByRole("button", { name: "Temas +", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Histórico", exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.screenshot({
+    path: "test-results/portuguese-dark-mobile.png",
+    fullPage: true,
+  });
+  expect(state.errors).toEqual([]);
+});
+test("installable offline shell caches assets and never caches API responses", async ({
+  page,
+  context,
+}) => {
+  await mockApi(page);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: /Route 24 departure/, level: 1 }),
+  ).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const manifest = await page.request.get("/manifest.webmanifest");
+  expect((await manifest.json()).display).toBe("standalone");
+  const urls = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    return (
+      await Promise.all(
+        keys.map(async (key) =>
+          (await (await caches.open(key)).keys()).map((request) => request.url),
+        ),
+      )
+    ).flat();
+  });
+  expect(urls.some((url) => url.includes("/assets/"))).toBe(true);
+  expect(urls.some((url) => url.includes("/api/"))).toBe(false);
+  await page.unroute("**/api/v1/**");
+  await context.setOffline(true);
+  await page.reload();
+  await expect(
+    page.getByRole("link", { name: "Tellurium Beyond the headlines." }),
+  ).toBeVisible();
+  await expect(page.getByText(/You’re offline/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /Route 24 departure/ }),
+  ).toHaveCount(0);
+});
+import { providerFixture } from "../src/fixtures";
+test("login, write-only external credentials and exact disclosed consent boundary", async ({
+  page,
+}) => {
+  const state = await mockApi(page);
+  state.setProvider({
+    ...providerFixture,
+    external_enabled: true,
+    endpoint: "https://analysis.example.invalid/v1",
+  });
+  await page.goto("/login");
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill("reader@example.invalid");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic test password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeVisible();
+  await page.goto("/settings/analysis");
+  await page
+    .getByRole("combobox", { name: "Provider", exact: true })
+    .selectOption("openai-compatible");
+  await page
+    .getByRole("textbox", { name: "Model", exact: true })
+    .fill("fixture-model");
+  const input = page.getByLabel("API key (write-only)", { exact: true });
+  await input.fill(["synthetic", "test", "only"].join("-"));
+  await page
+    .getByRole("button", { name: "Save analysis settings", exact: true })
+    .click();
+  await expect(
+    page.getByText("Analysis settings saved.", { exact: true }),
+  ).toBeVisible();
+  await expect(input).toHaveValue("");
+  await page.goto("/stories/route-24");
+  await expect(
+    page.getByText("https://analysis.example.invalid/v1", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("fixture-model", { exact: true })).toBeVisible();
+  expect(state.analysis).toHaveLength(0);
+  await page.getByRole("checkbox").check();
+  await page
+    .getByRole("button", { name: "Request analysis", exact: true })
+    .click();
+  await expect(
+    page.getByText("Interpretation only. Arrival time remains unknown."),
+  ).toBeVisible();
+  expect(state.analysis).toEqual([
+    {
+      context: "",
+      consent: true,
+      revision: 2,
+      provider: "openai-compatible",
+      model: "fixture-model",
+    },
+  ]);
+  expect(
+    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
+  ).toEqual([0, 0]);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("link", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("textbox", { name: "Your context (optional)", exact: true }),
+  ).toHaveValue("");
+  expect(state.errors).toEqual([]);
+});

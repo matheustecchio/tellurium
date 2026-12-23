@@ -3,4 +3,18 @@ import "@fontsource/manrope/latin-700.css";
 import "@fontsource/manrope/latin-800.css";
 import App from "./App";
 import "./styles.css";
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+root.render(<App />);
+// Do not revive a private reader snapshot from the browser back/forward cache.
+window.addEventListener("pagehide", () => root.unmount());
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* Online reading remains available if installation fails. */
+    });
+  });
+}

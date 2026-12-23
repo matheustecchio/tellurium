@@ -1,141 +1,190 @@
-# Tellurium web client
+# Tellurium web reader
 
-Milestone 1 is an editorial front page at `/` and one developing story at
-`/stories/route-24`. All displayed reporting, source counts, dates, revisions and
-reader state come from the API. No runtime fallback news, PWA, accounts, provider
-settings or other sections are included.
+A bilingual editorial reader built with strict TypeScript, React and Vite. Public
+reporting is the first page: no login wall and no bundled demo news. The backend
+provides every headline, revision, source, permission, count and reader state.
+Original artwork is illustrative and never a source of reported facts.
 
-## Local setup
+## Setup and checks
 
-Use Node.js 22.12 or newer and npm. This checkout was verified on Windows with
-Node 26.13 and npm 11.20. Run these commands from `frontend/`:
+Use Node.js 22.12 or newer and npm. From `frontend/` on Windows:
 
 ```powershell
 npm.cmd ci
-npm.cmd run generate:api
+npm.cmd run check:api
 npm.cmd run dev
 ```
 
-The development server serves `http://127.0.0.1:5173`. Both development and preview
-proxy `/api` to `http://127.0.0.1:8080`; the client always requests same-origin
-`/api/v1`. Start the real backend separately with its documented database and
-fixtures. The web client does not ingest fixtures or backdate reads.
+This worktree uses **5276** for development and **4276** for production preview and
+Playwright. Both Vite modes retain the integration proxy from `/api` to
+`http://127.0.0.1:8080`. All web API requests are relative `/api/v1` requests;
+production hosting needs the equivalent same-origin reverse proxy and an index
+fallback for deep links. Do not use the test fixtures as a production fallback.
+The isolated frontend checks do not start an API or connect to a shared API port.
 
 ```powershell
-npm.cmd run build
-npm.cmd run preview
-```
-
-Preview serves the production bundle at `http://127.0.0.1:4173`. Deployment needs
-an equivalent same-origin API reverse proxy and an index fallback for browser
-paths; Vite preview is a local verification server.
-
-## Contract and module boundaries
-
-`src/api-schema.d.ts` is generated directly from `../contracts/openapi.yaml` by
-openapi-typescript. Do not edit or format that generated file. `src/api.ts` uses
-its schema and operation types for every payload. Regenerate after a lead-owned
-contract change and commit the resulting type changes with the lockfile.
-
-```powershell
-npm.cmd run generate:api
-npm.cmd run check:api
-```
-
-Generation is deterministic with the committed lockfile; `check:api` fails when
-the generated file differs. TypeScript remains on 5.9 because the current
-openapi-typescript 7.13 declares a TypeScript `^5.x` peer. Vite 8, React plugin 6,
-Vitest 5, jsdom 31 and ESLint 10 are used without bypassing peer requirements.
-
-`App` owns loading and failure states. `Home` and `StoryPage` render reporting;
-`StoryReporting` owns acknowledgement, timeline and local citation inspection.
-`AnalysisPanel` is the optional interpretation boundary. Test fixtures are only
-imported by tests and never used as production data.
-
-## Reading, evidence and interpretation
-
-- Fetching a story does not advance reading state. After React successfully
-  commits the story, a separate effect acknowledges the exact rendered revision
-  through `PUT /stories/{id}/read`. It never uses a later revision from another
-  request. Failure leaves the reporting visible and offers an isolated retry.
-- The received snapshot stays unchanged for the visit, including the previous
-  values and changes since arrival. Returning through a page link or reloading
-  fetches a fresh snapshot; there is no polling that replaces an open story.
-- First visits show an explicit baseline. Later visits show material changes;
-  a duplicate source does not become an extra timeline entry or unread update.
-  The backend remains authoritative for cursor monotonicity and deduplication.
-- Every timeline item preserves status, previous/new values, event time and a
-  local source inspector. Publication time is labeled separately. React renders
-  source strings as plain text; the client never interprets source HTML or
-  navigates to unreviewed evidence URLs. Citation fetch failures are retryable.
-- Analysis is never automatic. The reader can edit, clear or omit context and
-  choose a commuter or cyclist sample. Consent is required before the explicit
-  POST, and editing context resets consent and clears the previous result.
-  The explanation names the server-configured provider boundary; the result
-  names the actual provider/model and its evidence. Analysis never changes facts
-  or acknowledges a revision. The API has no analysis revision field, so the
-  server determines which reporting is analyzed at request time.
-- Context is held only in component memory. No localStorage, sessionStorage,
-  analytics, context URLs, credentials or provider requests to other origins.
-  Arrival time is not inferred from departure time.
-
-## Design and accessibility
-
-Manrope 700/800 is self-hosted through `@fontsource/manrope`. Controls and reading
-text use Segoe UI/system fonts. The palette follows `DESIGN.md`: white paper,
-graphite ink, muted gray, teal changes and fine rules. A wide lead column and a
-narrow developments column become one reading sequence on mobile. Changes appear
-before the large story illustration for returning readers.
-
-`src/Illustrations.tsx` contains original SVG artwork: a replaceable Earth
-observation satellite with two solar arrays and a teal optical aperture, plus the
-fictional Route 24 harbour scene. These assets are independent of the wordmark;
-no external imagery or generation services are used. The scene is illustrative,
-not a claim about a real geography or journey time.
-
-Native links, buttons, labels, an initially clipped skip link, visible keyboard
-focus, text status labels and reduced-motion handling support keyboard use.
-Loading, empty, not-found, offline/API failure, read failure, source failure and
-analysis failure have explicit states. Evidence details expand inline without a
-focus trap. The app has no background refresh, overlays or unimplemented controls.
-
-Internationalization starts with `src/i18n.ts`: an explicit `en-GB` locale, shared
-copy and Intl date/time formatters; document language is declared in HTML. UTC is
-explicit for reporting timestamps, while timetable values remain verbatim local
-clock values from the API. Before adding another language, move the remaining
-component-local labels into the same typed dictionary, add localized plural rules
-and a locale provider, and test long translations and text resizing. Do not
-translate or rewrite source reporting on the client.
-
-## Verification
-
-```powershell
-npm.cmd run lint
 npm.cmd run format:check
+npm.cmd run lint
 npm.cmd run test
 npm.cmd run check:api
 npm.cmd run build
 npm.cmd exec playwright -- install chromium
 npm.cmd run test:browser
 npm.cmd audit
+npm.cmd run preview
 ```
 
-Vitest/Testing Library tests exercise exact-revision acknowledgement after render,
-retained snapshots, baseline/no-change views, read retries, home/API failures,
-empty reporting, local citations, untrusted text, source retries and optional
-analysis consent/context isolation. Playwright runs the actual production preview
-with isolated API interception at 320, 768, 1024 and 1440 pixels. It verifies
-keyboard skipping, no horizontal overflow, zero axe violations, source inspection,
-explicit analysis POST, empty browser storage, no browser exceptions and a fresh
-view/context after leaving. Screenshots/traces go to ignored `test-results/`.
-Mocked tests do not establish backend persistence or real provider behavior.
+Package scripts use portable `npm`; use `npm.cmd` to invoke npm in Windows
+PowerShell. The committed lockfile fixes tool versions. TypeScript remains on 5.9
+to satisfy openapi-typescript's declared peer range. API types come directly from
+`../contracts/openapi.yaml`: `generate:api` regenerates them; `check:api` detects
+drift. Do not manually edit or format `src/api-schema.d.ts`.
 
-For integrated browser checks, use local synthetic fixtures and the deterministic
-provider only. Keep the fixture/read sequence controlled by the backend harness:
-initial/baseline, duplicate confirmation (same timeline/unread state), material
-change (08:15 to 08:35), then revisit (marker cleared, timeline preserved). Capture
-the change summary before navigating away; visiting the story acknowledges its
-rendered revision. Inspect the local citation and compare editable commuter and
-cyclist samples only after separate consent. No external publication, paid calls,
-real personal context or public fixture-control routes are needed. Orca browser
-commands can inspect the local app; automated tests use isolated Chromium pages.
+## Routes and data
+
+| Path                      | Reader outcome                                                         |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `/`                       | Public edition, or followed-topic prioritization for signed-in readers |
+| `/latest`                 | Latest reporting across subjects                                       |
+| `/following`              | Reporting from followed topics; requires a session                     |
+| `/topics`, `/topics/:id`  | Follow controls and a topic edition                                    |
+| `/search?q=...&topic=...` | Query and topic filters using the API                                  |
+| `/saved`, `/history`      | Server-owned saves and chronological reading history                   |
+| `/stories/:id`            | Full reporting, changes, evidence, timeline and optional analysis      |
+| `/sources`                | Public source policy and intake health; guarded admin controls         |
+| `/login`, `/signup`       | Session authentication and ordinary reader registration                |
+| `/settings`               | Account name, EN/pt-BR language and system/light/dark appearance       |
+| `/settings/analysis`      | Private provider, write-only key and optional saved context            |
+
+Feed pagination uses `limit=12` and bounded `offset`. Next-page availability is
+based on the returned page size, not an invented total. The backend owns ordering,
+follow prioritization, history timestamps and saved-time order. Removing a saved
+story refreshes the saved edition. Topic identifiers stay equal to the contract's
+stable slugs. The Route 24 deep link remains supported alongside all civic stories.
+
+## Transport, identity and privacy
+
+`src/api.ts` exports `webRequest`, the **single web HTTP adapter**. It sets
+`credentials: same-origin`, `cache: no-store`, and `X-Tellurium-Client: 1` for every
+write, including authentication and DELETE. Typed API functions use the generated
+schemas. Failures expose a sanitized status/code, never raw response bodies.
+`src/external.ts` independently validates reviewed HTTPS links and opens them with
+noopener/noreferrer. Native integration can replace those adapters later; no
+Tauri imports, cross-origin credentials or orchestration dependencies enter UI.
+
+`ReaderContext` obtains session identity from the server. Private pages wait for
+session resolution. Public reporting loads without waiting for authentication.
+Changing identity or editorial language remounts the reading surface, discarding
+private context and analysis. Signing out clears identity and performs a fresh
+navigation. Pagehide unmounts the React tree; a persisted pageshow reloads, so the
+browser back/forward cache cannot revive a previous account or reading snapshot.
+
+Only anonymous `tellurium.locale` and `tellurium.theme` preferences may persist in
+localStorage. There is no browser storage of API responses, accounts, credentials,
+context, analysis or read state. Password/key inputs are cleared when submitted.
+The server alone controls sessions, encryption, roles and source/operator policy.
+
+## Reading and analysis invariants
+
+A story is a snapshot. React commits its reporting before `ReadNotice` acknowledges
+that exact revision. **Guests never call the read endpoint.** Authenticated failures
+leave the facts visible and offer a retry. The arrival snapshot remains unchanged
+for the whole visit: saving a read does not hide the visible change. The next visit
+fetches a fresh snapshot. A first visit is an explicit baseline; duplicate evidence
+stays a citation rather than a new material development. Timeline items retain
+previous/new values, status and event time; evidence shows publication time,
+attribution and the local record separately. Strings render as text, never HTML.
+
+Analysis is visually separate. Guests use deterministic/local-v1. Authenticated
+readers first load their **actual** provider, model and destination; if configuration
+cannot be checked, external policy is unavailable or the story disallows AI, the
+request stays disabled. Every analysis POST includes the rendered revision,
+provider, model, affirmative consent and only the explicitly supplied context.
+No external provider is contacted by the browser. A 409 clears context/consent and
+requires a fresh story/configuration before another attempt. There is no silent
+retry of external analysis.
+
+Saved context is an editable suggestion button, never implicitly inserted. Samples
+are optional and editable. Edits revoke consent and clear results; withdrawing
+consent also clears context. Identity/story changes and sign-out discard the panel.
+Provider changes never alter reported facts. Results label interpretation and name
+the actual provider/model, context use and evidence. Arrival time is not inferred
+from Route 24's departure time.
+
+Provider settings expose encrypted-storage and external-enable guards. A blank
+key is omitted to preserve the server's write-only credential; an empty saved
+context explicitly erases it. Removing key/context uses DELETE and restores local
+analysis. Server policy errors remain visible and retryable. Source intake controls
+appear only for an admin, with approval/storage/display guards; official intake
+still requires server operator opt-in. No UI can promote an administrator.
+
+## Design and language
+
+The paper uses white/graphite surfaces, fine rules, teal changes and generous
+reading measures. Manrope 700/800 is self-hosted from Fontsource; body text uses
+Segoe UI/system fonts. A dominant lead and narrower developments column become
+one mobile reading sequence. Changes lead the story before its large illustration.
+Six original vector treatments distinguish transport, climate, economy, culture,
+technology and science. The optical satellite remains a replaceable asset in
+`Illustrations.tsx`, independent of the wordmark; there are no external images or
+image-generation calls.
+
+`i18n.ts` is a typed EN/pt-BR dictionary for the complete interface, including
+errors, consent, accessibility labels, permission states and singular/plural copy.
+Intl formats human-readable and UTC timestamps. Editorial requests send `lang`;
+the server owns translated reporting and per-field fallback. Source names, models,
+URLs, provenance IDs and clock values are preserved verbatim. HTML lang and theme
+follow the reader preference; anonymous preferences are local-only. System theme
+uses prefers-color-scheme. Keyboard focus, reduced motion, native controls, inline
+citations, clipped-until-focused skip navigation and responsive evidence support
+accessible reading. Loading, empty, offline, API, source, read and analysis failures
+have explicit states.
+
+## Installable offline shell
+
+`public/manifest.webmanifest`, original 192/512 PNG satellite icons and the service
+worker make the app installable on supported browsers from their install menu.
+The worker is registered only in production. Vite's build step inserts the exact
+hashed JS/CSS/font assets into a shell-only precache. **API requests and non-GET
+requests are never intercepted or cached.** Only a fixed anonymous shell allowlist
+is cached; navigation uses the network and falls back to the cached index/offline
+page when disconnected. Old Tellurium shell caches are retired on activation.
+Updates wait for existing tabs to close; they never replace an open story snapshot.
+Offline mode explains that fresh reporting and personal data require a connection;
+it never substitutes an old feed. Deployment must serve the worker at `/sw.js`
+with scope `/`; use HTTPS except for local development.
+
+## Tests and integration selectors
+
+Vitest/Testing Library tests cover guest isolation, exact revision acknowledgement,
+retained changes, duplicate evidence, read/source retries, text safety, empty views,
+consent/context isolation, actual destination disclosure, stale configuration,
+source AI policy, transport guards, dictionary completeness and anonymous storage.
+Playwright runs the **production** preview with isolated API interception and
+synthetic-only data. It covers 320/768/1024/1440 layouts, keyboard skipping, no
+overflow, axe checks, account creation/login/logout, follows, query filters, saves,
+history, settings, EN/pt-BR, dark mode, write-only keys, private profile suggestions,
+admin policy controls and offline API-cache isolation. Tests never claim to prove
+PostgreSQL persistence, live-source permissions or a real provider call.
+
+Prefer accessible names in the chosen language; stable integration selectors are:
+
+| Target                            | Selector                                                         |
+| --------------------------------- | ---------------------------------------------------------------- |
+| Lead / story card                 | `[data-story-id="route-24"] h1 a` / `.story-card[data-story-id]` |
+| Changes / timeline / local source | `.changes`, `.timeline`, `.source-detail`                        |
+| Reading result                    | `.read-status[role="status"]`                                    |
+| Analysis context / consent        | `#analysis-context`, `.analysis input[type="checkbox"]`          |
+| Disclosed configuration / request | `.provider-disclosure`, `.analysis button.primary`               |
+| Topic follow / source intake row  | `[data-topic-id]`, `[data-source-id]`                            |
+| Locale / account preferences      | `#header-lang`, `#name`, `#locale`, `#theme`                     |
+| Provider controls                 | `#provider`, `#model`, `#api-key`, `#profile-context`            |
+| Search                            | `#search-q`, `#search-topic`, `form[role="search"]`              |
+
+`e2e/mock-api.ts` and `src/fixtures.ts` are imported by tests only. Screenshots and
+failure traces are ignored outputs in `test-results/`. For combined checks, use
+isolated accounts, the backend fixture worker and the deterministic provider;
+keep the initial/duplicate/material-change sequence controlled by the harness.
+Check a returning reader's 08:15 → 08:35 snapshot before leaving, then revisit to
+verify the marker clears while the timeline remains. Verify session isolation and
+source/admin/provider failures against the real backend separately.

@@ -4,6 +4,7 @@ use serde_json::{json, Value};
 use sqlx::postgres::PgPoolOptions;
 use tellurium_backend::{api, db, ingestion, seed};
 use tower::ServiceExt;
+static COOKIE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 async fn request(app: &Router, method: &str, path: &str, body: Value) -> (u16, Value) {
     let response = app
         .clone()
@@ -12,6 +13,8 @@ async fn request(app: &Router, method: &str, path: &str, body: Value) -> (u16, V
                 .method(method)
                 .uri(format!("/api/v1{path}"))
                 .header("content-type", "application/json")
+                .header("X-Tellurium-Client", "1")
+                .header("cookie", COOKIE.get().cloned().unwrap_or_default())
                 .body(Body::from(body.to_string()))
                 .unwrap(),
         )
@@ -52,6 +55,22 @@ async fn postgres_timetable_and_http_contract() {
         .unwrap();
     sqlx::migrate!().run(&pool).await.unwrap();
     let app = api::router(pool.clone());
+    let registration = app.clone().oneshot(Request::builder().method("POST").uri("/api/v1/auth/register").header("content-type","application/json").header("X-Tellurium-Client","1").body(Body::from(json!({"email":"timetable@example.invalid","password":"fictional-test-passphrase","display_name":"Timetable","locale":"en","theme":"system"}).to_string())).unwrap()).await.unwrap();
+    assert_eq!(registration.status(), 201);
+    COOKIE
+        .set(
+            registration.headers()["set-cookie"]
+                .to_str()
+                .unwrap()
+                .split(';')
+                .next()
+                .unwrap()
+                .to_string(),
+        )
+        .unwrap();
+    let user: Value =
+        serde_json::from_slice(&registration.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
     assert_eq!(request(&app, "GET", "/health", Value::Null).await.0, 200);
     assert_eq!(
         request(&app, "GET", "/stories/missing", Value::Null)
@@ -71,6 +90,15 @@ async fn postgres_timetable_and_http_contract() {
     assert!(first["read_revision"].is_null());
     db::read(
         &pool,
+        "route-24",
+        1,
+        "2026-03-16T07:00:00Z".parse().unwrap(),
+    )
+    .await
+    .unwrap();
+    db::read_for(
+        &pool,
+        user["id"].as_str().unwrap(),
         "route-24",
         1,
         "2026-03-16T07:00:00Z".parse().unwrap(),
@@ -194,12 +222,13 @@ async fn postgres_timetable_and_http_contract() {
         .1["used_context"],
         false
     );
-    assert_eq!(
-        request(&app, "GET", "/stories/route-24", Value::Null)
-            .await
-            .1,
-        changed
-    );
+    let mut snapshot = request(&app, "GET", "/stories/route-24", Value::Null)
+        .await
+        .1;
+    // Repeating revision 1 refreshes history, while all reporting stays unchanged.
+    assert!(snapshot["read_at"].as_str().unwrap() > changed["read_at"].as_str().unwrap());
+    snapshot["read_at"] = changed["read_at"].clone();
+    assert_eq!(snapshot, changed);
     assert_eq!(
         request(&app, "POST", "/fixture/change", Value::Null)
             .await

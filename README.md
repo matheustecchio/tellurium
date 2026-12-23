@@ -14,6 +14,6 @@ The [architecture](docs/architecture.md), [HTTP contract](contracts/openapi.yaml
 - `infra/` contains local deployment configuration.
 - `contracts/` contains the versioned REST API description.
 
-Start with [the timetable acceptance case](docs/timetable.md). Use only synthetic fixtures and the deterministic provider during local development. No paid API key is needed.
+Start with [the timetable acceptance case](docs/timetable.md). Set up the [Rust API](backend/README.md), then start the [web client](frontend/README.md). Run the [integrated API regression](contracts/README.md) on a fresh local test database. Use only synthetic fixtures and the deterministic provider during local development. No paid API key is needed. This first increment uses a single demonstration reader and is for loopback development.
 
 MIT license. See [LICENSE](LICENSE).

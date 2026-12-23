@@ -13,6 +13,10 @@ pub struct StorySummary {
     pub source_count: i64,
     pub read_revision: Option<i32>,
     pub bookmarked: bool,
+    pub read_at: Option<DateTime<Utc>>,
+    pub synthetic: bool,
+    pub ai_allowed: bool,
+    pub latest_status: String,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Evidence {
@@ -47,11 +51,14 @@ pub struct AnalysisRequest {
     #[serde(default)]
     pub context: String,
     pub consent: bool,
+    pub revision: Option<i32>,
+    pub provider: Option<String>,
+    pub model: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Analysis {
-    pub provider: &'static str,
-    pub model: &'static str,
+    pub provider: String,
+    pub model: String,
     pub text: String,
     pub evidence_ids: Vec<String>,
     pub used_context: bool,

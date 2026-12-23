@@ -8,8 +8,17 @@ axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.9.1", default-features = false, features = ["macros", "runtime-tokio", "postgres", "chrono", "migrate"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["macros", "runtime-tokio", "postgres", "chrono", "migrate", "tls-native-tls"] }
 chrono = { version = "0.4", features = ["serde"] }
+aes-gcm = { version = "0.11", features = ["zeroize"] }
+argon2 = { version = "0.6", features = ["zeroize"] }
+base64 = "0.23"
+getrandom = "0.4"
+httpdate = "1"
+quick-xml = "0.43"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
+sha2 = "0.11"
+zeroize = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

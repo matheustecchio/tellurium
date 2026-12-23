@@ -5,7 +5,21 @@ pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
     sqlx::migrate!().run(&pool).await?;
     Ok(pool)
 }
-macro_rules! summaries { ($suffix:literal) => { concat!("SELECT s.id,s.topic,s.title,s.summary,s.updated_at,s.event_at,s.revision, CASE WHEN r.revision IS NULL THEN 0 ELSE s.revision-r.revision END AS unread_count, (SELECT count(DISTINCT publisher) FROM evidence e WHERE e.story_id=s.id) AS source_count,r.revision AS read_revision,false AS bookmarked FROM stories s LEFT JOIN reads r ON r.story_id=s.id AND r.reader_id='demo'", $suffix) }; }
+macro_rules! summaries {
+    ($suffix:literal) => {
+        concat!(
+            "SELECT s.id, s.topic, s.title, s.summary, s.updated_at, s.event_at, s.revision,
+                    CASE WHEN r.revision IS NULL THEN 0 ELSE s.revision-r.revision END AS unread_count,
+                    (SELECT count(DISTINCT publisher) FROM evidence e WHERE e.story_id=s.id) AS source_count,
+                    r.revision AS read_revision, false AS bookmarked, r.read_at, s.synthetic, s.ai_allowed,
+                    d.status AS latest_status
+             FROM visible_stories s
+             JOIN developments d ON d.story_id=s.id AND d.revision=s.revision
+             LEFT JOIN reads r ON r.story_id=s.id AND r.reader_id='demo'",
+            $suffix
+        )
+    };
+}
 pub async fn list(pool: &PgPool) -> Result<Vec<StorySummary>, sqlx::Error> {
     sqlx::query_as(summaries!(" ORDER BY s.updated_at DESC,s.id"))
         .fetch_all(pool)

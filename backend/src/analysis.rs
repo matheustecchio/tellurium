@@ -27,7 +27,7 @@ pub fn analyze(story: &Story, request: &AnalysisRequest) -> Analysis {
         ""
     };
     Analysis {
-        provider: "deterministic", model: "timetable-v1",
+        provider: "deterministic".into(), model: "local-v1".into(),
         text: format!("Generated interpretation: the reported departure is {departure}.{shift} {impact} Arrival time is unknown."),
         evidence_ids: story.timeline.iter().map(|d| d.evidence_id.clone()).collect(),
         used_context,

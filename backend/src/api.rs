@@ -90,6 +90,20 @@ async fn analysis(
         return Err(invalid());
     }
     let story = db::story(&pool, &id).await?.ok_or_else(missing)?;
+    if !story.summary.ai_allowed {
+        return Err(Problem(
+            StatusCode::FORBIDDEN,
+            "analysis_forbidden",
+            "Source policy excludes analysis",
+        ));
+    }
+    if input.revision.is_some_and(|r| r != story.summary.revision) {
+        return Err(Problem(
+            StatusCode::CONFLICT,
+            "story_changed",
+            "Reload the story before analysis",
+        ));
+    }
     Ok(Json(crate::analysis::analyze(&story, &input)))
 }
 async fn evidence(
@@ -97,7 +111,8 @@ async fn evidence(
     Path(id): Path<String>,
 ) -> Result<Json<crate::dto::Evidence>, Problem> {
     let evidence = sqlx::query_as(
-        "SELECT id,publisher,title,url,published_at,attribution FROM evidence WHERE id=$1",
+        "SELECT e.id,e.publisher,e.title,e.url,e.published_at,e.attribution
+         FROM evidence e JOIN visible_stories s ON s.id=e.story_id WHERE e.id=$1",
     )
     .bind(id)
     .fetch_optional(&pool)

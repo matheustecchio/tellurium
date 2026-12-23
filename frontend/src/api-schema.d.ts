@@ -27,6 +27,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Home prioritizes followed topics then material change time. Bookmarks and history require an account. */
         get: operations["listStories"];
         put?: never;
         post?: never;
@@ -85,7 +86,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Only on reader request. Reject nonempty context without consent. */
+        /** @description Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match. */
         post: operations["analyzeStory"];
         delete?: never;
         options?: never;
@@ -111,10 +112,274 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns a nullable user without creating a session. */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create an ordinary reader account and set a new HttpOnly session cookie. */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updateAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/topics/{id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["followTopic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stories/{id}/bookmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["bookmarkStory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSources"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Administrators may pause or resume a reviewed source. External adapters also require server opt-in. */
+        put: operations["setSourceEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProvider"];
+        put: operations["updateProvider"];
+        post?: never;
+        delete: operations["clearProvider"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Credentials: {
+            /** Format: email */
+            email: string;
+            /** Format: password */
+            password: string;
+        };
+        Registration: components["schemas"]["Credentials"] & components["schemas"]["Preferences"];
+        Preferences: {
+            display_name: string;
+            /** @enum {string} */
+            locale: "en" | "pt-BR";
+            /** @enum {string} */
+            theme: "system" | "light" | "dark";
+        };
+        User: components["schemas"]["Preferences"] & {
+            id: string;
+            /** Format: email */
+            email: string;
+            is_admin: boolean;
+        };
+        Session: {
+            user: components["schemas"]["User"] | (never | null);
+        };
+        Topic: {
+            id: string;
+            name: string;
+            followed: boolean;
+        };
+        Toggle: {
+            enabled: boolean;
+        };
+        Source: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "fixture" | "official" | "discovery";
+            /** Format: uri */
+            terms_url: string;
+            /** Format: uri */
+            license_url: string | null;
+            attribution: string;
+            /** @enum {string} */
+            review_status: "pending" | "approved" | "rejected";
+            /** Format: date */
+            reviewed_at: string | null;
+            allow_storage: boolean;
+            allow_display: boolean;
+            allow_ai: boolean;
+            enabled: boolean;
+            /** Format: date-time */
+            last_attempt_at: string | null;
+            /** Format: date-time */
+            last_success_at: string | null;
+            last_error: string | null;
+            failure_count: number;
+            /** Format: date-time */
+            next_attempt_at: string | null;
+            items_processed: number;
+        };
+        /** @enum {string} */
+        ProviderName: "deterministic" | "openai-compatible";
+        ProviderInput: {
+            provider: components["schemas"]["ProviderName"];
+            model: string;
+            /** @description Omit to keep the current key. */
+            api_key?: string;
+            /** @description Omit to preserve. An empty string erases saved context. */
+            context?: string;
+        };
+        ProviderSettings: {
+            provider: components["schemas"]["ProviderName"];
+            model: string;
+            has_key: boolean;
+            context: string;
+            /** @description HTTPS origin set by the operator. */
+            endpoint: string | null;
+            storage_available: boolean;
+            external_enabled: boolean;
+        };
         Problem: {
             code: string;
             message: string;
@@ -140,6 +405,12 @@ export interface components {
             source_count: number;
             read_revision: number | null;
             bookmarked: boolean;
+            /** Format: date-time */
+            read_at: string | null;
+            synthetic: boolean;
+            ai_allowed: boolean;
+            /** @enum {string} */
+            latest_status: "confirmed" | "disputed" | "unknown";
         };
         Story: components["schemas"]["StorySummary"] & {
             context: string;
@@ -171,6 +442,10 @@ export interface components {
         AnalysisRequest: {
             context?: string;
             consent: boolean;
+            /** @description Rendered story revision. Required for external analysis. */
+            revision?: number;
+            provider?: components["schemas"]["ProviderName"];
+            model?: string;
         };
         Analysis: {
             /** @example deterministic */
@@ -193,6 +468,10 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Preferred editorial language with English fallback. */
+        Lang: "en" | "pt-BR";
+        /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+        Client: "1";
         Id: string;
     };
     requestBodies: never;
@@ -227,7 +506,15 @@ export interface operations {
     };
     listStories: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Preferred editorial language with English fallback. */
+                lang?: components["parameters"]["Lang"];
+                q?: string;
+                topic?: string;
+                view?: "home" | "latest" | "following" | "bookmarks" | "history";
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -248,7 +535,10 @@ export interface operations {
     };
     getStory: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Preferred editorial language with English fallback. */
+                lang?: components["parameters"]["Lang"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -272,7 +562,10 @@ export interface operations {
     markRead: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -295,12 +588,19 @@ export interface operations {
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
+            default: components["responses"]["Error"];
         };
     };
     analyzeStory: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Preferred editorial language with English fallback. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
             path: {
                 id: components["parameters"]["Id"];
             };
@@ -328,7 +628,10 @@ export interface operations {
     };
     getEvidence: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Preferred editorial language with English fallback. */
+                lang?: components["parameters"]["Lang"];
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
@@ -347,6 +650,337 @@ export interface operations {
                 };
             };
             404: components["responses"]["Error"];
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current account or a guest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Registration"];
+            };
+        };
+        responses: {
+            /** @description Created and signed in. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Signed in with a new HttpOnly session cookie. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked and cleared the session if present. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preferences"];
+            };
+        };
+        responses: {
+            /** @description Updated reader settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTopics: {
+        parameters: {
+            query?: {
+                /** @description Preferred editorial language with English fallback. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Editorial topics and follow state for this reader. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topics: components["schemas"]["Topic"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    followTopic: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Toggle"];
+            };
+        };
+        responses: {
+            /** @description Topic follow state updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    bookmarkStory: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Toggle"];
+            };
+        };
+        responses: {
+            /** @description Bookmark state updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public registry and sanitized health data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sources: components["schemas"]["Source"][];
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSourceEnabled: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Toggle"];
+            };
+        };
+        responses: {
+            /** @description Source state updated. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private configuration and editable context. Credentials are write-only. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Saved provider details. Never contains the credential. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    clearProvider: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed the saved key and profile and reverted to local deterministic analysis. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
         };
     };
 }

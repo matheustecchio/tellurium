@@ -16,7 +16,7 @@ cargo run --bin api
 
 All binaries apply existing numbered migrations automatically. The API binds `127.0.0.1:8080`; set `BIND_ADDR` to another listener when necessary. Stop the API with Ctrl+C. `SESSION_SECURE=true` adds Secure to session cookies for HTTPS; the local HTTP default is false. Startup rejects invalid values for `SESSION_SECURE` or `ALLOW_LIVE_SOURCES` rather than silently accepting a misspelled boolean. Use a same-origin frontend proxy; the API does not enable CORS. This milestone is a local release, without a public deployment.
 
-The fixture command `read-0700` acknowledges revision 1 for the CLI-only `demo` account. It never signs in or changes a browser reader. Each signed-in reader must acknowledge the revision actually rendered. The integration lead connects the optional fixture reader override. A clean dedicated database or temporary schema is needed to repeat the complete demonstration from revision 1; fixtures never reset existing data.
+The fixture command `read-0700` acknowledges revision 1 for the CLI-only `demo` account by default. In a disposable test database, `FIXTURE_READER_ID` lets the contract runner target a registered test reader. The HTTP API always resolves the reader from the session. Use a clean database or temporary schema for a complete demonstration starting at revision 1. Fixtures never reset existing data.
 
 ## Accounts and requests
 

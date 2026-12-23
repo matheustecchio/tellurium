@@ -25,3 +25,19 @@ test('responses require publication metadata, valid dates and revision numbers',
     published_at: 'yesterday', attribution: 'Fiction'
   }))
 })
+
+test('credentials are write-only and the session can represent a guest', () => {
+  checkResponse('getSession', 200, { user: null })
+  const settings = {
+    provider: 'deterministic', model: 'local-v1', has_key: false, context: '',
+    endpoint: null, storage_available: false, external_enabled: false
+  }
+  checkResponse('getProvider', 200, settings)
+  assert.throws(() => checkResponse('getProvider', 200, { ...settings, api_key: 'unexpected' }))
+  const writes = Object.values(api.paths).flatMap(path =>
+    ['post', 'put', 'delete', 'patch'].map(method => path[method]).filter(Boolean)
+  )
+  for (const { parameters, operationId } of writes) {
+    assert.ok(parameters.some(p => p.required && p.name === 'X-Tellurium-Client'), operationId)
+  }
+})

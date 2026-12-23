@@ -1,31 +1,9 @@
 // Use a clean, dedicated fixture database shared with the development API.
 // This case adds rows and acknowledges revisions. It never resets a database.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { checkResponse } from './validate.mjs'
+import { account, client, runBinary } from './local-client.mjs'
 
-const api = new URL(process.env.TEST_API_URL ?? 'http://127.0.0.1:8080/api/v1/')
-assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname), 'Use a local test API')
-const root = fileURLToPath(new URL('../backend/', import.meta.url))
-const binary = process.env.FIXTURE_BIN ?? resolve(root, 'target/debug/fixture')
-const fixture = stage => execFileSync(binary, [stage], { cwd: root, stdio: 'inherit' })
-
-async function request(operation, route, { method = 'GET', body, status = 200 } = {}) {
-  const res = await fetch(new URL(route, api), {
-    method,
-    headers: body && { 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body),
-    redirect: 'error',
-    signal: AbortSignal.timeout(10_000)
-  })
-  assert.equal(res.status, status, `HTTP status for ${operation}`)
-  const raw = await res.text()
-  const data = raw ? JSON.parse(raw) : undefined
-  checkResponse(operation, status, data)
-  return data
-}
+const request = client()
 
 const route = 'stories/route-24'
 const story = () => request('getStory', route)
@@ -41,6 +19,8 @@ await request('health', 'health')
 const before = await request('listStories', 'stories')
 assert.ok(!before.stories.some(s => s.id === 'route-24'), 'Use an empty fixture database')
 await request('getStory', route, { status: 404 })
+const reader = await request('register', 'auth/register', { method: 'POST', body: account(), status: 201 })
+const fixture = stage => runBinary('fixture', [stage], { FIXTURE_READER_ID: reader.id })
 fixture('initial')
 const first = await story()
 assert.equal(first.revision, 1)
@@ -50,6 +30,7 @@ assert.equal(first.timeline[0].new_value, '08:15')
 assert.equal(Date.parse(first.event_at), Date.parse('2026-03-17T08:15:00Z'))
 fixture('read-0700')
 assert.equal((await story()).read_revision, 1)
+assert.equal(Date.parse((await story()).read_at), Date.parse('2026-03-16T07:00:00Z'))
 console.log('07:00  Original timetable acknowledged')
 
 fixture('duplicate')
@@ -102,4 +83,6 @@ const seen = await story()
 assert.equal(seen.unread_count, 0)
 assert.equal(seen.read_revision, 2)
 assert.deepEqual(seen.timeline, updated.timeline)
+await request('logout', 'auth/logout', { method: 'POST', status: 204 })
+assert.equal((await story()).read_revision, null)
 console.log('Consent and personalization verified. Facts and timeline unchanged.')

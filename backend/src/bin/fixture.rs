@@ -17,7 +17,17 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
     let pool = db::connect(&std::env::var("DATABASE_URL")?).await?;
     if case == "read-0700" {
-        if db::read(&pool, "route-24", 1, "2026-03-16T07:00:00Z".parse()?).await? != Some(true) {
+        let reader = std::env::var("FIXTURE_READER_ID").unwrap_or_else(|_| "demo".into());
+        if db::read_for(
+            &pool,
+            &reader,
+            "route-24",
+            1,
+            "2026-03-16T07:00:00Z".parse()?,
+        )
+        .await?
+            != Some(true)
+        {
             return Err("initial fixture required".into());
         }
     } else {

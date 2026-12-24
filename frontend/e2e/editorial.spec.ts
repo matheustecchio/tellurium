@@ -30,6 +30,8 @@ for (const width of [320, 768, 1024, 1440]) {
           json: {
             provider: "deterministic",
             model: "local",
+            reporting: "Departure moved from 08:15 to 08:35.",
+            question: null,
             text: "Arrival time is unknown. Check the revised departure.",
             evidence_ids: ["change"],
             used_context: true,
@@ -101,6 +103,8 @@ for (const width of [320, 768, 1024, 1440]) {
     await expect(
       page.getByText("Arrival time is unknown. Check the revised departure."),
     ).toBeVisible();
+    await expect(page.getByText(/Departure moved from/)).toBeVisible();
+    await expect(page.getByText("Question to check")).toHaveCount(0);
     expect(posts).toEqual([
       {
         context: "I commute on Route 24 and need to arrive by 09:00.",

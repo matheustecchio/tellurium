@@ -19,6 +19,8 @@ beforeEach(() => {
       return json({
         provider: "deterministic",
         model: "local",
+        reporting: "Departure moved from 08:15 to 08:35.",
+        question: "Will the connection still be available?",
         text: "Consider checking the timetable; arrival time is unknown.",
         evidence_ids: ["change"],
         used_context: true,
@@ -167,6 +169,8 @@ describe("optional interpretation", () => {
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(request);
     await screen.findByText(/Consider checking/);
+    expect(screen.getByText(/Departure moved from/)).toBeVisible();
+    expect(screen.getByText(/Will the connection/)).toBeVisible();
     const post = fetchMock.mock.calls.find(
       ([, init]) => init?.method === "POST",
     );

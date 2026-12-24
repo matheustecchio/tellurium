@@ -1,7 +1,4 @@
-use crate::{
-    db,
-    dto::{AnalysisRequest, Story},
-};
+use crate::{db, dto::Story};
 use axum::{
     extract::{
         rejection::{JsonRejection, QueryRejection},
@@ -16,6 +13,7 @@ use axum::{
 use serde::Deserialize;
 use sqlx::PgPool;
 mod accounts;
+mod providers;
 mod registry;
 
 #[derive(Debug)]
@@ -147,7 +145,13 @@ pub fn router(pool: PgPool) -> Router {
         .route("/api/v1/stories", get(list))
         .route("/api/v1/stories/{id}", get(story))
         .route("/api/v1/stories/{id}/read", put(read))
-        .route("/api/v1/stories/{id}/analysis", post(analysis))
+        .route("/api/v1/stories/{id}/analysis", post(providers::analyze))
+        .route(
+            "/api/v1/provider",
+            get(providers::settings)
+                .put(providers::save)
+                .delete(providers::clear),
+        )
         .route("/api/v1/stories/{id}/bookmark", put(registry::bookmark))
         .route("/api/v1/evidence/{id}", get(evidence))
         .route("/api/v1/session", get(accounts::current))
@@ -269,41 +273,6 @@ async fn read(
         Some(false) => Err(invalid()),
         None => Err(missing()),
     }
-}
-async fn analysis(
-    State(pool): State<PgPool>,
-    headers: HeaderMap,
-    Path(id): Path<String>,
-    lang: Result<Query<Language>, QueryRejection>,
-    input: Result<Json<AnalysisRequest>, JsonRejection>,
-) -> Result<Json<crate::dto::Analysis>, Problem> {
-    let lang = query(lang)?.checked()?;
-    let input = payload(input)?;
-    if input.context.chars().count() > 2000 || (!input.context.is_empty() && !input.consent) {
-        return Err(invalid());
-    }
-    let story = story_for(&pool, &headers, &id, &lang).await?;
-    if !story.summary.ai_allowed {
-        return Err(Problem::new(
-            StatusCode::FORBIDDEN,
-            "analysis_forbidden",
-            "Source policy excludes analysis",
-        ));
-    }
-    if input.revision.is_some_and(|r| r != story.summary.revision)
-        || input
-            .provider
-            .as_deref()
-            .is_some_and(|p| p != "deterministic")
-        || input.model.as_deref().is_some_and(|m| m != "local-v1")
-    {
-        return Err(Problem::new(
-            StatusCode::CONFLICT,
-            "story_changed",
-            "Reload the story and provider settings before analysis",
-        ));
-    }
-    Ok(Json(crate::analysis::analyze(&story, &input)))
 }
 async fn evidence(
     State(pool): State<PgPool>,

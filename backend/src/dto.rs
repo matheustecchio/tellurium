@@ -47,6 +47,7 @@ pub struct Story {
     pub sources: Vec<Evidence>,
 }
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AnalysisRequest {
     #[serde(default)]
     pub context: String,
@@ -54,12 +55,15 @@ pub struct AnalysisRequest {
     pub revision: Option<i32>,
     pub provider: Option<String>,
     pub model: Option<String>,
+    pub endpoint: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Analysis {
     pub provider: String,
     pub model: String,
+    pub reporting: String,
     pub text: String,
+    pub question: Option<String>,
     pub evidence_ids: Vec<String>,
     pub used_context: bool,
 }

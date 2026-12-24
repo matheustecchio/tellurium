@@ -446,12 +446,22 @@ export interface components {
             revision?: number;
             provider?: components["schemas"]["ProviderName"];
             model?: string;
+            /**
+             * Format: uri
+             * @description Required for external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations.
+             */
+            endpoint?: string;
         };
         Analysis: {
             /** @example deterministic */
             provider: string;
             model: string;
+            /** @description Cited observation rendered by the server. */
+            reporting: string;
+            /** @description Tentative interpretation only. */
             text: string;
+            /** @description Optional item for the reader to verify with a source. */
+            question: string | null;
             evidence_ids: string[];
             used_context: boolean;
         };

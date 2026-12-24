@@ -10,6 +10,15 @@ pub struct Database {
 
 impl Database {
     pub async fn new() -> Self {
+        let database = Self::empty().await;
+        crate::migrations::migrator()
+            .run(&database.pool)
+            .await
+            .unwrap();
+        database
+    }
+
+    pub async fn empty() -> Self {
         let url = std::env::var("DATABASE_URL")
             .expect("DATABASE_URL required for real PostgreSQL integration tests");
         let admin = PgPoolOptions::new()
@@ -38,7 +47,6 @@ impl Database {
             .connect(&url)
             .await
             .unwrap();
-        crate::migrations::migrator().run(&pool).await.unwrap();
         Self {
             pool,
             schema,

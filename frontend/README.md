@@ -76,7 +76,7 @@ noopener/noreferrer. In the desktop bundle, `src/native.ts` routes requests thro
 Changing identity or editorial language remounts the reading surface, discarding
 private context and analysis. Signing out clears identity and performs a fresh
 navigation. Pagehide unmounts the React tree; a persisted pageshow reloads, so the
-browser back/forward cache cannot revive a previous account or reading snapshot.
+browser back/forward cache cannot revive a previous account or reading snapshot. A same-origin BroadcastChannel sends a content-free invalidation on sign-in or sign-out. Other open tabs discard private UI and offer a return link without automatically acknowledging any story under a new account. Offline launches show a retry action before access to private routes.
 
 Only anonymous `tellurium.locale` and `tellurium.theme` preferences may persist in
 localStorage. There is no browser storage of API responses, accounts, credentials,

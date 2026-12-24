@@ -253,6 +253,7 @@ export function SettingsPage() {
   );
 }
 export function PrivateGate({ children }: { children: React.ReactNode }) {
-  const { user, ready } = useReader();
+  const { user, ready, sessionError } = useReader();
+  if (sessionError) return <Failure retry={() => location.reload()} />;
   return !ready ? <Loading /> : user ? <>{children}</> : <AccountGate />;
 }

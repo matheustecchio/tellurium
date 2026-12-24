@@ -194,7 +194,13 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     await storage(page)
 
     // Same browser, changed identity: no previous settings, reads, saves or private profile.
+    const privateTab = await context.newPage()
+    await privateTab.goto('/settings/analysis')
+    await expect(privateTab.locator('#profile-context')).toHaveValue('I cycle to work.')
     await logout(page, 'Sair')
+    await expect(privateTab.locator('[data-session-changed]')).toBeVisible()
+    await expect(privateTab.locator('textarea,input')).toHaveCount(0)
+    await privateTab.close()
     await expect.poll(async () => (await json(page.request, '/api/v1/session')).user).toBeNull()
     const bobEmail = randomUUID() + '@example.test'
     const registered = await page.request.post(origin + '/api/v1/auth/register', {
@@ -250,6 +256,9 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     await page.goto('/stories/route-24')
     await expect(page.locator('[role=alert]')).toBeVisible()
     await expect(page.locator('.story-header')).toHaveCount(0)
+    await page.goto('/settings/analysis')
+    await expect(page.getByText(/You’re offline/)).toBeVisible()
+    await expect(page.locator('textarea,input')).toHaveCount(0)
     expect(external).toEqual([])
   } finally {
     await context.setOffline(false)

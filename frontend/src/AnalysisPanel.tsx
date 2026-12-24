@@ -68,7 +68,11 @@ export function AnalysisPanel({ story }: { story: Story }) {
         externalHref(config.endpoint)));
   async function analyze() {
     if (!config || !consent || !eligible || pending) return;
+    // Each authorization is good for one request, including a failed attempt.
+    const approvedContext = context.trim();
     setPending(true);
+    setConsent(false);
+    setContext("");
     setError(false);
     setResult(undefined);
     try {
@@ -76,7 +80,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
         await api.analyze(
           story.id,
           {
-            context: context.trim(),
+            context: approvedContext,
             consent: true,
             revision: story.revision,
             provider: config.provider,
@@ -90,8 +94,6 @@ export function AnalysisPanel({ story }: { story: Story }) {
       );
     } catch (failure) {
       setError(true);
-      setConsent(false);
-      setContext("");
       if (failure instanceof ApiError && failure.status === 409) setStale(true);
     } finally {
       setPending(false);

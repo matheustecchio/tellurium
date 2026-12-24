@@ -12,7 +12,7 @@ The integrated checkout was exercised on Windows with PostgreSQL 18, Rust stable
 | `npm test --prefix contracts` and `npm run check:api --prefix frontend` | Three schema checks passed and generated client types matched OpenAPI. |
 | In `frontend/`, run `npm run lint`, `npm run format:check`, `npm test`, `npm run build` and `npm run test:browser` | Passed. 24 Vitest tests and 13 production Chromium cases with intercepted requests. |
 | `npm test --prefix tests` | Passed both real HTTP regressions and an independent integrated Chromium journey with Axum, the fixture worker and PostgreSQL. |
-| `npm run test:tour --prefix tests` | Passed the automated counterpart of the [guided timetable walkthrough](timetable.md#try-it-in-a-browser). |
+| `npm run test:tour --prefix tests` | Passed the automated counterpart of the [guided timetable walkthrough](timetable.md#try-it-in-a-browser) in English and Brazilian Portuguese. The Portuguese run used the optional temporary cluster and left the main preview available. |
 | [Windows build](../desktop/README.md) | Formatting and warning-denied Clippy passed, five native tests passed and the locked release executable and NSIS package were built. |
 | In `tests/`, run `npm test -- --desktop` after rebuilding the release executable | Passed the real Windows WebView2 journey, including an independently authenticated client observing saved state. |
 | `npm run check:workflows --prefix tests`, actionlint and `docker compose config --quiet` | Passed. Docker Engine execution took place in Linux CI. |

@@ -6,10 +6,13 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import net from 'node:net'
 import pg from 'pg'
+import { privatePostgres } from './private-postgres.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const schema = 'integration_' + randomBytes(16).toString('hex')
-const database = process.env.DATABASE_URL
+const privateDatabase = process.argv.includes('--local-db')
+if (privateDatabase) await free(55440)
+const database = privateDatabase ? await privatePostgres(root) : process.env.DATABASE_URL
 if (!database) throw new Error('Set DATABASE_URL to a dedicated integration database')
 let url
 try {
@@ -85,7 +88,8 @@ try {
   // SQLx and node-postgres both honor options; exclude public from lookup entirely.
   url.searchParams.set('options', `-csearch_path=${schema}`)
   env.DATABASE_URL = url.href
-  if (!process.argv.includes('--skip-build')) {
+  const skipBuild = process.argv.includes('--skip-build')
+  if (!skipBuild) {
     await run('cargo', ['build', '--locked', '--bins'], resolve(root, 'backend'))
     await run(process.execPath, ['node_modules/typescript/bin/tsc', '-b'], resolve(root, 'frontend'))
     await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], resolve(root, 'frontend'))
@@ -106,7 +110,12 @@ try {
   await run(binary('fixture'), ['initial'])
   const web = start(
     process.execPath,
-    ['node_modules/vite/bin/vite.js', 'preview', '--port', '4187', '--strictPort'],
+    // A read-only tour may share existing static files with the development
+    // preview on 4173. It still owns separate, checked API and HTTP ports.
+    [
+      'node_modules/vite/bin/vite.js', 'preview', '--port', '4187', '--strictPort',
+      ...(skipBuild && walkthrough ? ['--bypass-lock'] : []),
+    ],
     resolve(root, 'frontend'),
     true,
   )
@@ -115,6 +124,7 @@ try {
     const { tour } = await import('./tour.mjs')
     await tour({
       automatic: process.argv.includes('--tour-check'),
+      portuguese: process.argv.includes('--pt-BR'),
       async runFixture(stage, id) {
         if (id) env.FIXTURE_READER_ID = id
         try {

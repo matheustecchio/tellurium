@@ -12,7 +12,7 @@ and PostgreSQL 18. Create a dedicated database named `integration` and provide i
 connection string through your shell's private secret manager as `DATABASE_URL`.
 The test role needs CREATE SCHEMA and ownership of its own schemas. Never point
 this suite at an application or production database, print the URL, put it on a
-command line, or commit it. The suite does not manage or stop PostgreSQL.
+command line, or commit it. The default suite leaves this PostgreSQL instance running. For a self-contained browser or HTTP check, [the optional temporary database](../tests/README.md#disposable-postgresql) avoids manual setup. Standalone Rust tests still require a dedicated database URL.
 
 Run the following from the repository root in PowerShell. Use `npm` on Linux.
 

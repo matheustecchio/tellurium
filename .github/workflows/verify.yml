@@ -57,6 +57,7 @@ jobs:
         run: |
           npm test --prefix contracts
           npm run check:workflows --prefix tests
+          npm run test:guard --prefix tests
       - name: Web drift, lint, format, unit tests and production build
         working-directory: frontend
         run: |
@@ -76,6 +77,7 @@ jobs:
         run: |
           npm test -- --skip-build
           npm run test:tour -- --skip-build
+          npm run test:tour -- --skip-build --pt-BR
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30

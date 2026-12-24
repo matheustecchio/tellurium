@@ -46,6 +46,20 @@ This starts a private development cluster in `.local/native-db` on port 55439, t
 4. Open **What changed** for material updates to stories you already read. The fixture worker loads the completed edition on the first run. For a live sequence, follow the [guided timetable walkthrough](docs/timetable.md#try-it-in-a-browser). It uses an isolated test schema and advances through the 07:00 read, the duplicate and the correction.
 5. Choose **PT-BR** or English and a light, dark or system theme. Signed-in preferences follow your account. **Sources** shows permissions, intake state and health.
 
+### Walk through the changing story
+
+With the native prerequisites above, install the test browser once and start a guided demonstration in its own local database. No pre-created database or account is required.
+
+```sh
+npm ci --prefix tests
+cd tests
+npx playwright install chromium
+cd ..
+npm run tour --prefix tests -- --local-db
+```
+
+Append `--pt-BR` for the Brazilian Portuguese guide. If the native production preview is already running with the current binaries and web assets, append `--skip-build` as well. Press Enter after each stop. The temporary server listens on loopback and is removed after the tour. See [the complete instructions](docs/timetable.md#try-it-in-a-browser).
+
 ![Route 24 change with its original fictional bulletin](docs/proof/material-change.png)
 
 ## Browser, mobile and Windows

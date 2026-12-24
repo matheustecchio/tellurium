@@ -12,9 +12,10 @@ Run `npm ci` in this directory and install Chromium with
 `npx playwright install chromium` (`--with-deps` on Linux). Node 24 LTS is the CI
 runtime. The committed lockfile belongs to this package, independently of frontend.
 
-`npm test` requires `DATABASE_URL` pointing to the dedicated `integration` database
-with schema creation rights, plus installed `frontend/` and `contracts/` packages
-and Rust stable. It builds binaries and the production web, starts fresh API/web
+By default, `npm test` requires `DATABASE_URL` pointing to the dedicated `integration`
+database with schema creation rights. Alternatively, `npm test -- --local-db` starts
+a temporary PostgreSQL cluster. Both require installed `frontend/` and `contracts/`
+packages and Rust stable. It builds binaries and the production web, starts fresh API/web
 listeners on 18187/4187, executes timetable then reader HTTP contracts, replaces
 only its own random schema with an empty one, then runs the integrated Chromium
 journey. `npm test -- --skip-build` requires already built binaries and frontend.
@@ -49,4 +50,14 @@ After building the [release executable](../desktop/README.md), run `npm test -- 
 
 ## Guided timetable
 
-With the same local `integration` database and dependencies, run `npm run tour` here to open a disposable Chromium window. The fixture reader is created and signed in automatically. Press Enter in the terminal at each step. The tour drives only the local API and stops only the services it starts. Run `npm run test:tour` to verify the stages without an interactive window. The [timetable guide](../docs/timetable.md) describes the sequence.
+Run `npm run tour -- --local-db` here to open a disposable Chromium window. Add `--pt-BR` for Portuguese or omit `--local-db` when a dedicated integration database is already configured. The fixture reader is created and signed in automatically. Press Enter in the terminal at each step. The tour drives only the local API and stops only the services it starts. Run `npm run test:tour -- --local-db` to verify the stages without an interactive window. The [timetable guide](../docs/timetable.md) describes the sequence.
+
+A tour with `--skip-build` can read an existing production build while the preview is running on 4173. The separate read-only preview uses the Vite option that permits a second preview of the same files. It still refuses to reuse occupied test ports. Avoid concurrent builds or package installs.
+
+## Disposable PostgreSQL
+
+`--local-db` ignores any provided database URL. It requires a regular user and PostgreSQL 18 tools `initdb` and `pg_ctl` on PATH or in `PG_BIN`. Relative tool paths are resolved from the repository root. The helper also accepts the `PG_BIN` setting from the root `.env`. It generates a fresh password, uses SCRAM authentication and binds only to loopback port 55440. It never uses the application cluster or its passwords.
+
+`npm run test:guard` verifies refusal of an occupied port and cleanup when PostgreSQL tools are missing. Run it separately from any temporary database test.
+
+The runner shuts down its server and removes its own randomly named temporary directory on normal exit, including a failed assertion. An abrupt OS kill can interrupt this. Inspect the specific server data directory and confirm ownership before any manual cleanup. Never stop a database or remove directories by a shared prefix.

@@ -9,7 +9,11 @@ All names and evidence are fictional. All timestamps below use UTC on 2026-03-16
 
 ## Try it in a browser
 
-Complete [the native integration prerequisites](operations.md#native-integrated-checks). Use a dedicated loopback PostgreSQL database named `integration`. From the repository root run `npm run tour --prefix tests` (use `npm.cmd` in Windows PowerShell). The program builds the application, launches a temporary browser and signs in with a generated fictional account. Press Enter in the terminal after each step.
+Use the [native prerequisites and browser installation](../README.md#walk-through-the-changing-story). From the repository root run `npm run tour --prefix tests -- --local-db` (use `npm.cmd` in Windows PowerShell). The runner starts its own temporary PostgreSQL cluster on 127.0.0.1:55440, builds the application, launches Chromium and signs in with a generated fictional account. Press Enter in the terminal after each step.
+
+- For the Portuguese guide and reader, add `--pt-BR`.
+- With the current native preview already built and running, use `npm run tour --prefix tests -- --local-db --pt-BR --skip-build`. This opens a separate preview at 4187 and API at 18187 using the same read-only static files. Leave the installer, bundler and development build stopped during that tour.
+- To use an existing [dedicated verification database](operations.md#native-integrated-checks) instead, set `DATABASE_URL` privately and omit `--local-db`. The database name must be `integration`.
 
 | Stop | What to look for |
 | --- | --- |
@@ -19,7 +23,7 @@ Complete [the native integration prerequisites](operations.md#native-integrated-
 | Story | Compare 08:15 and 08:35, inspect the source and try the editable commuter and cycling profiles. Explicit consent is required each time. |
 | Front page | The worker populates the rest of the six-topic edition. Revisit the story to check that its history remains. |
 
-The final Enter closes the browser and removes the dedicated schema. The automated equivalent is `npm run test:tour --prefix tests`. These tools create no permanent demo credentials. Use only invented context. The normal worker seeds the completed edition on its first scheduled cycle.
+The final Enter closes the browser and removes the dedicated schema. The automated equivalent is `npm run test:tour --prefix tests -- --local-db`. These tools create no permanent demo credentials. Use only invented context. The normal worker seeds the completed edition on its first scheduled cycle.
 
 ## CLI and HTTP checks
 

@@ -25,21 +25,30 @@ export function StoryContent({ story }: { story: Story }) {
           </p>
           <h1>{story.title}</h1>
           <p className="deck">{story.summary}</p>
-          <p className="byline">
-            {t("updated")}{" "}
-            <Timestamp value={story.updated_at} dateOnly={story.date_only} /> ·{" "}
-            {t(story.source_count === 1 ? "oneSource" : "sourceCount", {
-              n: story.source_count,
-            })}
-          </p>
-          {story.event_at && (
-            <p className="meta">
-              {t("event")}{" "}
-              <Timestamp value={story.event_at} dateOnly={story.date_only} />
-            </p>
-          )}
           <div className="story-toolbar">
-            <StateLabel value={story.latest_status} />
+            <div className="story-details">
+              <p className="byline">
+                {t("updated")}{" "}
+                <Timestamp
+                  value={story.updated_at}
+                  dateOnly={story.date_only}
+                />{" "}
+                ·{" "}
+                {t(story.source_count === 1 ? "oneSource" : "sourceCount", {
+                  n: story.source_count,
+                })}
+              </p>
+              {story.event_at && (
+                <p className="meta">
+                  {t("event")}{" "}
+                  <Timestamp
+                    value={story.event_at}
+                    dateOnly={story.date_only}
+                  />
+                </p>
+              )}
+              <StateLabel value={story.latest_status} />
+            </div>
             <Bookmark story={story} />
           </div>
         </header>
@@ -77,7 +86,7 @@ export function StoryContent({ story }: { story: Story }) {
               ))}
               <ReadNotice story={story} />
             </section>
-            <EditorialArt topic={story.topic} />
+            <EditorialArt id={story.id} topic={story.topic} />
             <Timeline story={story} />
             <section className="background">
               <p className="eyebrow">{t("biggerPicture")}</p>

@@ -3,6 +3,7 @@ import { api, type Summary } from "./api";
 import { useReader } from "./ReaderContext";
 import { externalHref, openExternal } from "./external";
 import { topicMessage } from "./i18n";
+import { Icon } from "./Icon";
 export function Loading() {
   const { t } = useReader();
   return (
@@ -95,16 +96,18 @@ export function Bookmark({
     <div className="bookmark">
       <button
         aria-pressed={saved}
+        title={t(saved ? "unsave" : "save")}
         disabled={pending}
         onClick={() => void toggle()}
       >
-        {saved ? "◆" : "◇"} {t(saved ? "unsave" : "save")}
+        <Icon name="bookmark" filled={saved} size={17} />{" "}
+        <span>{t(saved ? "unsave" : "save")}</span>
       </button>
       {error && <p role="alert">{t("saveError")}</p>}
     </div>
   ) : (
-    <a className="quiet-link" href="/login">
-      ◇ {t("save")}
+    <a className="quiet-link" href="/login" title={t("save")}>
+      <Icon name="bookmark" size={17} /> <span>{t("save")}</span>
     </a>
   );
 }

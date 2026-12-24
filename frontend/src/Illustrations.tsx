@@ -40,6 +40,7 @@ export function RouteIllustration() {
     <svg
       className="route-art"
       viewBox="0 0 800 440"
+      preserveAspectRatio="xMidYMid slice"
       role="img"
       aria-labelledby={`${id}-title`}
     >

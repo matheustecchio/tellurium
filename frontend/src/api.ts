@@ -26,6 +26,8 @@ export async function webRequest<T>(
   const response = await fetch(`/api/v1${path}`, {
     ...init,
     credentials: "same-origin",
+    redirect: "error",
+    signal: init?.signal ?? AbortSignal.timeout(25000),
     cache: "no-store",
     headers: {
       ...(init?.body ? { "Content-Type": "application/json" } : {}),

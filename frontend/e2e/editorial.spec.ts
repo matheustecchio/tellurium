@@ -109,7 +109,7 @@ test("account journey: sign up, follow, search, save, read history, settings and
   await expect(page.locator(".story-card")).toHaveCount(1);
   await page
     .locator('[data-story-id="route-24"]')
-    .getByRole("button", { name: "◇ Save story", exact: true })
+    .getByRole("button", { name: "Save story", exact: true })
     .click();
   await page.goto("/saved");
   await expect(
@@ -278,7 +278,7 @@ test("Portuguese dark mobile edition, navigation and evidence remain accessible"
   ).toBeVisible();
   await page.getByRole("button", { name: /Ver fonte/ }).click();
   await expect(page.getByText("Revised timetable bulletin")).toBeVisible();
-  await page.getByRole("button", { name: "Temas +", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(
     page.getByRole("link", { name: "Histórico", exact: true }),
   ).toBeVisible();
@@ -386,6 +386,7 @@ test("login, write-only external credentials and exact disclosed consent boundar
       revision: 2,
       provider: "openai-compatible",
       model: "fixture-model",
+      endpoint: "https://analysis.example.invalid/v1",
     },
   ]);
   expect(
@@ -406,4 +407,64 @@ test("login, write-only external credentials and exact disclosed consent boundar
     page.getByRole("textbox", { name: "Your context (optional)", exact: true }),
   ).toHaveValue("");
   expect(state.errors).toEqual([]);
+});
+
+test("returning readers keep the change in view while the next visit starts caught up", async ({
+  page,
+}) => {
+  const state = await mockApi(page, { signedIn: true });
+  await page.goto("/updates");
+  await expect(page.locator("[data-story-id]")).toHaveCount(1);
+  await page.locator('[data-story-id="route-24"] h2 a').click();
+  await expect(page.locator(".read-status")).toContainText("Reading saved");
+  await expect(page.locator(".changes .value-change")).toHaveText(
+    "08:15 → 08:35",
+  );
+  await page.goto("/updates");
+  await expect(page.getByText(/You're caught up/)).toBeVisible();
+  await expect(page.locator("[data-story-id]")).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test("a science reader can edit a topic-specific suggestion without sending it", async ({
+  page,
+}) => {
+  const state = await mockApi(page);
+  await page.goto("/stories/river-observatory");
+  await expect(page.getByRole("button", { name: "Commuter" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Teacher", exact: true }).click();
+  await expect(page.locator("#analysis-context")).toHaveValue(/teach science/);
+  await page.getByRole("checkbox").check();
+  await page.locator("#analysis-context").fill("I teach a class.");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  expect(state.analysis).toHaveLength(0);
+});
+
+test("lost settings can be revoked explicitly even when decryption fails", async ({
+  page,
+}) => {
+  await mockApi(page, { signedIn: true });
+  let revoked = 0;
+  await page.route("**/api/v1/provider", async (route) => {
+    if (route.request().method() === "DELETE") {
+      revoked++;
+      return route.fallback();
+    }
+    if (!revoked)
+      return route.fulfill({
+        status: 503,
+        json: { code: "provider_unavailable", message: "Unavailable" },
+      });
+    return route.fallback();
+  });
+  await page.goto("/settings/analysis");
+  const remove = page.getByRole("button", {
+    name: "Remove key and saved context",
+  });
+  await expect(remove).toBeDisabled();
+  await page.getByRole("checkbox").check();
+  expect(revoked).toBe(0);
+  await remove.click();
+  await expect(page.locator("#profile-context")).toBeVisible();
+  expect(revoked).toBe(1);
 });

@@ -3,6 +3,20 @@ import { api, ApiError, type Story, type Analysis, type Provider } from "./api";
 import { useReader } from "./ReaderContext";
 import { externalHref } from "./external";
 import { Citation } from "./StoryReporting";
+import type { Message } from "./i18n";
+
+const samples: Readonly<Record<string, readonly [Message, Message][]>> = {
+  transport: [
+    ["commuter", "commuterText"],
+    ["cyclist", "cyclistText"],
+  ],
+  climate: [["walker", "walkerText"]],
+  science: [["teacher", "teacherText"]],
+  economy: [["trader", "traderText"]],
+  technology: [["privacy", "privacyText"]],
+  culture: [["historian", "historianText"]],
+};
+
 const local: Provider = {
   provider: "deterministic",
   model: "local-v1",
@@ -67,6 +81,9 @@ export function AnalysisPanel({ story }: { story: Story }) {
             revision: story.revision,
             provider: config.provider,
             model: config.model,
+            ...(external && config.endpoint
+              ? { endpoint: config.endpoint }
+              : {}),
           },
           locale,
         ),
@@ -117,6 +134,8 @@ export function AnalysisPanel({ story }: { story: Story }) {
             id="analysis-context"
             value={context}
             maxLength={2000}
+            autoComplete="off"
+            spellCheck={false}
             rows={3}
             disabled={pending}
             aria-describedby="context-hint"
@@ -135,13 +154,16 @@ export function AnalysisPanel({ story }: { story: Story }) {
             </button>
           )}
           <div className="samples">
-            <span>{t("sample")}:</span>
-            <button disabled={pending} onClick={() => edit(t("commuterText"))}>
-              {t("commuter")}
-            </button>
-            <button disabled={pending} onClick={() => edit(t("cyclistText"))}>
-              {t("cyclist")}
-            </button>
+            <span>{t("sample")}</span>
+            {(samples[story.topic] ?? []).map(([label, hint]) => (
+              <button
+                key={label}
+                disabled={pending}
+                onClick={() => edit(t(hint))}
+              >
+                {t(label)}
+              </button>
+            ))}
             <button disabled={pending} onClick={() => edit("")}>
               {t("clear")}
             </button>

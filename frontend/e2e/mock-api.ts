@@ -155,6 +155,10 @@ export async function mockApi(
       if (topic) result = result.filter((s) => s.topic === topic);
       if (view === "bookmarks")
         result = result.filter((s) => bookmarks.has(s.id));
+      if (view === "updates")
+        result = result.filter(
+          (s) => s.read_revision !== null && s.read_revision < s.revision,
+        );
       if (view === "history") result = result.filter((s) => reads.has(s.id));
       if (view === "following")
         result = result.filter((s) => follows.has(s.topic));

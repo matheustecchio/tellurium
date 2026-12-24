@@ -3,11 +3,11 @@
 A bilingual editorial reader built with strict TypeScript, React and Vite. Public
 reporting is the first page: no login wall and no bundled demo news. The backend
 provides every headline, revision, source, permission, count and reader state.
-Original artwork is illustrative and never a source of reported facts.
+Original artwork is illustrative and never a source of reported facts. The six civic illustrations are keyed by story, with general topic artwork available for other sources.
 
 ## Setup and checks
 
-Use Node.js 22.12 or newer and npm. From `frontend/` on Windows:
+Use Node.js 24 LTS and npm. From `frontend/` on Windows:
 
 ```powershell
 npm.cmd ci
@@ -17,7 +17,7 @@ npm.cmd run dev
 
 This worktree uses **5276** for development and **4276** for production preview and
 Playwright. Both Vite modes retain the integration proxy from `/api` to
-`http://127.0.0.1:8080`. All web API requests are relative `/api/v1` requests;
+`http://127.0.0.1:8080`. The root launcher sets `TELLURIUM_API_PORT=18080` and uses 5173/4173 for the web reader. All web API requests are relative `/api/v1` requests;
 production hosting needs the equivalent same-origin reverse proxy and an index
 fallback for deep links. Do not use the test fixtures as a production fallback.
 The isolated frontend checks do not start an API or connect to a shared API port.
@@ -45,6 +45,7 @@ drift. Do not manually edit or format `src/api-schema.d.ts`.
 | Path                      | Reader outcome                                                         |
 | ------------------------- | ---------------------------------------------------------------------- |
 | `/`                       | Public edition, or followed-topic prioritization for signed-in readers |
+| `/updates`                | Material changes to stories already read, until the reader opens them  |
 | `/latest`                 | Latest reporting across subjects                                       |
 | `/following`              | Reporting from followed topics; requires a session                     |
 | `/topics`, `/topics/:id`  | Follow controls and a topic edition                                    |
@@ -72,8 +73,7 @@ schemas. Failures expose a sanitized status/code, never raw response bodies.
 noopener/noreferrer. Native integration can replace those adapters later; no
 Tauri imports, cross-origin credentials or orchestration dependencies enter UI.
 
-`ReaderContext` obtains session identity from the server. Private pages wait for
-session resolution. Public reporting loads without waiting for authentication.
+`ReaderContext` obtains session identity from the server. Pages wait for session resolution to avoid loading two editions or acknowledging a guest snapshot under a new account. Public reporting remains available to guests.
 Changing identity or editorial language remounts the reading surface, discarding
 private context and analysis. Signing out clears identity and performs a fresh
 navigation. Pagehide unmounts the React tree; a persisted pageshow reloads, so the
@@ -99,13 +99,13 @@ Analysis is visually separate. Guests use deterministic/local-v1. Authenticated
 readers first load their **actual** provider, model and destination; if configuration
 cannot be checked, external policy is unavailable or the story disallows AI, the
 request stays disabled. Every analysis POST includes the rendered revision,
-provider, model, affirmative consent and only the explicitly supplied context.
+provider, model, disclosed endpoint for external requests, affirmative consent and only the explicitly supplied context.
 No external provider is contacted by the browser. A 409 clears context/consent and
 requires a fresh story/configuration before another attempt. There is no silent
 retry of external analysis.
 
 Saved context is an editable suggestion button, never implicitly inserted. Samples
-are optional and editable. Edits revoke consent and clear results; withdrawing
+are optional, editable and specific to the topic. Edits revoke consent and clear results; withdrawing
 consent also clears context. Identity/story changes and sign-out discard the panel.
 Provider changes never alter reported facts. Results label interpretation and name
 the actual provider/model, context use and evidence. Arrival time is not inferred
@@ -114,7 +114,7 @@ from Route 24's departure time.
 Provider settings expose encrypted-storage and external-enable guards. A blank
 key is omitted to preserve the server's write-only credential; an empty saved
 context explicitly erases it. Removing key/context uses DELETE and restores local
-analysis. Server policy errors remain visible and retryable. Source intake controls
+analysis. If encrypted settings cannot be opened, a separate confirmation enables erasure without decryption. Server policy errors remain visible and retryable. Source intake controls
 appear only for an admin, with approval/storage/display guards; official intake
 still requires server operator opt-in. No UI can promote an administrator.
 
@@ -125,7 +125,7 @@ reading measures. Manrope 700/800 is self-hosted from Fontsource; body text uses
 Segoe UI/system fonts. A dominant lead and narrower developments column become
 one mobile reading sequence. Changes lead the story before its large illustration.
 Six original vector treatments distinguish transport, climate, economy, culture,
-technology and science. The optical satellite remains a replaceable asset in
+technology and science. The Earth-observation satellite remains a replaceable asset in
 `Illustrations.tsx`, independent of the wordmark; there are no external images or
 image-generation calls.
 

@@ -1,14 +1,43 @@
 import { RouteIllustration } from "./Illustrations";
 import { useReader } from "./ReaderContext";
 import { topicMessage } from "./i18n";
-export function EditorialArt({ topic }: { topic: string }) {
+import observatory from "./art/observatory.svg";
+
+import market from "./art/market.svg";
+import ferry from "./art/ferry.svg";
+import library from "./art/library.svg";
+import tidal from "./art/tidal.svg";
+
+const scenes = {
+  "market-repair": [market, "marketArt"],
+  "river-archive": [ferry, "ferryArt"],
+  "library-mesh": [library, "libraryArt"],
+  "tidal-garden": [tidal, "tidalArt"],
+  "night-observatory": [observatory, "observatoryArt"],
+} as const;
+
+export function EditorialArt({ topic, id }: { topic: string; id: string }) {
   const { t } = useReader();
+  if (Object.hasOwn(scenes, id)) {
+    const [image, caption] = scenes[id as keyof typeof scenes];
+    return (
+      <img
+        className={`editorial-art art-${topic}`}
+        src={image}
+        alt={t(caption)}
+        width="1100"
+        height="550"
+        decoding="async"
+      />
+    );
+  }
   if (topic === "transport") return <RouteIllustration />;
   const label = topicMessage(topic);
   return (
     <svg
       className={`editorial-art art-${topic}`}
       viewBox="0 0 800 440"
+      preserveAspectRatio="xMidYMid slice"
       role="img"
       aria-label={`${label ? t(label) : topic} · Tellurium`}
     >

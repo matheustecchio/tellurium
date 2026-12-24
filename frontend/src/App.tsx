@@ -13,6 +13,7 @@ import {
 import { ProviderPage } from "./ProviderPage";
 import { SourcesPage } from "./SourcesPage";
 import { Loading } from "./UI";
+import { Icon } from "./Icon";
 function decodePath(value: string): string | null {
   try {
     return decodeURIComponent(value);
@@ -38,6 +39,12 @@ function Page() {
       return <Home />;
     case "/latest":
       return <Home view="latest" />;
+    case "/updates":
+      return (
+        <PrivateGate>
+          <Home view="updates" />
+        </PrivateGate>
+      );
     case "/following":
       return (
         <PrivateGate>
@@ -115,6 +122,7 @@ function Shell() {
     ["/", "front"],
     ["/latest", "latest"],
     ["/following", "following"],
+    ["/updates", "readerUpdates"],
     ["/topics", "topics"],
     ["/saved", "saved"],
     ["/history", "history"],
@@ -147,7 +155,15 @@ function Shell() {
               <option value="en">EN</option>
               <option value="pt-BR">PT-BR</option>
             </select>
-            <a href="/settings">{t("settings")}</a>
+            <a
+              className="settings-link"
+              href="/settings"
+              aria-label={t("settings")}
+              title={t("settings")}
+            >
+              <Icon name="settings" size={19} />
+              <span>{t("settings")}</span>
+            </a>
             {ready &&
               (user ? (
                 <button
@@ -158,7 +174,10 @@ function Shell() {
                   {t(signingOut ? "busy" : "signout")}
                 </button>
               ) : (
-                <a href="/login">{t("signin")}</a>
+                <a className="signin-link" href="/login">
+                  <Icon name="user" size={16} />
+                  {t("signin")}
+                </a>
               ))}
           </div>
         </header>
@@ -169,24 +188,27 @@ function Shell() {
             aria-controls="edition-navigation"
             onClick={() => setMenu(!menu)}
           >
-            {t("topics")} {menu ? "−" : "+"}
+            <Icon name={menu ? "close" : "menu"} />
+            {t("menu")}
           </button>
           <div
             className={`nav-links ${menu ? "nav-open" : ""}`}
             id="edition-navigation"
           >
-            {links.map(([href, key]) => (
-              <a
-                key={href}
-                href={href}
-                aria-current={path === href ? "page" : undefined}
-              >
-                {t(key)}
-              </a>
-            ))}
+            {links
+              .filter(([href]) => href !== "/updates" || user)
+              .map(([href, key]) => (
+                <a
+                  key={href}
+                  href={href}
+                  aria-current={path === href ? "page" : undefined}
+                >
+                  {t(key)}
+                </a>
+              ))}
           </div>
           <a className="search-link" href="/search">
-            ⌕ {t("search")}
+            <Icon name="search" /> {t("search")}
           </a>
         </nav>
         {sessionError && (
@@ -196,18 +218,7 @@ function Shell() {
         )}
         {(choiceError || error) && <p role="alert">{t("saveError")}</p>}
         <main id="main" tabIndex={-1} key={`${user?.id ?? "guest"}:${locale}`}>
-          {!ready &&
-          [
-            "/saved",
-            "/following",
-            "/history",
-            "/settings",
-            "/settings/analysis",
-          ].includes(path) ? (
-            <Loading />
-          ) : (
-            <Page />
-          )}
+          {!ready ? <Loading /> : <Page />}
         </main>
         <footer>
           <strong>

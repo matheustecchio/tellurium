@@ -11,6 +11,7 @@ if (
   throw new Error("Invalid TELLURIUM_API_PORT");
 const proxy = { "/api": "http://127.0.0.1:" + apiPort };
 export default defineConfig({
+  build: { assetsInlineLimit: 0 },
   plugins: [
     react(),
     {

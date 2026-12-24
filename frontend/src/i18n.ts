@@ -1,10 +1,24 @@
 import type { Language } from "./api";
 const en = {
+  ferryArt: "An evening ferry on the river beneath a setting sun",
+  marketArt: "A bicycle parked by a repair stall at the covered market",
+  libraryArt: "A computer and books beside an arched library window",
+  tidalArt: "A heron wading beside reeds in the tidal garden",
+  observatoryArt:
+    "Radio telescopes listening above the Northbank valley at dusk",
   routeArt:
     "Original illustration of Route 24 crossing the harbour; not a geographic map",
   tagline: "Beyond the headlines.",
   skip: "Skip to content",
   front: "Front page",
+  menu: "Menu",
+  readerUpdates: "What changed",
+  emptyUpdates:
+    "You're caught up. New developments will appear here for stories you've read.",
+  updatesIntro:
+    "Only changes since your last reading. Repeated coverage stays in the source list.",
+  allUpdates: "See what changed",
+  editionDate: "Edition",
   latest: "Latest",
   following: "Following",
   topics: "Topics",
@@ -117,6 +131,19 @@ const en = {
   contextHint:
     "Up to 2,000 characters. Context stays in this page until you explicitly send it. Do not include sensitive information.",
   sample: "Try a sample",
+  teacher: "Teacher",
+  teacherText:
+    "I teach science and want to discuss how our class can test a claim.",
+  trader: "Market trader",
+  traderText: "I repair bikes and would like to run a stall at the market.",
+  historian: "Researcher",
+  historianText:
+    "I research local history and want to cite the recording accurately.",
+  privacy: "Library member",
+  privacyText:
+    "I use the library catalogue and care about the privacy of my account.",
+  walker: "Local walker",
+  walkerText: "I walk along the quay on the way to work most mornings.",
   commuter: "Commuter",
   cyclist: "Cyclist",
   clear: "Clear",
@@ -162,6 +189,9 @@ const en = {
     "Encrypted storage is unavailable. Keys and personal context cannot be saved.",
   externalDisabled: "External analysis is disabled by the operator.",
   saveProvider: "Save analysis settings",
+  recoveryHint:
+    "Try again first. If your settings can no longer be decrypted, you can delete the saved key and context and set them up again.",
+  confirmRecovery: "I understand that removing these settings is permanent.",
   removeProvider: "Remove key and saved context",
   providerSaved: "Analysis settings saved.",
   providerCleared: "Key and saved context removed. Local analysis restored.",
@@ -237,11 +267,24 @@ const en = {
   changeConsent: "Changing consent clears the previous interpretation.",
 };
 const pt: Record<keyof typeof en, string> = {
+  ferryArt: "Uma balsa cruza o rio ao pôr do sol",
+  marketArt: "Bicicleta estacionada ao lado de uma banca de conserto na feira",
+  libraryArt: "Computador e livros junto à janela em arco da biblioteca",
+  tidalArt: "Uma garça entre os juncos do jardim de maré",
+  observatoryArt: "Radiotelescópios no vale de Northbank ao anoitecer",
   routeArt:
     "Ilustração original da linha 24 cruzando o porto; não é um mapa geográfico",
   tagline: "Beyond the headlines.",
   skip: "Pular para o conteúdo",
   front: "Primeira página",
+  menu: "Menu",
+  readerUpdates: "O que mudou",
+  emptyUpdates:
+    "Está tudo em dia. As novidades das histórias que você leu aparecerão aqui.",
+  updatesIntro:
+    "Veja as mudanças desde sua última leitura. As confirmações repetidas ficam na lista de fontes.",
+  allUpdates: "Veja o que mudou",
+  editionDate: "Edição",
   latest: "Mais recentes",
   following: "Seguindo",
   topics: "Temas",
@@ -357,6 +400,19 @@ const pt: Record<keyof typeof en, string> = {
   contextHint:
     "Até 2.000 caracteres. O contexto fica nesta página até você enviá-lo explicitamente. Não inclua informações sensíveis.",
   sample: "Experimente um exemplo",
+  teacher: "Docente",
+  teacherText:
+    "Dou aulas de ciências e quero discutir com a turma como testar uma hipótese.",
+  trader: "Feirante",
+  traderText: "Conserto bicicletas e gostaria de montar uma banca na feira.",
+  historian: "Pesquisa histórica",
+  historianText:
+    "Pesquiso a história local e quero citar a gravação com precisão.",
+  privacy: "Leitor da biblioteca",
+  privacyText:
+    "Uso o catálogo da biblioteca e me preocupo com a privacidade da minha conta.",
+  walker: "Pedestre",
+  walkerText: "Costumo caminhar pelo cais de manhã a caminho do trabalho.",
   commuter: "Passageiro",
   cyclist: "Ciclista",
   clear: "Limpar",
@@ -402,6 +458,9 @@ const pt: Record<keyof typeof en, string> = {
     "Armazenamento criptografado indisponível. Não é possível salvar chaves ou contexto pessoal.",
   externalDisabled: "A análise externa está desativada pelo operador.",
   saveProvider: "Salvar configurações de análise",
+  recoveryHint:
+    "Tente novamente. Se não for mais possível decifrar suas configurações, você pode apagar a chave e o contexto salvos e configurá-los outra vez.",
+  confirmRecovery: "Entendo que a exclusão dessas configurações é permanente.",
   removeProvider: "Remover chave e contexto salvo",
   providerSaved: "Configurações de análise salvas.",
   providerCleared:

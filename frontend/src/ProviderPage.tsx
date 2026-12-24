@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { api, type Provider, type Schema } from "./api";
+import { api, ApiError, type Provider, type Schema } from "./api";
 import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
 import { Failure, Loading } from "./UI";
@@ -8,11 +8,71 @@ export function ProviderPage() {
   return resource.loading ? (
     <Loading />
   ) : resource.error ? (
-    <Failure retry={resource.retry} />
+    <ProviderFailure error={resource.error} retry={resource.retry} />
   ) : resource.data ? (
     <ProviderForm initial={resource.data} />
   ) : null;
 }
+// A key or destination change can make encrypted settings unreadable. DELETE
+// requires an authenticated reader but never requires decryption of the old key.
+function ProviderFailure({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry: () => void;
+}) {
+  const { t } = useReader();
+  const [confirm, setConfirm] = useState(false);
+  const [state, setState] = useState<"idle" | "deleting" | "failed">("idle");
+  if (
+    !(error instanceof ApiError) ||
+    !["provider_unavailable", "provider_disabled"].includes(error.code)
+  )
+    return <Failure retry={retry} />;
+  async function revoke() {
+    if (!confirm || state === "deleting") return;
+    setState("deleting");
+    try {
+      await api.clearProvider();
+      retry();
+    } catch {
+      setState("failed");
+      setConfirm(false);
+    }
+  }
+  return (
+    <section className="settings-paper">
+      <h1>{t("providerUnavailable")}</h1>
+      <p>{t("recoveryHint")}</p>
+      <button
+        className="text-button"
+        disabled={state === "deleting"}
+        onClick={retry}
+      >
+        {t("retry")}
+      </button>
+      <label className="consent">
+        <input
+          type="checkbox"
+          checked={confirm}
+          disabled={state === "deleting"}
+          onChange={(event) => setConfirm(event.target.checked)}
+        />
+        {t("confirmRecovery")}
+      </label>
+      <button
+        type="button"
+        disabled={!confirm || state === "deleting"}
+        onClick={() => void revoke()}
+      >
+        {t("removeProvider")}
+      </button>
+      {state === "failed" && <p role="alert">{t("saveError")}</p>}
+    </section>
+  );
+}
+
 function ProviderForm({ initial }: { initial: Provider }) {
   const { t } = useReader();
   const [config, setConfig] = useState(initial);
@@ -149,6 +209,8 @@ function ProviderForm({ initial }: { initial: Provider }) {
         <label htmlFor="profile-context">{t("savedContext")}</label>
         <textarea
           id="profile-context"
+          autoComplete="off"
+          spellCheck={false}
           value={context}
           maxLength={2000}
           rows={5}

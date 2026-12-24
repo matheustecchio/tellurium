@@ -256,6 +256,9 @@ describe("informed analysis", () => {
       screen.getByRole("button", { name: "Request analysis" }),
     );
     await screen.findByText(/Consider checking/);
+    expect(JSON.parse(String(posts()[0][1]?.body)).endpoint).toBe(
+      provider.endpoint,
+    );
     expect(
       fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/v1/")),
     ).toBe(true);

@@ -4,7 +4,7 @@ Tauri 2 packages the existing bilingual React reader from `frontend/dist`; there
 
 ## Windows prerequisites and build
 
-Use Windows 10/11, current stable Rust MSVC, Visual Studio C++ Build Tools with Windows SDK, Node >=22.12, npm, and Microsoft Edge WebView2 Runtime. No global Tauri CLI is needed. The NSIS bundler downloads its build tools on first use; it does not install the application. Do not execute the generated installer during validation. No database or backend is needed to compile or run the isolated native tests.
+Use Windows 10/11, current stable Rust MSVC, Visual Studio C++ Build Tools with Windows SDK, Node 24 LTS or newer, npm, and Microsoft Edge WebView2 Runtime. No global Tauri CLI is needed. The NSIS bundler downloads its build tools on first use; it does not install the application. Use the standalone release executable for a local smoke test. No database or backend is needed to compile or run the isolated native tests.
 
 From the repository root:
 
@@ -56,4 +56,8 @@ The CSP disallows remote scripts, remote network access, objects, frames, base c
 
 Native tests also use Tauri's actual asset resolver to verify index fallback and CSP for /stories/route-24 and /updates, and cover contract routes and invalid inputs, approved external links, cookie capture and logout, isolation between transport instances, JSON response buffering, size limits and refusal to follow redirects using a local mock. UI rendering, bilingual interaction and real account/provider flows require the integrated frontend adapter and running backend; the native unit tests cannot substitute for them.
 
-Validated locally on Windows with Rust 1.100.1, Tauri CLI 2.13.1 and reqwest 0.13.5: both npm clean installs and the shared frontend production build passed; rustfmt, clippy with warnings denied and all five native tests passed; the locked production Tauri build generated the x64 NSIS package. The installer was not executed. This checkout packages the baseline shared reader; the coordinator must integrate the frontend native adapter and rebuild before claiming the real native account/reader journey passes. No PostgreSQL access or shared service was required for these checks.
+## Integrated Windows verification
+
+On Windows x64, Rust 1.100.1, Tauri CLI 2.13.1 and reqwest 0.13.5 produced a current-user NSIS installer and the [packaged edition](../docs/proof/desktop.png). Native format, Clippy with warnings denied, five Rust tests and both dependency audits passed. The release executable was launched directly in a fresh WebView2 test profile against a loopback Axum API and PostgreSQL. The verification covered six synthetic stories, login, follow, search, exact read, save, deterministic analysis, Portuguese dark mode, settings, source visibility and logout. A separate web session observed the same saved story, cursor and locale after native changes and remained signed in after desktop logout.
+
+The native check found no session cookie in WebView2, service worker registration or profile in web storage. An unapproved external link failed. Debugging was enabled only for the test child on loopback. Normal launches do not set a debugging port. The installer was built locally without a distribution certificate. Installation, upgrades and removal on clean machines remain in [#23](https://github.com/matheustecchio/tellurium/issues/23). No installer was run or distributed.

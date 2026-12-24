@@ -10,7 +10,7 @@ The integrated checkout was exercised on Windows with PostgreSQL 18, Rust stable
 | --- | --- |
 | In `backend/`, run `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and debug and release builds | Passed. 22 tests covered the library, accounts, ingestion and timetable, including a database upgrade. |
 | `npm test --prefix contracts` and `npm run check:api --prefix frontend` | Three schema checks passed and generated client types matched OpenAPI. |
-| In `frontend/`, run `npm run lint`, `npm run format:check`, `npm test`, `npm run build` and `npm run test:browser` | Passed. 23 Vitest tests and 13 production Chromium cases with intercepted requests. |
+| In `frontend/`, run `npm run lint`, `npm run format:check`, `npm test`, `npm run build` and `npm run test:browser` | Passed. 24 Vitest tests and 13 production Chromium cases with intercepted requests. |
 | `npm test --prefix tests` | Passed both real HTTP regressions and an independent integrated Chromium journey with Axum, the fixture worker and PostgreSQL. |
 | `npm run test:tour --prefix tests` | Passed the automated counterpart of the [guided timetable walkthrough](timetable.md#try-it-in-a-browser). |
 | [Windows build](../desktop/README.md) | Formatting and warning-denied Clippy passed, five native tests passed and the locked release executable and NSIS package were built. |
@@ -22,7 +22,7 @@ The initial [hosted workflow](https://github.com/matheustecchio/tellurium/action
 ## What was observed
 
 - **Updates.** A reader acknowledged the 08:15 departure at 07:00. By 19:00 two publishers agreed about it, with no change. The 19:05 correction created one 08:15 → 08:35 update with a source. Reopening cleared the unread indicator and retained the timeline. An existing first-milestone database retained the read and both original citations through the upgrade.
-- **Personalization.** Following changed the front page. Saving, searching, history and the changes filter worked across sessions. A commuter and a cyclist saw different interpretations of identical reporting. Arrival remained unknown. The tests rejected stale revisions and missing consent.
+- **Personalization.** Following changed the front page. Saving, searching, history and the changes filter worked across sessions. A commuter and a cyclist saw different interpretations of identical reporting. Arrival remained unknown. The tests rejected stale revisions and missing consent. In the browser and the packaged application, submission clears the draft and consumes the opt-in for that request.
 - **Independence.** A separate worker ran two 60-second fixture cycles without a browser or API. The second cycle added three successful source attempts while retaining six stories and 28 distinct pieces of evidence. The normal interval is 900 seconds.
 - **Privacy.** Separate readers had separate preferences, cursors, bookmarks, sessions and encrypted settings. Tests covered cross-tab identity changes, credential replacement and removal, failure redaction, policy withdrawal, denied source administration and the external request budget. A local compatible mock exercised transport and generated-response validation without a paid request.
 - **Browser.** Chromium reported no installability errors for the production shell. Browser tests checked English and Brazilian Portuguese, 320 px layout, keyboard access, offline fallback and absence of cached API responses. Automated axe checks found no violations on the tested story views.

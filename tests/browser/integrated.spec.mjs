@@ -119,7 +119,8 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
       results.push(await result.json())
       await expect(page.locator('.analysis-result')).toBeVisible()
       expect(await page.locator('.timeline').innerText()).toBe(reporting)
-      await page.locator('.analysis input[type=checkbox]').uncheck()
+      await expect(page.locator('.analysis input[type=checkbox]')).not.toBeChecked()
+      await expect(page.locator('.analysis button.primary')).toBeDisabled()
       await expect(page.locator('#analysis-context')).toHaveValue('')
     }
     expect(results[0].used_context).toBe(false)

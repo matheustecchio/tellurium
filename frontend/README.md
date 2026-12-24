@@ -104,8 +104,11 @@ requires a fresh story/configuration before another attempt. There is no silent
 retry of external analysis.
 
 Saved context is an editable suggestion button, never implicitly inserted. Samples
-are optional, editable and specific to the topic. Edits revoke consent and clear results; withdrawing
-consent also clears context. Identity/story changes and sign-out discard the panel.
+are optional, editable and specific to the topic. Edits revoke consent and clear results.
+Withdrawing consent also clears the context. Sending a request immediately clears
+the draft and consumes the checkbox, even on failure. Every subsequent call requires
+a new opt-in. The saved suggestion is unchanged. Identity/story changes and sign-out
+discard the panel.
 Provider changes never alter reported facts. Results label interpretation and name
 the actual provider/model, context use and evidence. Arrival time is not inferred
 from Route 24's departure time.

@@ -130,7 +130,7 @@ const en = {
     "Optional interpretation, separate from reporting. Your context changes the analysis, never the facts.",
   optionalContext: "Your context (optional)",
   contextHint:
-    "Up to 2,000 characters. Context stays in this page until you explicitly send it. Do not include sensitive information.",
+    "Up to 2,000 characters. Sending clears this field and resets consent. Do not include sensitive information.",
   sample: "Try a sample",
   teacher: "Teacher",
   teacherText:
@@ -400,7 +400,7 @@ const pt: Record<keyof typeof en, string> = {
     "Interpretação opcional, separada da reportagem. Seu contexto muda a análise, nunca os fatos.",
   optionalContext: "Seu contexto (opcional)",
   contextHint:
-    "Até 2.000 caracteres. O contexto fica nesta página até você enviá-lo explicitamente. Não inclua informações sensíveis.",
+    "Até 2.000 caracteres. Após o envio, o campo é limpo e cada novo pedido exige sua autorização. Não inclua informações sensíveis.",
   sample: "Experimente um exemplo",
   teacher: "Docente",
   teacherText:

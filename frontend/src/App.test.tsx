@@ -232,12 +232,41 @@ describe("informed analysis", () => {
       provider: "deterministic",
       model: "local-v1",
     });
-    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Request analysis" }),
+    ).toBeDisabled();
     expect(
       screen.getByRole("textbox", { name: "Your context (optional)" }),
     ).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
     expect(localStorage.length).toBe(0);
+  });
+  it("requires another opt-in after success and supports withdrawing before sending", async () => {
+    render(<App />);
+    await screen.findByText("local-v1");
+    const consent = screen.getByRole("checkbox");
+    const request = screen.getByRole("button", { name: "Request analysis" });
+    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
+    await userEvent.click(consent);
+    await userEvent.click(consent);
+    expect(
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(consent);
+    await userEvent.click(request);
+    await screen.findByText(/Consider checking/);
+    await userEvent.click(request);
+    expect(posts()).toHaveLength(1);
+    expect(consent).not.toBeChecked();
+    await userEvent.click(consent);
+    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
+    await userEvent.click(request);
+    await screen.findByText(/Consider checking/);
+    expect(posts()).toHaveLength(2);
+    expect(consent).not.toBeChecked();
   });
   it("discloses actual external destination and never calls that origin directly", async () => {
     provider = {

@@ -128,6 +128,9 @@ async function run() {
     await p.getByRole('checkbox').check()
     await btn('Request analysis').click()
     await expect(p.locator('.analysis-result')).toContainText('20 minutes')
+    await expect(p.getByRole('checkbox')).not.toBeChecked()
+    await expect(p.locator('#analysis-context')).toHaveValue('')
+    await expect(btn('Request analysis')).toBeDisabled()
     await check('/settings/analysis')
     await expect(p.locator('#profile-context')).toHaveValue('')
     stage = 'preferences'

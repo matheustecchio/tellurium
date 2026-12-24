@@ -55,6 +55,9 @@ imported by tests and never used as production data.
 
 ## Reading, evidence and interpretation
 
+The cited detail includes the individual source observation when available.
+For date-only publication metadata the browser omits the midnight placeholder.
+
 - Fetching a story does not advance reading state. After React successfully
   commits the story, a separate effect checks the session. For an authenticated
   reader, it acknowledges the exact rendered revision

@@ -72,9 +72,14 @@ export function Citation({ id, label }: { id: string; label?: string }) {
             <>
               <h3>{source.publisher}</h3>
               <p>{source.title}</p>
+              {source.observation && <p>{source.observation}</p>}
               <p>{source.attribution}</p>
               <small>
-                Published <Timestamp value={source.published_at} />
+                Published{" "}
+                <Timestamp
+                  value={source.published_at}
+                  dateOnly={source.date_only}
+                />
               </small>
               <p className="meta">Local evidence record · {source.id}</p>
             </>

@@ -411,6 +411,8 @@ export interface components {
             ai_allowed: boolean;
             /** @enum {string} */
             latest_status: "confirmed" | "disputed" | "unknown";
+            /** @description Display only the UTC date of the current observation and event when true. */
+            date_only: boolean;
         };
         Story: components["schemas"]["StorySummary"] & {
             context: string;
@@ -438,6 +440,10 @@ export interface components {
             /** Format: date-time */
             published_at: string;
             attribution: string;
+            /** @description Brief permitted factual synthesis for this individual report. */
+            observation: string | null;
+            /** @description Source supplies only a date. Ignore the UTC midnight placeholder. */
+            date_only: boolean;
         };
         AnalysisRequest: {
             context?: string;

@@ -71,7 +71,7 @@ function launch(program, params, cwd, env) {
   child.once('error', () => { console.error('Could not launch a local service.'); stop(1) })
   child.once('exit', code => {
     children.delete(child)
-    if (!stopping) stop(code || 1)
+    if (!stopping) stop(code ?? 1)
   })
 }
 

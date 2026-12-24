@@ -1,0 +1,98 @@
+name: tellurium
+
+x-rust-service: &rust-service
+  build:
+    context: .
+    dockerfile: infra/backend.Dockerfile
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:mode=1777,size=16m
+  security_opt:
+    - no-new-privileges:true
+  cap_drop: [ALL]
+
+x-runtime: &runtime
+  DATABASE_URL: postgresql://tellurium:${APP_DB_PASSWORD:?Generate .env with node scripts/init-env.mjs}@db:5432/tellurium
+  ALLOW_LIVE_SOURCES: ${ALLOW_LIVE_SOURCES:-false}
+
+services:
+  db:
+    image: postgres:18-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0
+    environment:
+      POSTGRES_DB: tellurium
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Generate .env with node scripts/init-env.mjs}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Generate .env with node scripts/init-env.mjs}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/10-reader.sh:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tellurium"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  api:
+    <<: *rust-service
+    command: ["api"]
+    environment:
+      <<: *runtime
+      BIND_ADDR: 0.0.0.0:8080
+      SESSION_SECURE: ${SESSION_SECURE:-false}
+      AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
+      ALLOW_EXTERNAL_AI: ${ALLOW_EXTERNAL_AI:-false}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_ALLOWED_HOSTS: ${AI_ALLOWED_HOSTS:-}
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+  worker:
+    <<: *rust-service
+    command: ["worker"]
+    environment:
+      <<: *runtime
+      INGESTION_MODE: ${INGESTION_MODE:-fixtures}
+      WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-900}
+      WORKER_HEARTBEAT_PATH: /tmp/heartbeat
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/heartbeat && test $$(( $$(date +%s) - $$(stat -c %Y /tmp/heartbeat) )) -lt $$(( WORKER_INTERVAL_SECONDS * 2 + 120 ))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-4173}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -12,6 +12,10 @@ export const storyFixture: Story = {
   unread_count: 1,
   source_count: 2,
   bookmarked: false,
+  read_at: "2026-03-16T07:00:00Z",
+  synthetic: true,
+  ai_allowed: true,
+  latest_status: "confirmed",
   context:
     "The departure applies to the 17 March morning service. Arrival time has not been established.",
   timeline: [

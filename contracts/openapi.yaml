@@ -23,6 +23,14 @@ paths:
   /stories:
     get:
       operationId: listStories
+      description: Home prioritizes followed topics then material change time. Bookmarks and history require an account.
+      parameters:
+        - $ref: '#/components/parameters/Lang'
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: topic, in: query, schema: { type: string } }
+        - { name: view, in: query, schema: { type: string, enum: [home, latest, following, bookmarks, history], default: home } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
       responses:
         '200':
           description: Most recently changed stories first.
@@ -35,6 +43,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
       operationId: getStory
+      parameters: [{ $ref: '#/components/parameters/Lang' }]
       description: Returns a snapshot without advancing the read cursor.
       responses:
         '200':
@@ -48,6 +57,8 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     put:
       operationId: markRead
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
       description: Acknowledge the rendered revision monotonically. Reject future revisions.
       requestBody:
         required: true
@@ -62,11 +73,13 @@ paths:
         '204': { description: Acknowledged. }
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
   /stories/{id}/analysis:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     post:
       operationId: analyzeStory
-      description: Only on reader request. Reject nonempty context without consent.
+      parameters: [{ $ref: '#/components/parameters/Client' }, { $ref: '#/components/parameters/Lang' }]
+      description: Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match.
       requestBody:
         required: true
         content:
@@ -87,6 +100,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
       operationId: getEvidence
+      parameters: [{ $ref: '#/components/parameters/Lang' }]
       responses:
         '200':
           description: Local synthetic evidence, suitable for a citation inspector.
@@ -95,8 +109,199 @@ paths:
               schema:
                 $ref: '#/components/schemas/Evidence'
         '404': { $ref: '#/components/responses/Error' }
+  /session:
+    get:
+      operationId: getSession
+      description: Returns a nullable user without creating a session.
+      responses:
+        '200':
+          description: Current account or a guest.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/register:
+    post:
+      operationId: register
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      description: Create an ordinary reader account and set a new HttpOnly session cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Registration' }
+      responses:
+        '201':
+          description: Created and signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/login:
+    post:
+      operationId: login
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200':
+          description: Signed in with a new HttpOnly session cookie.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/logout:
+    post:
+      operationId: logout
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      responses:
+        '204': { description: Revoked and cleared the session if present. }
+        default: { $ref: '#/components/responses/Error' }
+  /account:
+    put:
+      operationId: updateAccount
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Preferences' }
+      responses:
+        '200':
+          description: Updated reader settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /topics:
+    get:
+      operationId: listTopics
+      parameters: [{ $ref: '#/components/parameters/Lang' }]
+      responses:
+        '200':
+          description: Editorial topics and follow state for this reader.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topics]
+                properties:
+                  topics:
+                    type: array
+                    items: { $ref: '#/components/schemas/Topic' }
+        default: { $ref: '#/components/responses/Error' }
+  /topics/{id}/follow:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: followTopic
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Toggle' }
+      responses:
+        '204': { description: Topic follow state updated. }
+        default: { $ref: '#/components/responses/Error' }
+  /stories/{id}/bookmark:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: bookmarkStory
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Toggle' }
+      responses:
+        '204': { description: Bookmark state updated. }
+        default: { $ref: '#/components/responses/Error' }
+  /sources:
+    get:
+      operationId: listSources
+      responses:
+        '200':
+          description: Public registry and sanitized health data.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    items: { $ref: '#/components/schemas/Source' }
+        default: { $ref: '#/components/responses/Error' }
+  /sources/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: setSourceEnabled
+      description: Administrators may pause or resume a reviewed source. External adapters also require server opt-in.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Toggle' }
+      responses:
+        '204': { description: Source state updated. }
+        default: { $ref: '#/components/responses/Error' }
+  /provider:
+    get:
+      operationId: getProvider
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Private configuration and editable context. Credentials are write-only.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderSettings' }
+        default: { $ref: '#/components/responses/Error' }
+    put:
+      operationId: updateProvider
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProviderInput' }
+      responses:
+        '200':
+          description: Saved provider details. Never contains the credential.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderSettings' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: clearProvider
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      responses:
+        '204': { description: Removed the saved key and profile and reverted to local deterministic analysis. }
+        default: { $ref: '#/components/responses/Error' }
 components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: tellurium_session }
   parameters:
+    Lang:
+      name: lang
+      in: query
+      description: Preferred editorial language with English fallback.
+      schema: { type: string, enum: [en, pt-BR], default: en }
+    Client:
+      name: X-Tellurium-Client
+      in: header
+      required: true
+      description: Require a non-simple request on writes. The server does not allow cross-origin requests.
+      schema: { type: string, enum: ['1'] }
     Id:
       name: id
       in: path
@@ -110,6 +315,97 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, format: password, minLength: 12, maxLength: 128, writeOnly: true }
+    Registration:
+      allOf:
+        - $ref: '#/components/schemas/Credentials'
+        - $ref: '#/components/schemas/Preferences'
+    Preferences:
+      type: object
+      required: [display_name, locale, theme]
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        locale: { type: string, enum: [en, pt-BR] }
+        theme: { type: string, enum: [system, light, dark] }
+    User:
+      allOf:
+        - $ref: '#/components/schemas/Preferences'
+        - type: object
+          required: [id, email, is_admin]
+          properties:
+            id: { type: string }
+            email: { type: string, format: email }
+            is_admin: { type: boolean }
+    Session:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: '#/components/schemas/User'
+            - { type: object, nullable: true, enum: [null] }
+    Topic:
+      type: object
+      required: [id, name, followed]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        followed: { type: boolean }
+    Toggle:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    Source:
+      type: object
+      required: [id, name, kind, terms_url, license_url, attribution, review_status, reviewed_at, allow_storage, allow_display, allow_ai, enabled, last_attempt_at, last_success_at, last_error, failure_count, next_attempt_at, items_processed]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [fixture, official, discovery] }
+        terms_url: { type: string, format: uri }
+        license_url: { type: string, format: uri, nullable: true }
+        attribution: { type: string }
+        review_status: { type: string, enum: [pending, approved, rejected] }
+        reviewed_at: { type: string, format: date, nullable: true }
+        allow_storage: { type: boolean }
+        allow_display: { type: boolean }
+        allow_ai: { type: boolean }
+        enabled: { type: boolean }
+        last_attempt_at: { type: string, format: date-time, nullable: true }
+        last_success_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, nullable: true }
+        failure_count: { type: integer, minimum: 0 }
+        next_attempt_at: { type: string, format: date-time, nullable: true }
+        items_processed: { type: integer, minimum: 0 }
+    ProviderName:
+      type: string
+      enum: [deterministic, openai-compatible]
+    ProviderInput:
+      type: object
+      required: [provider, model]
+      properties:
+        provider: { $ref: '#/components/schemas/ProviderName' }
+        model: { type: string, minLength: 1, maxLength: 120 }
+        api_key: { type: string, writeOnly: true, maxLength: 4096, description: Omit to keep the current key. }
+        context: { type: string, maxLength: 2000, description: Omit to preserve. An empty string erases saved context. }
+    ProviderSettings:
+      type: object
+      additionalProperties: false
+      required: [provider, model, has_key, context, endpoint, storage_available, external_enabled]
+      properties:
+        provider: { $ref: '#/components/schemas/ProviderName' }
+        model: { type: string }
+        has_key: { type: boolean }
+        context: { type: string }
+        endpoint: { type: string, nullable: true, description: HTTPS origin set by the operator. }
+        storage_available: { type: boolean }
+        external_enabled: { type: boolean }
     Problem:
       type: object
       required: [code, message]
@@ -125,7 +421,7 @@ components:
           items: { $ref: '#/components/schemas/StorySummary' }
     StorySummary:
       type: object
-      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked]
+      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status]
       properties:
         id: { type: string, example: route-24 }
         topic: { type: string, example: transport }
@@ -138,6 +434,10 @@ components:
         source_count: { type: integer, minimum: 1, description: Count of distinct publishers. }
         read_revision: { type: integer, nullable: true }
         bookmarked: { type: boolean }
+        read_at: { type: string, format: date-time, nullable: true }
+        synthetic: { type: boolean }
+        ai_allowed: { type: boolean }
+        latest_status: { type: string, enum: [confirmed, disputed, unknown] }
     Story:
       allOf:
         - $ref: '#/components/schemas/StorySummary'
@@ -179,6 +479,9 @@ components:
       properties:
         context: { type: string, maxLength: 2000 }
         consent: { type: boolean }
+        revision: { type: integer, minimum: 1, description: Rendered story revision. Required for external analysis. }
+        provider: { $ref: '#/components/schemas/ProviderName' }
+        model: { type: string, minLength: 1, maxLength: 120 }
     Analysis:
       type: object
       required: [provider, model, text, evidence_ids, used_context]

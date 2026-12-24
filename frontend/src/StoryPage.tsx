@@ -26,14 +26,16 @@ export function StoryContent({ story }: { story: Story }) {
           <h1>{story.title}</h1>
           <p className="deck">{story.summary}</p>
           <p className="byline">
-            {t("updated")} <Timestamp value={story.updated_at} /> ·{" "}
+            {t("updated")}{" "}
+            <Timestamp value={story.updated_at} dateOnly={story.date_only} /> ·{" "}
             {t(story.source_count === 1 ? "oneSource" : "sourceCount", {
               n: story.source_count,
             })}
           </p>
           {story.event_at && (
             <p className="meta">
-              {t("event")} <Timestamp value={story.event_at} />
+              {t("event")}{" "}
+              <Timestamp value={story.event_at} dateOnly={story.date_only} />
             </p>
           )}
           <div className="story-toolbar">
@@ -91,7 +93,11 @@ export function StoryContent({ story }: { story: Story }) {
             {story.sources.map((source) => (
               <div key={source.id} className="source-item">
                 <span className="meta">
-                  {t("published")} <Timestamp value={source.published_at} />
+                  {t("published")}{" "}
+                  <Timestamp
+                    value={source.published_at}
+                    dateOnly={source.date_only}
+                  />
                 </span>
                 <Citation id={source.id} label={source.publisher} />
               </div>

@@ -56,7 +56,12 @@ function StoryCard({
       </h2>
       <p>{story.summary}</p>
       <p className="meta">
-        {t("updated")} <Timestamp value={story.updated_at} relative />
+        {t("updated")}{" "}
+        <Timestamp
+          value={story.updated_at}
+          dateOnly={story.date_only}
+          relative
+        />
         {story.read_at && (
           <>
             {" "}
@@ -227,6 +232,7 @@ export function Home({
                     {t("updated")}{" "}
                     <Timestamp
                       value={resource.data.stories[0].updated_at}
+                      dateOnly={resource.data.stories[0].date_only}
                       relative
                     />
                   </p>

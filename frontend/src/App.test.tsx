@@ -41,6 +41,8 @@ beforeEach(() => {
         provider: "deterministic",
         model: "local-v1",
         text: "Consider checking the timetable; arrival time is unknown.",
+        reporting: "Reported · Departure change · 08:15 → 08:35",
+        question: null,
         evidence_ids: ["change"],
         used_context: true,
       });

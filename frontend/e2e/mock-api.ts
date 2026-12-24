@@ -206,6 +206,8 @@ export async function mockApi(
             locale === "en"
               ? "Interpretation only. Arrival time remains unknown."
               : "Somente interpretação. O horário de chegada continua desconhecido.",
+          reporting: "Reported · Departure change · 08:15 → 08:35",
+          question: null,
           evidence_ids: [story.sources[0].id],
           used_context: !!body.context,
         });

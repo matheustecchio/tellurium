@@ -84,9 +84,14 @@ export function Citation({ id, label }: { id: string; label?: string }) {
               <>
                 <h3>{source.publisher}</h3>
                 <p>{source.title}</p>
+                {source.observation && <p>{source.observation}</p>}
                 <p>{source.attribution}</p>
                 <small>
-                  {t("published")} <Timestamp value={source.published_at} />
+                  {t("published")}{" "}
+                  <Timestamp
+                    value={source.published_at}
+                    dateOnly={source.date_only}
+                  />
                 </small>
                 <p className="meta">
                   {t("localEvidence")} · {source.id}
@@ -117,7 +122,14 @@ export function Timeline({ story }: { story: Story }) {
         {story.timeline.map((item) => (
           <li key={item.revision}>
             <div className="meta">
-              <Timestamp value={item.occurred_at} /> · {t(item.status)}
+              <Timestamp
+                value={item.occurred_at}
+                dateOnly={
+                  story.sources.find((s) => s.id === item.evidence_id)
+                    ?.date_only
+                }
+              />{" "}
+              · {t(item.status)}
             </div>
             <h3>{item.title}</h3>
             <p>{item.detail}</p>

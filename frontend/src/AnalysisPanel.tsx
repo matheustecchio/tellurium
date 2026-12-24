@@ -178,7 +178,15 @@ export function AnalysisPanel({ story }: { story: Story }) {
               <p className="eyebrow">
                 {t("generated")} · {result.provider} / {result.model}
               </p>
-              <p>{result.text}</p>
+              <p className="cited-observation">{result.reporting}</p>
+              <p>
+                <strong>{t("personalImplication")}</strong> {result.text}
+              </p>
+              {result.question && (
+                <p>
+                  <strong>{t("questionToCheck")}</strong> {result.question}
+                </p>
+              )}
               <p className="meta">
                 {t(result.used_context ? "usedContext" : "noContext")}{" "}
                 {story.id === "route-24" && t("arrivalUnknown")}

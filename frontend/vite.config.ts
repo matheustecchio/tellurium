@@ -2,7 +2,14 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
-const proxy = { "/api": "http://127.0.0.1:8080" };
+const apiPort = process.env.TELLURIUM_API_PORT || "8080";
+if (
+  !/^\d{2,5}$/.test(apiPort) ||
+  Number(apiPort) < 1024 ||
+  Number(apiPort) > 65535
+)
+  throw new Error("Invalid TELLURIUM_API_PORT");
+const proxy = { "/api": "http://127.0.0.1:" + apiPort };
 export default defineConfig({
   plugins: [
     react(),

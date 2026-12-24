@@ -22,7 +22,7 @@ test('responses require publication metadata, valid dates and revision numbers',
   assert.throws(() => checkResponse('listStories', 200, { stories: [{}] }))
   assert.throws(() => checkResponse('getEvidence', 200, {
     id: 'a', publisher: 'Transit', title: 'Timetable', url: '/api/v1/evidence/a',
-    published_at: 'yesterday', attribution: 'Fiction'
+    published_at: 'yesterday', attribution: 'Fiction', date_only: false, observation: null
   }))
 })
 

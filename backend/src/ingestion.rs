@@ -236,8 +236,9 @@ async fn apply(
         };
         let inserted = sqlx::query(
             "INSERT INTO evidence(id, story_id, source_id, publisher, title, title_pt, url,
-                published_at, attribution) SELECT $1, $2, id, $3, $4, $5, $6, $7,
-                attribution FROM sources WHERE id=$8 ON CONFLICT (id) DO NOTHING",
+                published_at, attribution, observation, observation_pt, date_only)
+             SELECT $1, $2, id, $3, $4, $5, $6, $7, attribution, $9, $10, id = 'ecb'
+             FROM sources WHERE id=$8 ON CONFLICT (id) DO NOTHING",
         )
         .bind(&r.id)
         .bind(&r.story)
@@ -247,6 +248,8 @@ async fn apply(
         .bind(&r.url)
         .bind(r.published)
         .bind(&r.source)
+        .bind(&detail)
+        .bind(&detail_pt)
         .execute(&mut **tx)
         .await?
         .rows_affected();

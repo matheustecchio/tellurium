@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node --test contract.test.mjs",
-    "test:timetable": "node timetable.mjs"
+    "test:timetable": "node timetable.mjs",
+    "test:reader": "node reader.mjs"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",

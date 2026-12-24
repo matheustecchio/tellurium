@@ -22,6 +22,11 @@ pub fn migrator() -> Migrator {
             "analysis budget",
             include_str!("../migrations/0005_analysis_budget.sql"),
         ),
+        (
+            6,
+            "evidence notes",
+            include_str!("../migrations/0006_evidence_notes.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

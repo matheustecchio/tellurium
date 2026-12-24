@@ -293,7 +293,8 @@ async fn evidence(
             "
         SELECT e.id,e.publisher,
                CASE WHEN $2='pt-BR' THEN COALESCE(e.title_pt,e.title) ELSE e.title END AS title,
-               e.url,e.published_at,e.attribution
+               e.url,e.published_at,e.attribution,e.date_only,
+               CASE WHEN $2='pt-BR' THEN COALESCE(e.observation_pt,e.observation) ELSE e.observation END AS observation
         FROM evidence e JOIN visible_stories s ON s.id=e.story_id WHERE e.id=$1",
         )
         .bind(id)

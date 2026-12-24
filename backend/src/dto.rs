@@ -20,6 +20,8 @@ pub struct StorySummary {
     pub synthetic: bool,
     pub ai_allowed: bool,
     pub latest_status: String,
+    #[serde(default)]
+    pub date_only: bool,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Evidence {
@@ -30,6 +32,9 @@ pub struct Evidence {
     #[serde(with = "time::serde::rfc3339")]
     pub published_at: OffsetDateTime,
     pub attribution: String,
+    pub observation: Option<String>,
+    #[serde(default)]
+    pub date_only: bool,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Development {

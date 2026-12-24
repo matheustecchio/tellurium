@@ -19,9 +19,10 @@ macro_rules! summaries {
                 CASE WHEN r.revision IS NULL THEN 0 ELSE s.revision-r.revision END AS unread_count,
                 (SELECT count(DISTINCT publisher) FROM evidence e WHERE e.story_id=s.id) AS source_count,
                 r.revision AS read_revision, b.story_id IS NOT NULL AS bookmarked,
-                r.read_at, s.synthetic, s.ai_allowed, d.status AS latest_status
+                r.read_at, s.synthetic, s.ai_allowed, d.status AS latest_status, latest.date_only
          FROM visible_stories s
          JOIN developments d ON d.story_id=s.id AND d.revision=s.revision
+         JOIN evidence latest ON latest.id=d.evidence_id AND latest.story_id=s.id
          LEFT JOIN reads r ON r.story_id=s.id AND r.reader_id=$1
          LEFT JOIN bookmarks b ON b.story_id=s.id AND b.reader_id=$1
          LEFT JOIN follows f ON f.topic=s.topic AND f.reader_id=$1", $suffix)
@@ -147,7 +148,8 @@ pub async fn story_for(
         .await?;
     let sources = sqlx::query_as("
         SELECT id,publisher,CASE WHEN $2='pt-BR' THEN COALESCE(title_pt,title) ELSE title END AS title,
-               url,published_at,attribution
+               url,published_at,attribution,date_only,
+               CASE WHEN $2='pt-BR' THEN COALESCE(observation_pt,observation) ELSE observation END AS observation
         FROM evidence WHERE story_id=$1 ORDER BY published_at,id")
         .bind(id)
         .bind(lang)

@@ -397,6 +397,16 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     ingestion::ingest_reports(&pool, external, true)
         .await
         .unwrap();
+    let official = tellurium_backend::db::story_for(&pool, None, "ecb-usd-20260318", "pt-BR")
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(official.summary.date_only && official.sources[0].date_only);
+    assert!(official.sources[0]
+        .observation
+        .as_ref()
+        .unwrap()
+        .contains("Valor de referência"));
     assert!(!sqlx::query_scalar::<_, bool>(
         "SELECT ai_allowed FROM visible_stories WHERE id='ecb-usd-20260318'"
     )

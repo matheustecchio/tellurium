@@ -1,0 +1,128 @@
+# Local release operations
+
+Tellurium 0.1.0 is a local release. These instructions prepare a private local
+installation or isolated verification environment; they do not publish a site.
+Use the reviewed source policies and fixture mode. Storage, display and AI
+permission are separate and must not be inferred from a reachable source URL.
+
+## Native integrated checks
+
+Prerequisites: Rust stable with rustfmt/clippy, Node 24 LTS and npm, Chromium,
+and PostgreSQL 18. Create a dedicated database named `integration` and provide its
+connection string through your shell's private secret manager as `DATABASE_URL`.
+The test role needs CREATE SCHEMA and ownership of its own schemas. Never point
+this suite at an application or production database, print the URL, put it on a
+command line, or commit it. The suite does not manage or stop PostgreSQL.
+
+From the repository root in PowerShell (`npm` works directly on Linux):
+
+```powershell
+npm.cmd ci --prefix contracts
+npm.cmd ci --prefix frontend
+npm.cmd ci --prefix tests
+Push-Location tests
+npm.cmd exec playwright -- install chromium
+Pop-Location
+$env:CARGO_BUILD_JOBS = 4
+npm.cmd test --prefix tests
+```
+
+On Linux install browser system libraries using `npx playwright install
+--with-deps chromium` from `tests/`. `npm test` builds all Rust binaries and the
+production frontend, runs both real HTTP regressions in order (timetable first),
+then the real Chromium journey. It supplies `TEST_API_URL`, an isolated
+`search_path`, `BIND_ADDR=127.0.0.1:18187`, and `TELLURIUM_API_PORT=18187`; the
+production preview uses 4187. Existing listeners cause a failure, never reuse or
+termination. Avoid concurrent runs in this checkout because ports and build
+outputs are deliberately exclusive.
+
+`AI_ENCRYPTION_KEY` is a fresh random 32-byte base64 value held only in the runner
+and child process environment. `ALLOW_EXTERNAL_AI=false`,
+`ALLOW_LIVE_SOURCES=false`, `INGESTION_MODE=fixtures` and local HTTP session
+settings are enforced by the runner. Application logs and browser captures are
+disabled. No real provider credentials are needed. Do not enable tracing or dump
+environment variables while investigating this suite.
+
+The runner uses `integration_<32 random hex characters>` with no public-schema
+fallback. HTTP and browser phases get fresh contents only within that owned
+schema. Normal success and assertion failures remove it and stop owned API/web
+children. An OS kill or machine shutdown may leave it behind: use the printed
+schema identifier and verify ownership before manually removing exactly that
+schema from `integration`. Never reset shared tables or remove schemas by a broad
+prefix match.
+
+Additional quality checks, with the same private `DATABASE_URL` already set:
+
+```powershell
+cargo fmt --manifest-path backend/Cargo.toml --all -- --check
+cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings
+cargo test --locked --manifest-path backend/Cargo.toml
+cargo build --locked --manifest-path backend/Cargo.toml --bins
+npm.cmd test --prefix contracts
+npm.cmd run check:api --prefix frontend
+npm.cmd run lint --prefix frontend
+npm.cmd run format:check --prefix frontend
+npm.cmd test --prefix frontend
+npm.cmd run build --prefix frontend
+npm.cmd run test:browser --prefix frontend
+npm.cmd run check:workflows --prefix tests
+```
+
+The frontend browser suite uses mocked responses and its own configured preview;
+the independent `tests/` suite proves real persistence and process integration.
+Both run in CI. A successful compilation alone is not functional verification.
+
+## Dedicated Compose installation and smoke
+
+Requires a Linux Docker Engine with Compose v2. Use a new private checkout and a
+dedicated Compose project so its generated credentials and volume cannot collide
+with an existing installation. From that checkout:
+
+```sh
+export COMPOSE_PROJECT_NAME=tellurium-local-review
+export WEB_PORT=4187 DB_PORT=55438
+export INGESTION_MODE=fixtures ALLOW_LIVE_SOURCES=false ALLOW_EXTERNAL_AI=false
+node scripts/init-env.mjs
+docker compose config --quiet
+docker compose up --wait --wait-timeout 240 --build
+node tests/compose-smoke.mjs
+```
+
+The generator preserves an existing `.env`; a fresh checkout is essential for
+fresh credentials. Keep `.env` private and preserve its encryption key if this is
+a persistent local installation. Never print resolved Compose configuration,
+raw service logs or environment files. Docker build inputs deliberately exclude
+tests; production builds must not require test directories or npm packages.
+
+Open `http://127.0.0.1:4187` locally. The smoke verifies API health through the
+web reverse proxy, worker-populated synthetic stories, one Route 24 story with
+the expected revision/evidence, `/stories/route-24` fallback, JS/CSS assets,
+manifest, icons and worker script. It does not expose the API or database publicly.
+The independent Chromium suite remains the interaction check.
+
+For a disposable smoke project only, remove its own containers and volume with
+`docker compose down --volumes --remove-orphans` in the same shell and checkout.
+For a persistent installation, use `docker compose down` without `--volumes` and
+take a database backup before upgrades. Retain the matching encryption key with
+the backup. Restore into a separate private database and verify there before
+replacing a local installation. Forward migrations run on service startup; there
+is no automatic rollback. No public launch, DNS or deployment is part of this CI.
+
+## CI and native desktop
+
+`.github/workflows/verify.yml` runs on pushes to `build/mvp`, pull requests and
+manual dispatch. It uses standard hosted Linux/Windows runners, read-only
+repository contents, SHA-pinned checkout/setup-node actions, Rust stable and Node
+24 LTS. It needs no secrets, paid runners, deployment environment or additional
+approval. The CI PostgreSQL service trusts only its disposable, loopback-published
+test connection. API/web tests use 18187/4187. Compose has a separate job, unique
+project and fresh volume, using database port 55438.
+
+Windows work runs only after checkout detects `desktop/src-tauri/Cargo.toml`.
+It builds `frontend/`, installs `desktop/` dependencies, checks native fmt/clippy/
+tests using `src-tauri/Cargo.toml`, builds NSIS with `npm run tauri -- build
+--bundles nsis`, and verifies an installer under
+`desktop/src-tauri/target/release/bundle/nsis/*.exe`. It uploads and publishes
+nothing. These paths/commands were agreed with the integration lead; actual
+execution remains conditional on desktop integration. The coordinator owns CI
+triggering and GitHub publication.

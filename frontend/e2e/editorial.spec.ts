@@ -202,8 +202,10 @@ test("private provider context is an editable suggestion and credentials stay wr
   await expect(
     page.getByText("Interpretation only. Arrival time remains unknown."),
   ).toBeVisible();
-  await page.getByRole("checkbox").uncheck();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.locator('[data-action="request-analysis"]')).toBeDisabled();
   await expect(page.getByRole("textbox")).toHaveValue("");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
   await expect(
     page.getByText("Interpretation only. Arrival time remains unknown."),
   ).toHaveCount(0);
@@ -379,6 +381,8 @@ test("login, write-only external credentials and exact disclosed consent boundar
   await expect(
     page.getByText("Interpretation only. Arrival time remains unknown."),
   ).toBeVisible();
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await expect(page.locator('[data-action="request-analysis"]')).toBeDisabled();
   expect(state.analysis).toEqual([
     {
       context: "",

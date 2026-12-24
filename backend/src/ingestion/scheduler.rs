@@ -1,6 +1,6 @@
 use super::{adapters, apply};
 use sqlx::{Acquire, PgPool};
-use std::{path::PathBuf, time::Duration};
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 use time::OffsetDateTime;
 
 #[derive(Clone, Debug)]
@@ -62,6 +62,7 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
         failures: i32,
         count: i32,
         error: Option<&'static str>,
+        blocked_stories: HashSet<String>,
     }
     let mut attempts = Vec::new();
     let mut batch = Vec::new();
@@ -117,6 +118,7 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
             failures,
             count: 0,
             error,
+            blocked_stories: HashSet::new(),
         });
     }
     batch.sort_by(|a, b| (a.published, &a.id).cmp(&(b.published, &b.id)));
@@ -125,9 +127,12 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
             .iter_mut()
             .find(|a| a.source == report.source)
             .expect("only eligible source adapters populate the batch");
-        if attempt.error.is_some() {
+        // Preserve the order of revisions within a failed event without starving
+        // unrelated events from the same feed. Fetch failures yield no reports.
+        if attempt.blocked_stories.contains(&report.story) {
             continue;
         }
+        let story_id = report.story.clone();
         let mut savepoint = tx.begin().await?;
         match apply(&mut savepoint, vec![report], config.live).await {
             Ok(count) => {
@@ -136,6 +141,7 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
             }
             Err(_) => {
                 savepoint.rollback().await?;
+                attempt.blocked_stories.insert(story_id);
                 attempt.error = Some("pipeline_rejected");
             }
         }

@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useState,
+  useRef,
   type ReactNode,
 } from "react";
 import { api, type User, type Language } from "./api";
@@ -26,6 +27,24 @@ function useReaderState() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
   const [sessionError, setSessionError] = useState(false);
+  const [sessionChanged, setSessionChanged] = useState(false);
+  const channel = useRef<BroadcastChannel | null>(null);
+  useEffect(() => {
+    // Only the invalidation signal crosses tabs. A background story must not
+    // be reopened automatically, since that could acknowledge it for a new reader.
+    if (typeof BroadcastChannel === "undefined") return;
+    const changes = new BroadcastChannel("tellurium-session");
+    channel.current = changes;
+    changes.onmessage = ({ data }) => {
+      if (data !== "changed") return;
+      setSessionChanged(true);
+      setUser(null);
+    };
+    return () => {
+      channel.current = null;
+      changes.close();
+    };
+  }, []);
   const [locale, setLocale] = useState<Language>(initialLocale);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [choiceError, setChoiceError] = useState(false);
@@ -58,6 +77,7 @@ function useReaderState() {
     document.documentElement.dataset.theme = theme;
   }, [locale, theme]);
   function identity(next: User | null) {
+    if (user?.id !== next?.id) channel.current?.postMessage("changed");
     setUser(next);
     if (next) {
       setLocale(next.locale);
@@ -95,6 +115,7 @@ function useReaderState() {
     user,
     ready,
     sessionError,
+    sessionChanged,
     locale,
     theme,
     t: translator(locale),

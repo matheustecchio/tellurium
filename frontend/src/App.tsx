@@ -100,6 +100,7 @@ function Shell() {
     identity,
     preferences,
     sessionError,
+    sessionChanged,
     choiceError,
   } = useReader();
   const [menu, setMenu] = useState(false);
@@ -118,6 +119,16 @@ function Shell() {
       setSigningOut(false);
     }
   }
+  if (sessionChanged)
+    return (
+      <main className="notice" data-session-changed>
+        <h1>{t("sessionChanged")}</h1>
+        <a className="button primary" href="/">
+          {t("back")}
+        </a>
+      </main>
+    );
+  const offline = ready && sessionError && !navigator.onLine;
   const links = [
     ["/", "front"],
     ["/latest", "latest"],
@@ -211,14 +222,24 @@ function Shell() {
             <Icon name="search" /> {t("search")}
           </a>
         </nav>
-        {sessionError && (
+        {sessionError && !offline && (
           <p className="notice-inline" role="status">
             {t("sessionError")}
           </p>
         )}
         {(choiceError || error) && <p role="alert">{t("saveError")}</p>}
         <main id="main" tabIndex={-1} key={`${user?.id ?? "guest"}:${locale}`}>
-          {!ready ? <Loading /> : <Page />}
+          {!ready ? (
+            <Loading />
+          ) : offline ? (
+            <section className="notice" role="alert">
+              <h1>{t("offlineTitle")}</h1>
+              <p>{t("offline")}</p>
+              <button onClick={() => location.reload()}>{t("retry")}</button>
+            </section>
+          ) : (
+            <Page />
+          )}
         </main>
         <footer>
           <strong>

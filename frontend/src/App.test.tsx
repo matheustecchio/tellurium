@@ -64,6 +64,28 @@ afterEach(() => {
 const posts = () =>
   fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 describe("public reporting and reader isolation", () => {
+  it("keeps date-only source reports free of invented local times", async () => {
+    guest = true;
+    vi.spyOn(api, "story").mockResolvedValue({
+      ...storyFixture,
+      updated_at: "2026-03-16T00:00:00Z",
+      event_at: "2026-03-17T00:00:00Z",
+      date_only: true,
+      sources: storyFixture.sources.map((source) => ({
+        ...source,
+        date_only: true,
+      })),
+    });
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { name: storyFixture.title });
+    const dates = container.querySelectorAll<HTMLTimeElement>("article time");
+    expect(dates.length).toBeGreaterThan(2);
+    for (const date of dates) {
+      expect(date.dateTime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(date).not.toHaveAttribute("title");
+      expect(date).not.toHaveTextContent(/UTC|\d+:\d+/);
+    }
+  });
   it("acknowledges the exact rendered revision and retains the change snapshot", async () => {
     render(<App />);
     await screen.findByText(/Reading saved/);
@@ -232,12 +254,41 @@ describe("informed analysis", () => {
       provider: "deterministic",
       model: "local-v1",
     });
-    await userEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Request analysis" }),
+    ).toBeDisabled();
     expect(
       screen.getByRole("textbox", { name: "Your context (optional)" }),
     ).toHaveValue("");
+    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
     expect(localStorage.length).toBe(0);
+  });
+  it("requires another opt-in after success and supports withdrawing before sending", async () => {
+    render(<App />);
+    await screen.findByText("local-v1");
+    const consent = screen.getByRole("checkbox");
+    const request = screen.getByRole("button", { name: "Request analysis" });
+    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
+    await userEvent.click(consent);
+    await userEvent.click(consent);
+    expect(
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(consent);
+    await userEvent.click(request);
+    await screen.findByText(/Consider checking/);
+    await userEvent.click(request);
+    expect(posts()).toHaveLength(1);
+    expect(consent).not.toBeChecked();
+    await userEvent.click(consent);
+    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
+    await userEvent.click(request);
+    await screen.findByText(/Consider checking/);
+    expect(posts()).toHaveLength(2);
+    expect(consent).not.toBeChecked();
   });
   it("discloses actual external destination and never calls that origin directly", async () => {
     provider = {

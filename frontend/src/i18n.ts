@@ -10,6 +10,7 @@ const en = {
     "Original illustration of Route 24 crossing the harbour; not a geographic map",
   tagline: "Beyond the headlines.",
   skip: "Skip to content",
+  sessionChanged: "Your session changed in another tab.",
   front: "Front page",
   menu: "Menu",
   readerUpdates: "What changed",
@@ -129,7 +130,7 @@ const en = {
     "Optional interpretation, separate from reporting. Your context changes the analysis, never the facts.",
   optionalContext: "Your context (optional)",
   contextHint:
-    "Up to 2,000 characters. Context stays in this page until you explicitly send it. Do not include sensitive information.",
+    "Up to 2,000 characters. Sending clears this field and resets consent. Do not include sensitive information.",
   sample: "Try a sample",
   teacher: "Teacher",
   teacherText:
@@ -276,6 +277,7 @@ const pt: Record<keyof typeof en, string> = {
     "Ilustração original da linha 24 cruzando o porto; não é um mapa geográfico",
   tagline: "Beyond the headlines.",
   skip: "Pular para o conteúdo",
+  sessionChanged: "Sua sessão mudou em outra aba.",
   front: "Primeira página",
   menu: "Menu",
   readerUpdates: "O que mudou",
@@ -398,7 +400,7 @@ const pt: Record<keyof typeof en, string> = {
     "Interpretação opcional, separada da reportagem. Seu contexto muda a análise, nunca os fatos.",
   optionalContext: "Seu contexto (opcional)",
   contextHint:
-    "Até 2.000 caracteres. O contexto fica nesta página até você enviá-lo explicitamente. Não inclua informações sensíveis.",
+    "Até 2.000 caracteres. Após o envio, o campo é limpo e cada novo pedido exige sua autorização. Não inclua informações sensíveis.",
   sample: "Experimente um exemplo",
   teacher: "Docente",
   teacherText:

@@ -39,6 +39,10 @@ forced termination. Normal success and failure paths stop only child processes
 and drop only the runner's schema, never public or another suite's tables.
 
 `npm run check:workflows` checks parsed YAML, triggers, permission, action pins and
-the conditional desktop gate. It complements actionlint; it does not execute
+the required Windows build. It complements actionlint; it does not execute
 GitHub Actions. `npm run test:compose` checks an already healthy, dedicated
 Compose project through its web listener on 4187 and needs no npm dependencies.
+
+## Windows application
+
+After building the [release executable](../desktop/README.md), run `npm test -- --desktop` in this directory on Windows. The extra stage launches that executable with a transient WebView2 data directory and a random loopback debugging port scoped to the test process. Run it on a trusted local machine with synthetic data only. It creates a new fixture reader in the same disposable integration schema, verifies login, following, search, acknowledgement, saving, deterministic interpretation, settings, logout and session separation, then removes the generated profile. It does not install the application. This optional stage needs a working desktop session and WebView2. The Windows CI job builds the package and runs native tests independently.

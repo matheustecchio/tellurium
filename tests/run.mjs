@@ -92,6 +92,10 @@ try {
   const web = start(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', '4187', '--strictPort'], resolve(root, 'frontend'), true)
   await ready('http://127.0.0.1:4187', web)
   await run(process.execPath, ['node_modules/@playwright/test/cli.js', 'test'], resolve(root, 'tests'))
+  if (process.argv.includes('--desktop')) {
+    env.TELLURIUM_TEST_DESKTOP = '1'
+    await run(process.execPath, ['tests/windows-reader.mjs'])
+  }
 } catch {
   // Never serialize errors that might include a connection URL, credentials or response body.
   console.error('Integrated verification failed; inspect the named test assertion, service readiness or local configuration.')

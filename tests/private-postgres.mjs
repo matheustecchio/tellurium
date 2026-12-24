@@ -10,6 +10,27 @@ import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import pg from 'pg'
 
+// Validate the URI shared by node-postgres and SQLx before either client
+// connects. The runner owns the schema and supplies its own search path.
+export function integrationUrl(database) {
+  if (!database) throw new Error('Set DATABASE_URL to a dedicated integration database')
+  let url
+  try {
+    url = new URL(database)
+  } catch {
+    throw new Error('DATABASE_URL must be a PostgreSQL connection URI')
+  }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('Use a PostgreSQL connection URI')
+  if (url.pathname !== '/integration') throw new Error('Database must be named integration')
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('Database must be local')
+  const modes = url.searchParams.getAll('sslmode')
+  if (url.hash || url.searchParams.size !== modes.length || modes.length > 1 ||
+      modes.some(mode => !['disable', 'allow', 'prefer', 'require', 'verify-ca', 'verify-full'].includes(mode))) {
+    throw new Error('Only one optional sslmode is permitted on the integration database URI')
+  }
+  return url
+}
+
 export async function privatePostgres(root) {
   const localFile = join(root, '.env')
   const bin = process.env.PG_BIN || (existsSync(localFile) && parseEnv(readFileSync(localFile, 'utf8')).PG_BIN)

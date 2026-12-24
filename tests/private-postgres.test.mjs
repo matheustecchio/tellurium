@@ -7,6 +7,34 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { integrationUrl } from './private-postgres.mjs'
+
+test('both clients use the same local integration target', () => {
+  for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+    const uri = 'postgresql://verifier@' + host + ':55437/integration?sslmode=disable'
+    assert.equal(integrationUrl(uri).href, uri)
+  }
+  for (const input of [
+    '', 'invalid', 'https://localhost/integration', 'postgres://localhost/tellurium',
+    'postgres://example.invalid/integration',
+  ]) {
+    assert.throws(() => integrationUrl(input))
+  }
+})
+
+test('the runner rejects connection and schema overrides before starting any services', () => {
+  for (const suffix of [
+    '?host=localhost', '?%68ost=127.0.0.1', '?port=55439', '?dbname=other',
+    '?options=unused-private-sentinel', '?sslmode=typo', '?sslmode=disable&sslmode=require', '#fragment',
+  ]) {
+    const uri = new URL('postgres://verifier@127.0.0.1:55437/integration' + suffix)
+    uri.password = 'unused-private-sentinel'
+    assert.throws(() => integrationUrl(uri.href), (err) => {
+      assert.doesNotMatch(err.message, /unused-private-sentinel/)
+      return true
+    })
+  }
+})
 
 function runWithMissingTools() {
   const temp = mkdtempSync(join(tmpdir(), 'tellurium-guard-'))

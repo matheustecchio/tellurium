@@ -13,7 +13,10 @@ Run `npm ci` in this directory and install Chromium with
 runtime. The committed lockfile belongs to this package, independently of frontend.
 
 By default, `npm test` requires `DATABASE_URL` pointing to the dedicated `integration`
-database with schema creation rights. Alternatively, `npm test -- --local-db` starts
+database on loopback with schema creation rights. Supply the host and port in the
+authority of the URI. The only optional query parameter is one `sslmode`. The
+runner rejects connection overrides and sets its own search path for both clients.
+Alternatively, `npm test -- --local-db` starts
 a temporary PostgreSQL cluster. Both require installed `frontend/` and `contracts/`
 packages and Rust stable. It builds binaries and the production web, starts fresh API/web
 listeners on 18187/4187, executes timetable then reader HTTP contracts, replaces

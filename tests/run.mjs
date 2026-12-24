@@ -6,24 +6,15 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import net from 'node:net'
 import pg from 'pg'
-import { privatePostgres } from './private-postgres.mjs'
+import { integrationUrl, privatePostgres } from './private-postgres.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const schema = 'integration_' + randomBytes(16).toString('hex')
 const privateDatabase = process.argv.includes('--local-db')
 if (privateDatabase) await free(55440)
 const database = privateDatabase ? await privatePostgres(root) : process.env.DATABASE_URL
-if (!database) throw new Error('Set DATABASE_URL to a dedicated integration database')
-let url
-try {
-  url = new URL(database)
-} catch {
-  throw new Error('DATABASE_URL must be a PostgreSQL connection URI')
-}
-if (!['postgres:', 'postgresql:'].includes(url.protocol)) throw new Error('Use a PostgreSQL connection URI')
-if (url.pathname !== '/integration') throw new Error('Database must be named integration')
-if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('Database must be local')
-const db = new pg.Client({ connectionString: database })
+const url = integrationUrl(database)
+const db = new pg.Client({ connectionString: url.href })
 const walkthrough = process.argv.includes('--tour') || process.argv.includes('--tour-check')
 const children = []
 let created = false

@@ -75,7 +75,8 @@ imported by tests and never used as production data.
   POST. Editing context resets consent and clears the previous result. Each
   submission consumes that consent and clears the draft. Only the local
   deterministic model is requested with the rendered revision. The result
-  names the provider, model and evidence. Analysis never changes facts
+  names the provider, model and evidence. The server-rendered observation,
+  possible relevance and optional question are displayed separately. Analysis never changes facts
   or acknowledges a revision. The API has no analysis revision field, so the
   server determines which reporting is analyzed at request time.
 - Context is held only in component memory. No localStorage, sessionStorage,

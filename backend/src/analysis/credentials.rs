@@ -566,6 +566,14 @@ mod tests {
         let mut req = super::super::tests::request("");
         req.provider = Some("openai-compatible".into());
         req.model = Some("model".into());
+        for disclosed in [None, Some("https://other.example/v1".to_string())] {
+            req.endpoint = disclosed;
+            assert!(matches!(
+                analyze_with(&pool, Some("reader-a"), &story, &req, "en", &c).await,
+                Err(ProviderError::Conflict)
+            ));
+        }
+        req.endpoint = c.endpoint.clone();
         assert!(matches!(
             analyze_with(&pool, Some("reader-a"), &story, &req, "en", &disabled).await,
             Err(ProviderError::Disabled)

@@ -109,7 +109,17 @@ export function AnalysisPanel({ story }: { story: Story }) {
           <p className="eyebrow">
             Generated interpretation · {result.provider} / {result.model}
           </p>
-          <p>{result.text}</p>
+          <p>
+            <strong>Reported</strong> · {result.reporting}
+          </p>
+          <p>
+            <strong>Possible relevance</strong> · {result.text}
+          </p>
+          {result.question && (
+            <p>
+              <strong>Question to check</strong> · {result.question}
+            </p>
+          )}
           <p className="meta">
             {result.used_context
               ? "Uses the context you supplied."

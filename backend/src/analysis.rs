@@ -166,6 +166,9 @@ async fn analyze_with(
     if request.revision != Some(story.summary.revision)
         || request.provider.as_deref() != Some(settings.provider.as_str())
         || request.model.as_deref() != Some(settings.model.as_str())
+        // Compare the endpoint the reader saw. Never use client input for routing.
+        || request.endpoint.is_none()
+        || request.endpoint != settings.endpoint
     {
         return Err(ProviderError::Conflict);
     }

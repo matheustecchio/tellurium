@@ -1,9 +1,11 @@
+import { useId } from "react";
+import { useReader } from "./ReaderContext";
 export function Satellite() {
   return (
     <svg className="satellite" viewBox="0 0 100 76" aria-hidden="true">
       <g
         transform="rotate(-25 50 38)"
-        stroke="#171a1c"
+        stroke="var(--ink, #171a1c)"
         strokeWidth="3"
         strokeLinejoin="round"
       >
@@ -14,7 +16,14 @@ export function Satellite() {
           strokeWidth="1"
         />
         <path d="M31 38h38" />
-        <rect x="37" y="23" width="26" height="32" rx="5" fill="#171a1c" />
+        <rect
+          x="37"
+          y="23"
+          width="26"
+          height="32"
+          rx="5"
+          fill="var(--ink, #171a1c)"
+        />
         <path d="M42 24V14h16v10" fill="#0d9488" />
         <ellipse cx="50" cy="14" rx="8" ry="4" fill="#5eead4" />
         <circle cx="50" cy="40" r="8" fill="#0d9488" />
@@ -25,20 +34,20 @@ export function Satellite() {
   );
 }
 export function RouteIllustration() {
+  const id = useId();
+  const { t } = useReader();
   return (
     <svg
       className="route-art"
       viewBox="0 0 800 440"
+      preserveAspectRatio="xMidYMid slice"
       role="img"
-      aria-labelledby="route-art-title"
+      aria-labelledby={`${id}-title`}
     >
-      <title id="route-art-title">
-        Original illustration of a Route 24 bus crossing the harbour toward
-        Northbank; not a geographic map
-      </title>
+      <title id={`${id}-title`}>{t("routeArt")}</title>
       <defs>
         <pattern
-          id="water"
+          id={`${id}-water`}
           width="48"
           height="24"
           patternUnits="userSpaceOnUse"
@@ -46,7 +55,7 @@ export function RouteIllustration() {
           <path d="M0 12h24" stroke="#a8d1c9" strokeWidth="1" />
         </pattern>
         <pattern
-          id="windows"
+          id={`${id}-windows`}
           width="28"
           height="30"
           patternUnits="userSpaceOnUse"
@@ -61,12 +70,12 @@ export function RouteIllustration() {
         fill="#d7e1d9"
       />
       <path d="M0 281q230-55 412 0t388-9v168H0z" fill="#b7d9d0" />
-      <path d="M0 281q230-55 412 0t388-9v168H0z" fill="url(#water)" />
+      <path d="M0 281q230-55 412 0t388-9v168H0z" fill={`url(#${id}-water)`} />
       <g fill="#99ada1">
         <path d="M44 145h61v123H44zM116 185h58v83h-58zM589 152h54v131h-54zM657 119h90v164h-90z" />
         <path
           d="M44 145h61v123H44zM116 185h58v83h-58zM589 152h54v131h-54zM657 119h90v164h-90z"
-          fill="url(#windows)"
+          fill={`url(#${id}-windows)`}
         />
       </g>
       <path d="M0 327 800 243v43L0 370z" fill="#f4f3e8" />

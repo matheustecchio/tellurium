@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <title>A bicycle and tools in the covered repair market</title>
+  <defs>
+    <filter id="paper" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="plaster" x2="0.2" y2="1">
+      <stop stop-color="#f8d499"/><stop offset="1" stop-color="#d89a6a"/>
+    </linearGradient>
+    <pattern id="canvas" width="72" height="90" patternUnits="userSpaceOnUse"><path fill="#fbe8c2" d="M0 0h72v90H0z"/><path fill="#b74430" d="M0 0h36v90H0z"/></pattern>
+    <pattern id="trim" width="72" height="32" patternUnits="userSpaceOnUse"><path fill="#933629" d="M0 0h36v17q-18 25-36 0z"/><path fill="#e1c48b" d="M36 0h36v17q-18 25-36 0z"/></pattern>
+    <g id="wheel">
+      <circle r="50" fill="#ecbb74" fill-opacity=".26" stroke="#1b3435" stroke-width="8"/>
+      <circle r="46" fill="none" stroke="#ffe0a2" stroke-width="2.5"/>
+      <path stroke="#283e37" stroke-width="1.5" opacity=".8" d="M0-46V46M-46 0H46M-32-32l64 64m0-64-64 64m-9-49 83 36m-83 0 84-37m-24 60-37-82m36 0-33 82"/>
+      <circle r="5" fill="#102c31"/>
+    </g>
+    <g id="wrench"><path fill="#eec483" d="M-5 0Q-16 9-4 18v41q-12 8-2 17v-8l6-3 6 3v8q10-9-2-17V18Q16 9 5 0v9l-5 2-5-2Z"/></g>
+    <g id="leaf" fill="#536731"><path d="M0 0q-70-11-62-49 30 4 62 49Zm0 0q-37-48-20-74Q5-55 0 0Zm0 0q-5-43 32-56Q33-20 0 0Zm0 0q29-38 61-28Q39-1 0 0Z"/></g>
+  </defs>
+  <path fill="url(#plaster)" d="M0 0h800v400H0Z"/>
+  <path fill="#c17d51" d="M0 320h800v86H0Z"/>
+  <path fill="#e6af6b" d="M0 324h800v5H0Z"/>
+  <path fill="#8f4e3a" d="M0 335 746 323l54 15-390 13-84 37-326 4Z"/>
+  <path fill="#a45736" d="M0 0h800v57H0z"/>
+  <path fill="#693b2c" d="M0 28h800v15H0z"/>
+  <path fill="#396258" d="M0 55h124v264H0zM692 43h108v281H692zM178 41h456v276H178z"/>
+  <path fill="#193333" d="M200 119h408v133H200zM0 65h109v211H0zM711 89h89v174h-89z"/>
+  <path fill="#143031" d="M126 52h560v39H126zm30-10h14v281h-14zm477 0h14v278h-14z"/>
+  <path fill="#b57142" d="M190 117h11v139h-11zm184-1h12v137h-12zm217 0h11v126h-11zM0 191h110v7H0zm718 23h86v8h-86z"/>
+  <path fill="#b8c69b" opacity=".18" d="M200 120h110L200 232zm301 0h81L445 245h-81zm210 22v71l89-92V90h-37z"/>
+  <path fill="#85412b" d="M170 243h467v82H170z"/>
+  <path stroke="#562d2a" stroke-width="4" d="M170 263h468m-448 24h405m-405 19h406"/>
+  <path fill="#e7914d" d="M149 237h510v16H149zm18 24h13v55h-13zm442 0h14v55h-14z"/>
+  <path fill="#fbb751" d="M222 212h64v25h-64zM505 218h59v19h-59z"/>
+  <path fill="#bd4930" d="M534 212h46v25h-46z"/>
+  <path stroke="#b26238" stroke-width="3" fill="none" d="M237 211v-11h38v10m267 0v-8h28v12M295 149h85m28 0h101"/>
+  <use href="#wrench" x="309" y="152"/><use href="#wrench" transform="translate(335 155) scale(.8)"/><use href="#wrench" transform="translate(358 155) scale(.67)"/>
+  <path stroke="#e0b172" stroke-width="6" d="M421 155v41m31-44v69m29-65v37m-20-37h45m-94 2h21"/>
+  <path fill="#fec86c" d="M240 118h3v38q22 9 22 22h-47q0-14 22-22zM542 118h3v38q22 9 22 22h-47q0-14 22-22Z"/>
+  <path fill="#ffe59e" opacity=".11" d="m219 178-32 58h104l-27-58zm302 0-30 58h107l-31-58Z"/>
+  <path fill="#292f29" opacity=".35" d="M127 75h557l-78 93H156z"/>
+  <g transform="translate(3 32)">
+    <path fill="url(#canvas)" d="M160 4h490l57 60H111Z"/>
+    <path fill="url(#trim)" d="M111 64h596v32H111Z"/>
+    <path stroke="#8f3629" fill="none" stroke-width="3" d="M108 64h603"/>
+  </g>
+  <g transform="translate(-568 19)"><path fill="url(#canvas)" d="M142 0h506l58 65H112Z"/><path fill="url(#trim)" d="M111 64h596v32H111Z"/></g>
+  <g transform="translate(542 30)"><path fill="url(#canvas)" d="M190 0h490l59 65H150Z"/><path fill="url(#trim)" d="M150 64h553v32H150Z"/></g>
+  <use href="#leaf" x="144" y="278"/><use href="#leaf" transform="translate(676 264) scale(1.3)"/>
+  <path fill="#80402c" d="M104 272h77l-12 65h-54zm532-14h83l-12 82h-60Z"/>
+  <path fill="#bf5330" d="M104 272h77v11h-77zm532-14h83v14h-83Z"/>
+  <ellipse cx="432" cy="359" rx="162" ry="8" fill="#62362a"/>
+  <use href="#wheel" x="319" y="301"/><use href="#wheel" x="508" y="301"/>
+  <path fill="none" stroke="#f4b334" stroke-width="8" stroke-linejoin="round" d="m319 301 62-69 27 68h-89m61-68 100-1-72 70M476 218l32 83M380 232l-7-22"/>
+  <path stroke="#122d32" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none" d="M357 209h31m88 11-2-22h25l-4 13M407 300l10 19h15"/>
+  <circle cx="408" cy="301" r="13" stroke="#1b3934" stroke-width="4" fill="none"/>
+  <path stroke="#fed68a" stroke-width="3" d="M75 366h140m413-7h68m-183 21h62M0 348h58"/>
+  <path fill="#fff" filter="url(#paper)" opacity=".115" d="M0 0h800v400H0Z"/>
+</svg>

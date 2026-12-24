@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <title>A reading desk in the sunlit municipal library</title>
+  <defs>
+    <filter id="paper" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#87bdc5"/><stop offset="1" stop-color="#fff5c3"/></linearGradient>
+    <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#e89c53"/><stop offset="1" stop-color="#b6583d"/></linearGradient>
+    <pattern id="books" width="130" height="72" patternUnits="userSpaceOnUse">
+      <path fill="#142e3d" d="M0 0h130v72H0z"/>
+      <path fill="#ca7044" d="M0 26h12v40H0zM30 7h17v60H30zM72 19l10-3 15 46-10 3Z"/>
+      <path fill="#427776" d="M14 12h13v55H14zM51 24h18v42H51zM114 9h12v57h-12z"/>
+      <path fill="#f3bf6b" d="M8 16h6v50H8zm20-1h4v51h-4zm39-3h4v55h-4zm33 5h10v49h-10zM33 25h12v3H33zM16 19h8v9h-8zm37 33h11v4H53Z"/>
+      <path fill="#82472e" d="M0 65h130v7H0z"/><path fill="#e19249" d="M0 65h130v2H0z"/>
+    </pattern>
+    <path id="frame" fill="#152e3a" fill-rule="evenodd" d="M0 280V8h136v272Zm12-23V94a56 56 0 0 1 112 0v163Z"/>
+  </defs>
+  <path fill="#153041" d="M0 0h800v400H0Z"/>
+  <path fill="url(#books)" d="M0 0h800v300H0Z"/>
+  <path fill="url(#glass)" d="M315 0h273v268H315Z"/>
+  <circle fill="#fff3b9" cx="485" cy="127" r="44"/>
+  <path fill="#619295" d="m311 106 40 38 24-19 57 53 24-5 50 30 55-32 31 16v89H304z"/>
+  <path fill="#30636a" d="M310 230v-58l42 22v-33l30 9v32h29v-7l89 18v-23l64-12v-22h39v91Z"/>
+  <use href="#frame" x="315"/><use href="#frame" x="450"/>
+  <path stroke="#284b52" stroke-width="5" d="M383 30v230M520 30v230M316 108h266M316 180h266"/>
+  <path stroke="#56392d" stroke-width="18" d="M111 0v275M228 0v265M307 0v275M594 0v275M715 0v275"/>
+  <path fill="#112536" d="M0 260h800v60H0Z"/>
+  <path fill="#dc8141" d="M0 269h800v5H0Z"/>
+  <path fill="url(#wood)" d="M0 281h800v119H0Z"/>
+  <path fill="#f9cc77" d="m316 280 266 1-137 119H26zm421 0h52L618 400h-47Z"/>
+  <path fill="#283139" opacity=".6" d="m189 325 279-24 38 7-95 34H167zM6 344l241-34h71l-65 33zm454 10 151-58 45 12-36 46z"/>
+  <path stroke="#152d39" stroke-width="9" d="M252 157v156"/>
+  <path fill="#162936" d="M202 321q2-18 50-18t50 18zm43-198h13v41h-13z"/>
+  <path fill="#0b766d" d="M169 200q5-66 84-66t80 66Z"/>
+  <path fill="#ffc375" d="M168 194h166v10H168z"/><path fill="#fff4b6" d="M219 204h65q-37 34-65 0Z"/>
+  <path fill="#ffdd86" d="m176 204-82 93h300l-66-93Z" opacity=".2"/>
+  <path fill="#152e3c" d="M350 207q0-9 10-9h158q9 0 9 10v100H349Z"/>
+  <path fill="#4c9697" d="M358 206h160v89H358Z"/>
+  <path fill="#b9dac1" d="M372 218h42v61h-42zm53 0h80v6h-80zm0 17h61v3h-61zm0 9h80v3h-80zm0 9h51v3h-51z"/>
+  <path fill="#28505a" d="M349 308h178l-42 28H302Z"/>
+  <path fill="#1a3440" d="M302 336h183v5H302zm68-22h131l-18 11H351Z"/>
+  <path fill="#97352f" d="M509 328h147v23H509Z"/><path fill="#ffdf91" d="M515 332h141v14H515Z"/>
+  <path fill="#266263" d="M522 305h145v22H522Z"/><path fill="#fff0b0" d="M528 309h139v13H528Z"/>
+  <path fill="#111f32" d="M0 272q68-33 144 0l38 128H0zM535 400l85-45q108-53 180-15v60Z"/>
+  <path fill="#fcda88" d="m122 368 64-35 93 9 38 34-95 4Z"/><path fill="#fceabb" d="M218 380q-32-26-96-12l46-39q56 0 73 18 27-16 87-8l-11 38q-60-15-99 3Z"/>
+  <path fill="#fff" filter="url(#paper)" opacity=".115" d="M0 0h800v400H0Z"/>
+</svg>

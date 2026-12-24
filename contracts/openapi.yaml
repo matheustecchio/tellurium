@@ -23,12 +23,12 @@ paths:
   /stories:
     get:
       operationId: listStories
-      description: Home prioritizes followed topics then material change time. Bookmarks and history require an account.
+      description: Home prioritizes follows, unread developments and change time. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes.
       parameters:
         - $ref: '#/components/parameters/Lang'
         - { name: q, in: query, schema: { type: string, maxLength: 120 } }
         - { name: topic, in: query, schema: { type: string } }
-        - { name: view, in: query, schema: { type: string, enum: [home, latest, following, bookmarks, history], default: home } }
+        - { name: view, in: query, schema: { type: string, enum: [home, latest, following, updates, bookmarks, history], default: home } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
         - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
       responses:

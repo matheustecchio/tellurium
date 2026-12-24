@@ -27,7 +27,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Home prioritizes followed topics then material change time. Bookmarks and history require an account. */
+        /** @description Home prioritizes follows, unread developments and change time. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes. */
         get: operations["listStories"];
         put?: never;
         post?: never;
@@ -527,7 +527,7 @@ export interface operations {
                 lang?: components["parameters"]["Lang"];
                 q?: string;
                 topic?: string;
-                view?: "home" | "latest" | "following" | "bookmarks" | "history";
+                view?: "home" | "latest" | "following" | "updates" | "bookmarks" | "history";
                 limit?: number;
                 offset?: number;
             };

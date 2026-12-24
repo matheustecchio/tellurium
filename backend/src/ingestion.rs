@@ -1,5 +1,7 @@
 //! Policy-gated, transactional ingestion shared by the fixture CLI and worker.
 mod adapters;
+mod fixture_wire;
+pub(crate) use fixture_wire::follow_ups;
 mod scheduler;
 pub use adapters::{parse_ecb, parse_usgs};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};

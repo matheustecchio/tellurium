@@ -58,13 +58,16 @@ impl FeedQuery {
             && self.topic.len() <= 120
             && matches!(
                 self.view.as_str(),
-                "home" | "latest" | "following" | "bookmarks" | "history"
+                "home" | "latest" | "following" | "bookmarks" | "history" | "updates"
             )
             && (1..=100).contains(&self.limit)
             && (0..=10000).contains(&self.offset)
     }
     pub fn personal(&self) -> bool {
-        matches!(self.view.as_str(), "following" | "bookmarks" | "history")
+        matches!(
+            self.view.as_str(),
+            "following" | "bookmarks" | "history" | "updates"
+        )
     }
 }
 
@@ -86,7 +89,9 @@ pub async fn list_for(
           AND ($5<>'following' OR f.topic IS NOT NULL)
           AND ($5<>'bookmarks' OR b.story_id IS NOT NULL)
           AND ($5<>'history' OR r.story_id IS NOT NULL)
+          AND ($5<>'updates' OR r.revision < s.revision)
         ORDER BY CASE WHEN $5='home' THEN (f.topic IS NOT NULL)::int ELSE 0 END DESC,
+                 CASE WHEN $5='home' AND r.revision<s.revision THEN 1 ELSE 0 END DESC,
                  CASE WHEN $5='history' THEN r.read_at END DESC,
                  CASE WHEN $5='bookmarks' THEN b.created_at END DESC,
                  s.updated_at DESC, s.id

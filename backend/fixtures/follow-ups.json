@@ -1,0 +1,77 @@
+[
+  {
+    "id": "observatory-field-log",
+    "source": "northbank-bulletin",
+    "subject": " Northbank / NIGHT   OBSERVATORY ",
+    "kind": "radio experiment",
+    "event": "2026-03-18T19:40:00Z",
+    "published": "2026-03-18T20:10:00Z",
+    "status": "confirmed",
+    "title": ["The mystery signal at Northbank Observatory", "O sinal misterioso do Observatório de Northbank"],
+    "summary": [
+      "Students thought they had heard a meteor. A second antenna and a maintenance log led them to a transmitter on the other side of the hill.",
+      "Estudantes acharam que tinham captado um meteoro. Uma segunda antena e um registro de manutenção levaram a equipe até um transmissor do outro lado da colina."
+    ],
+    "value": ["Transmitter log matches the echo", "Registro do transmissor coincide com o eco"]
+  },
+  {
+    "id": "observatory-confirmation",
+    "source": "civic-desk",
+    "subject": "northbank / night-observatory",
+    "kind": "radio experiment",
+    "event": "2026-03-18T19:40:00Z",
+    "published": "2026-03-18T20:25:00Z",
+    "status": "confirmed",
+    "title": ["School confirms the source of the echo", "Escola confirma a origem do eco"],
+    "summary": [
+      "The school compared the timestamp with the maintenance record and confirmed the local transmission.",
+      "A escola comparou o horário do sinal com o registro de manutenção e confirmou a transmissão local."
+    ],
+    "value": ["Transmitter log matches the echo", "Registro do transmissor coincide com o eco"]
+  },
+  {
+    "id": "archive-date-review",
+    "source": "northbank-bulletin",
+    "subject": "Northbank / river-archive",
+    "kind": "oral history",
+    "event": "2026-03-18T17:15:00Z",
+    "published": "2026-03-18T17:35:00Z",
+    "status": "disputed",
+    "title": ["Two dates for one recording of the last ferry", "Duas datas para a gravação da última balsa"],
+    "summary": [
+      "A handwritten label points to 1962. The archive index says 1964. Curators have put both accounts on display along the river walk.",
+      "Uma etiqueta manuscrita aponta para 1962. O índice do arquivo indica 1964. Os curadores decidiram expor as duas versões na caminhada à beira do rio."
+    ],
+    "value": ["Reel label and catalogue disagree", "Etiqueta e catálogo divergem"]
+  },
+  {
+    "id": "market-opening-list",
+    "source": "northbank-bulletin",
+    "subject": "Northbank / Market Repair",
+    "kind": "local trade",
+    "event": "2026-03-18T15:15:00Z",
+    "published": "2026-03-18T15:50:00Z",
+    "status": "confirmed",
+    "title": ["A second life for broken things at the market", "Uma nova vida para objetos quebrados na feira"],
+    "summary": [
+      "Ten repair stalls will share a tool library on Saturdays. The market has waived its stall fee for the first month.",
+      "Dez bancas de conserto vão compartilhar ferramentas aos sábados. A administração dispensou a taxa das bancas no primeiro mês."
+    ],
+    "value": ["Shared tool library approved", "Empréstimo coletivo de ferramentas aprovado"]
+  },
+  {
+    "id": "mesh-access-review",
+    "source": "northbank-bulletin",
+    "subject": "Northbank / library mesh",
+    "kind": "wireless pilot",
+    "event": "2026-03-18T13:40:00Z",
+    "published": "2026-03-18T14:00:00Z",
+    "status": "unknown",
+    "title": ["Library network reaches every reading desk", "Rede da biblioteca chega a todas as mesas de leitura"],
+    "summary": [
+      "The local catalogue now works at every tested desk. A privacy review is still due before readers can sign in to their accounts.",
+      "O catálogo local funciona em todas as mesas testadas. A avaliação de privacidade ainda precisa ser concluída antes do acesso às contas dos leitores."
+    ],
+    "value": ["Account access pending review", "Acesso às contas aguarda avaliação"]
+  }
+]

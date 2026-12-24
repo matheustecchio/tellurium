@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" width="800" height="400">
+  <title>A river ferry on the last crossing of the day</title>
+  <defs>
+    <filter id="paper" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#b06664"/><stop offset=".46" stop-color="#ee956d"/><stop offset="1" stop-color="#f6ce8f"/>
+    </linearGradient>
+    <linearGradient id="river" x2="0" y2="1">
+      <stop stop-color="#e59973"/><stop offset="1" stop-color="#91535c"/>
+    </linearGradient>
+    <pattern id="cabin" width="22" height="16" patternUnits="userSpaceOnUse"><path fill="#27304c" d="M1 0h18v14H1Z"/><path fill="#fcbd6b" d="M3 2h13v9H3Z"/></pattern>
+    <path id="gull" fill="none" stroke="#432e42" stroke-width="2.5" d="M-17 0Q-5-2 0 6 8-4 18-3"/>
+    <path id="post" fill="#2a293c" d="M0 0q8-4 16 0v117H0Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v265H0z"/>
+  <circle cx="464" cy="128" r="80" fill="#ffe5ab"/>
+  <path fill="#fff5c3" opacity=".58" d="m76 91 103-8 80 7zM0 66l77-10 41 6 47 4zM430 98l147-9 85 10zM577 57l148-6 75 4v3zM316 158l-50-8-92 7z"/>
+  <path fill="#c2766b" d="M0 173q94-81 173-33t177 39l132 14q126-70 168-60 64 16 150-38v145H0Z"/>
+  <path fill="#895261" d="M0 174q82-19 200 17t191 12q97 0 205-32 157-42 204-16v86H0Z"/>
+  <g fill="#4a364b">
+    <path d="M0 139h24v44h12v-21h38v25h6v-36h10v38h29v-7l23-12 26 15v20h31v-29h10v-51h6v72h13v-10h22v22l87 11 158-2 75-7 32-14h20v-22h17v21h8v-45h6v43h12v-35l25-13 30 19v27h5v-45h43v23h42v73H0Z"/>
+    <path d="M58 148h88l-55-41-17-2v100H64v-99l-22 52H12l46-63h33l87 59H58Z" fill-rule="evenodd"/>
+  </g>
+  <path fill="#392f43" d="M0 192q209 24 316 42h206l278-58v71H0Z"/>
+  <path fill="url(#river)" d="M0 232h800v168H0z"/>
+  <path fill="#ffce88" d="m359 232 219 1-77 7 76 8-130 8 36 18 105 13-145 10 126 7-75 7 33 8-184 8 89-11-129-7 114-9-67-18 50-8-6-10 64-4-109-17 70-5z"/>
+  <path fill="#54364d" opacity=".7" d="M99 235h154l56 30 226 1 36 22-203 9-64-4 28 8-82 1-73-10 25-16-114-21z"/>
+  <path fill="#ffd992" d="M163 289h166l-126 5-93 2zm299 64 41-4 151 3zm176-68 58-5 75 6zM70 340l152-9 24 9zM0 262l125 4H0zM504 269l185-2-29 5zm-77 60 41-3 72 4zm-28 43 57-5 66 8z"/>
+  <g transform="translate(0 3)">
+    <path fill="#28273c" d="M355 201h74l12-27h-73zM377 175l-10-47h21l10 47z"/>
+    <path fill="#ffbe67" d="m372 150-2-8h21l2 8z"/>
+    <path stroke="#30273b" fill="none" stroke-width="3" d="M468 191v-72m-18 25h39m-20-10 53 73m-53-73-50 67M311 225v-52m0 22 161-55"/>
+    <path fill="#a43638" d="m468 120-41-12 11 10-10 7 40 6z"/>
+    <path fill="#ffe1ae" d="M288 202h246l22 33H288zM425 178h76l9 23h-85Z"/>
+    <path fill="#30273b" d="M279 198h263l3 5H279zM419 173h90l2 6h-92zM315 195h85v-25h-85zm116-12h14v11h-14zm20 0h15v11h-15zm21 0h14v11h-14zm20 0h7l4 11h-11Z"/>
+    <path fill="url(#cabin)" d="M296 208h234l8 14H296z"/>
+    <path fill="#272638" d="m246 229 277-1 67-14-29 43q-88 16-277 2z"/>
+    <path fill="#e37148" d="m274 251 202 3 90-7-7 11q-96 15-275 2z"/>
+    <path fill="#fff2c0" d="m256 267 262-4 85-11-44 12-99 5-130 4z"/>
+    <g fill="#ffdfa1"><circle cx="320" cy="241" r="3"/><circle cx="339" cy="241" r="3"/><circle cx="358" cy="241" r="3"/><circle cx="377" cy="241" r="3"/><circle cx="525" cy="239" r="4"/></g>
+  </g>
+  <use href="#gull" transform="translate(277 112) scale(.8)"/><use href="#gull" transform="translate(312 77)"/><use href="#gull" transform="translate(591 84) scale(.76)"/>
+  <path fill="#252436" d="m0 267 260 48v21L0 308zM800 305l-193 37v11l193-13z"/>
+  <use href="#post" x="32" y="209"/><use href="#post" x="121" y="244"/><use href="#post" x="220" y="273"/><use href="#post" x="620" y="302"/><use href="#post" x="714" y="270"/>
+  <path stroke="#302437" stroke-width="4" fill="none" d="M0 219q64 80 124 36 25 65 101 34M625 318q57 20 97-32 55 27 91-25"/>
+  <path fill="#fff" filter="url(#paper)" opacity=".115" d="M0 0h800v400H0Z"/>
+</svg>

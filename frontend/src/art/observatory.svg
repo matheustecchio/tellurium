@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 550" width="1100" height="550">
+  <title>Radio telescopes above the Northbank valley at dusk</title>
+  <defs>
+    <linearGradient id="sky" x2="0.11" y2="1">
+      <stop stop-color="#081e36"/><stop offset=".39" stop-color="#105267"/>
+      <stop offset=".65" stop-color="#40988e"/><stop offset=".82" stop-color="#ebc28b"/><stop offset="1" stop-color="#f8a967"/>
+    </linearGradient>
+    <linearGradient id="light" x1="0" x2="0.92" y2="0.42">
+      <stop stop-color="#ffe4aa"/><stop offset=".32" stop-color="#eee9c9"/>
+      <stop offset=".85" stop-color="#82afa6"/><stop offset="1" stop-color="#4a8687"/>
+    </linearGradient>
+    <linearGradient id="trail" x1="0" x2="1">
+      <stop stop-color="#f5ebc4"/><stop offset="1" stop-color="#f5ebc4" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#fdd283" stop-opacity=".68"/><stop offset="1" stop-color="#fbd69d" stop-opacity="0"/></radialGradient>
+    <pattern id="stars" width="297" height="177" patternUnits="userSpaceOnUse">
+      <path d="M29 12h1m46 38h2m90-31h.1m-15 85h1m131-78h.5m-8 119h1m-90-12h.2M44 97h.5m40 49h.8m-73 2h.4m101-69h.5m114-2h1m32 4h.3m-132 83h.4" stroke="#f8efcc" stroke-linecap="round" stroke-width="1.7" opacity=".8"/>
+      <path d="M51 18h1m135 34h1m-95 34h1m120 31h1m-36 32h1m94-24h1M13 44h1m83 83h1m14 14h1m162-83h1m-150-45h1m-66 100h1" stroke="#fff4e3" stroke-width="1.2" opacity=".65"/>
+    </pattern>
+    <pattern id="windows" width="13" height="19" patternUnits="userSpaceOnUse">
+      <path d="M0 0h8v13H0z" fill="#ffb562"/><path d="M0 0h8v4H0z" fill="#ffe0a2"/>
+    </pattern>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".67" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <g id="tree" fill="currentColor">
+      <path d="M0 0-5 19l3-1-8 15 5-2-9 20 4-2-7 16h34l-8-16 5 2-9-20 5 2-8-15 3 1Z"/>
+      <rect x="-1.6" y="63" width="3.2" height="12"/>
+    </g>
+    <g id="copse">
+      <use href="#tree" transform="translate(0 26) scale(.8)"/>
+      <use href="#tree" transform="translate(21 0) scale(1.1)"/>
+      <use href="#tree" transform="translate(49 21) scale(.9)"/>
+      <use href="#tree" transform="translate(71 39) scale(.66)"/>
+      <use href="#tree" transform="translate(90 12) scale(1.03)"/>
+    </g>
+    <g id="star"><path d="M0-10 1.5-2 8 0 1.5 2 0 10-1.6 2-8 0-1.6-2Z" fill="#fff3d4"/></g>
+    <g id="dish">
+      <!-- The azimuth platform, wheel, counterweight and declination supports. -->
+      <path d="M-94 162H94V176H-94ZM-53 164-37 47H36L54 164Z" fill="#102d3a"/>
+      <path d="M-53 161-36 47H-4L-8 161Z" fill="#426d72"/>
+      <path d="M-53 161-36 47H-27L-43 161Z" fill="#ecbd7f"/>
+      <path d="M-29 54H22L0 108Z" fill="#081e2c"/>
+      <path d="m-40 141 61-75m-46 6 61 74M-49 140h99" fill="none" stroke="#143e4b" stroke-width="7"/>
+      <circle r="26" cy="57" fill="#143a45"/><circle r="17" cy="57" fill="#829993"/><circle r="12" cy="57" fill="#102c3c"/>
+      <path d="M-74 150H73V161H-74Z" fill="#284c55"/>
+      <path d="M-74 149H73M-69 145H74" stroke="#d8c99c" stroke-width="2"/>
+      <g transform="translate(0 57) rotate(-30)">
+        <path d="M-30-31-68 9H71L35-32Z" fill="#122d3c"/>
+        <path d="m35-11 60 41h35V10l-39-29Z" fill="#0c2534"/>
+        <path d="M-167-136Q-131 6 0-14 145 6 167-136Z" fill="#295061"/>
+        <path d="M-166-133-123-46-84-30-43-13H42L90-34 134-62 167-136M-161-126-84-30-76-96-43-13 0-80 42-13 72-99 90-34 161-126M-76-96-123-46-135-117M72-99 134-62 141-117" fill="none" stroke="#99b7aa" stroke-width="3"/>
+        <path d="M-167-136Q0 75 167-136Z" fill="#c5dbca"/>
+        <path d="M-162-131Q-74-26 20-31L-34-72Z" fill="#fbce8b"/>
+        <path d="M165-136Q84-31-2-31L33-77Z" fill="#709e98"/>
+        <path d="M-144-128Q0 46 147-128M-66-126-24-36M63-125 24-36M-6-121-2-31" fill="none" stroke="#204c59" stroke-width="2"/>
+        <ellipse rx="168" ry="43" cy="-135" fill="url(#light)" stroke="#faeac4" stroke-width="4"/>
+        <path d="M-153-145Q-7-203 144-150Q72-164-53-145Z" fill="#e1cf9d"/>
+        <path d="M-165-137H165M0-178v86m-120-75L112-105m-224 0 224-62" stroke="#72938b" opacity=".65" fill="none" stroke-width="1.6"/>
+        <path d="M-119-112 0-264 112-110M-9-264-18-175M6-265 48-171" stroke="#122e3d" fill="none" stroke-width="4"/>
+        <path d="M-119-112 0-264 112-110" stroke="#ffedc1" fill="none" stroke-width="1.5" transform="translate(-2 -2)"/>
+        <path d="M-16-269H16L11-248H-11Z" fill="#102e3e"/>
+        <path d="M-16-269H16M-9-265H5" stroke="#eabd7c" stroke-width="4"/>
+        <path d="M0-270V-285" stroke="#132e3b" stroke-width="4"/>
+        <circle cy="-286" r="3.5" fill="#ff8853"/>
+      </g>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1100v550H0Z"/>
+  <path fill="url(#stars)" d="M0 0h1100v325H0Z"/>
+  <ellipse cx="288" cy="360" rx="480" ry="210" fill="url(#glow)"/>
+  <path fill="#f3deb0" d="M107 293q48-8 107-1l38-5q71 4 120 3l34 4H94ZM0 330q45-11 127-9l44 7 172 4H0Zm825-85 122-6 38 3 115-16v22H824Z" opacity=".45"/>
+  <g fill="none" stroke="#c3ecd8" opacity=".44">
+    <path d="M-10 273Q290-30 707-24"/>
+    <path d="M80 314Q403-60 943 7" stroke-dasharray="3 7"/>
+    <path d="M806-27q181 53 328 189" stroke-dasharray="2 7"/>
+  </g>
+  <path d="M279 80a57 57 0 1 0 60 76 64 64 0 0 1-60-76Z" fill="#f9e6ae"/>
+  <path d="M401 169 563 70" stroke="url(#trail)" stroke-width="2.7"/>
+  <path d="M423 161 552 82" stroke="url(#trail)" opacity=".55"/>
+  <use href="#star" x="402" y="169"/><use href="#star" x="164" y="93"/>
+  <use href="#star" transform="translate(591 112) scale(.5)"/><use href="#star" x="946" y="144"/>
+  <use href="#star" transform="translate(863 90) scale(.6)"/><use href="#star" transform="translate(520 213) scale(.6)"/>
+  <path d="M0 354 104 320 178 347 290 304 324 309 361 290 386 305 421 300 550 337 679 315 736 335 789 310 914 274 955 296 1024 276 1100 273V550H0Z" fill="#69988b"/>
+  <path d="M174 350 291 305 282 316 311 308 266 334Zm149-39 38-21-19 22-14 7Zm590-36-51 45-66 7Z" fill="#ead49d" opacity=".9"/>
+  <path d="M0 302 68 294 103 310 143 308 184 335 217 334 246 347 266 347 372 373 456 348 507 354 558 315 599 333 647 298 702 320 786 293 863 304 992 266 1100 271V550H0Z" fill="#327477"/>
+  <path d="M0 332 150 377 260 366 278 378 356 385 420 393 508 395 611 365 659 360 746 345 929 365 1100 303V550H0Z" fill="#225164"/>
+  <path d="M95 403q143-28 280-13t211-3l-108 18-88 4 79 6-237 12 103-11Z" fill="#80b3a5"/>
+  <path d="M200 399h95m-60 5h181m-26 7h32m-146 6h74" stroke="#e9c18f" stroke-width="2"/>
+  <path d="M0 313q32-4 96 24l72 21 135 38H0ZM898 322l130-25 72-33v142H831Z" fill="#143c4b"/>
+  <g color="#143c4b"><use href="#copse" transform="translate(4 260) scale(.8)"/><use href="#copse" transform="translate(80 310) scale(.42)"/><use href="#copse" transform="translate(1032 241) scale(.65)"/></g>
+  <path d="M0 412q116-28 204-9l94 22 107 12 65-19 128-17 108 7 98-18q140-46 296-31v191H0Z" fill="#162f40"/>
+  <g stroke="#0a2533" fill="none" stroke-width="3">
+    <path d="M414 425V330m-13 31h26m-27 4h25m-13-34q98 102 207 55m-209-20q99 93 205 39"/>
+    <path d="M852 414v-77m-7 7h16m-9-5q140 67 246-25"/>
+  </g>
+  <use href="#dish" transform="translate(216 357) scale(.36)"/>
+  <use href="#dish" transform="translate(912 355) scale(.31)"/>
+  <path fill="#f3cc89" d="M463 409h150v44H463z"/>
+  <path fill="#355561" d="M575 409h79v44h-79Z"/>
+  <path fill="#102838" d="M456 399h132l66 10H456Zm146-18h148l16 16H582Z"/>
+  <path d="M473 418h90v16h-90zm145-17h115v18H618Z" fill="url(#windows)"/>
+  <path d="M454 393h120M463 392v-10m16 10v-10m15 10v-10m17 10v-10m18 10v-10m15 10v-10m16 10v-10m17 10v-10M460 382h119" stroke="#112e3b" stroke-width="2" fill="none"/>
+  <use href="#dish" transform="translate(713 258) scale(.98)"/>
+  <path d="M546 421h240l64 12H546Z" fill="#546d69"/>
+  <path d="M563 435h277l22 24H563Z" fill="#0b2333"/>
+  <path d="M580 438h107v12H580Z" fill="url(#windows)"/>
+  <path d="M0 416q121-6 254 38 97 25 212-6l151 9q180 8 250-45 128-51 233-34v172H0Z" fill="#0b2333"/>
+  <path fill="#527e77" d="M348 550q33-27 152-43 64-9 19-17l-62-9q-60-10 30-28l-31 13q-19 9 44 14l68 8q80 13-65 33l-69 12-18 17Z"/>
+  <g color="#0b2333">
+    <use href="#copse" transform="translate(40 293) scale(1.87)"/>
+    <use href="#copse" transform="translate(-5 335) scale(1.4)"/>
+    <use href="#copse" transform="translate(858 344) scale(1.2)"/>
+    <use href="#copse" transform="translate(945 244) scale(2.2)"/>
+    <use href="#copse" transform="translate(1004 286) scale(1.5)"/>
+    <use href="#copse" transform="translate(306 399) scale(.8)"/>
+  </g>
+  <path d="M0 510q135-41 332 38H0Zm897 40q121-90 203-92v92Z" fill="#051d2a"/>
+  <path fill="#fff" filter="url(#grain)" opacity=".115" d="M0 0h1100v550H0Z"/>
+</svg>

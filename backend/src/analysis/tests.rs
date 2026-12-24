@@ -9,6 +9,7 @@ pub(super) fn request(context: &str) -> AnalysisRequest {
         revision: Some(2),
         provider: None,
         model: None,
+        endpoint: None,
     }
 }
 #[test]

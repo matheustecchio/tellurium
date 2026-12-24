@@ -7,7 +7,23 @@ All names and evidence are fictional. All timestamps below use UTC on 2026-03-16
 3. Ingest `change`. A 19:05 Harbour Transit bulletin moves the departure to 08:35. The saved reader sees exactly one update with 08:15, 08:35 and the new citation. A second acknowledgement hides the unread marker but leaves the timeline intact.
 4. Compare a sample commuter who needs to arrive by 09:00 with someone who cycles. Make their context editable, optional and clearly scoped. Only the interpretation changes. Never invent arrival times. No model calls, raw scraped content or network access are necessary.
 
-For the first slice, the backend provides `cargo run --bin fixture -- initial|read-0700|duplicate|change` as four separate commands, a real `api` binary on 127.0.0.1:8080, automatic migrations and an explicit DATABASE_URL. The clock-controlled read is test-only. Never expose a public route to advance the fixture or backdate a visit.
+## Try it in a browser
+
+Complete [the native integration prerequisites](operations.md#native-integrated-checks). Use a dedicated loopback PostgreSQL database named `integration`. From the repository root run `npm run tour --prefix tests` (use `npm.cmd` in Windows PowerShell). The program builds the application, launches a temporary browser and signs in with a generated fictional account. Press Enter in the terminal after each step.
+
+| Stop | What to look for |
+| --- | --- |
+| History | The client has a 07:00 read of the original 08:15 departure. |
+| What changed at 19:00 | The second publisher added evidence. The list is empty. |
+| What changed at 19:05 | One story appears. Let the tour open it to keep the change snapshot. |
+| Story | Compare 08:15 and 08:35, inspect the source and try the editable commuter and cycling profiles. Explicit consent is required each time. |
+| Front page | The worker populates the rest of the six-topic edition. Revisit the story to check that its history remains. |
+
+The final Enter closes the browser and removes the dedicated schema. The automated equivalent is `npm run test:tour --prefix tests`. These tools create no permanent demo credentials. Use only invented context. The normal worker seeds the completed edition on its first scheduled cycle.
+
+## CLI and HTTP checks
+
+The backend provides `cargo run --bin fixture -- initial|read-0700|duplicate|change` as four separate commands, a real `api` binary on 127.0.0.1:8080, automatic migrations and an explicit DATABASE_URL. The clock-controlled read is test-only. Never expose a public route to advance the fixture or backdate a visit.
 
 ## Milestone 1 evidence
 

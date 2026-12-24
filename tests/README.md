@@ -46,3 +46,7 @@ Compose project through its web listener on 4187 and needs no npm dependencies.
 ## Windows application
 
 After building the [release executable](../desktop/README.md), run `npm test -- --desktop` in this directory on Windows. The extra stage launches that executable with a transient WebView2 data directory and a random loopback debugging port scoped to the test process. Run it on a trusted local machine with synthetic data only. It creates a new fixture reader in the same disposable integration schema, verifies login, following, search, acknowledgement, saving, deterministic interpretation, settings, logout and session separation, then removes the generated profile. It does not install the application. This optional stage needs a working desktop session and WebView2. The Windows CI job builds the package and runs native tests independently.
+
+## Guided timetable
+
+With the same local `integration` database and dependencies, run `npm run tour` here to open a disposable Chromium window. The fixture reader is created and signed in automatically. Press Enter in the terminal at each step. The tour drives only the local API and stops only the services it starts. Run `npm run test:tour` to verify the stages without an interactive window. The [timetable guide](../docs/timetable.md) describes the sequence.

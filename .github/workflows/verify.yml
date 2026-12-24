@@ -73,7 +73,9 @@ jobs:
         run: npm run test:browser
       - name: Real HTTP contracts then independent integrated Chromium
         working-directory: tests
-        run: npm test -- --skip-build
+        run: |
+          npm test -- --skip-build
+          npm run test:tour -- --skip-build
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30

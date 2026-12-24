@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "node run.mjs",
+    "tour": "node run.mjs --tour",
+    "test:tour": "node run.mjs --tour-check",
     "test:compose": "node compose-smoke.mjs",
     "check:workflows": "node check-workflows.mjs"
   },

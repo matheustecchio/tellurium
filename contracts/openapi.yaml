@@ -1,0 +1,192 @@
+openapi: 3.0.3
+info:
+  title: Tellurium API
+  version: 0.1.0
+  description: Public reporting and reader-specific state. JSON timestamps use RFC 3339.
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      operationId: health
+      responses:
+        '200':
+          description: API and database ready.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        '503': { $ref: '#/components/responses/Error' }
+  /stories:
+    get:
+      operationId: listStories
+      responses:
+        '200':
+          description: Most recently changed stories first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Feed'
+        default: { $ref: '#/components/responses/Error' }
+  /stories/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: getStory
+      description: Returns a snapshot without advancing the read cursor.
+      responses:
+        '200':
+          description: Cited story, with the most recent timeline entry first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Story'
+        '404': { $ref: '#/components/responses/Error' }
+  /stories/{id}/read:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: markRead
+      description: Acknowledge the rendered revision monotonically. Reject future revisions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision: { type: integer, minimum: 1 }
+      responses:
+        '204': { description: Acknowledged. }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /stories/{id}/analysis:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: analyzeStory
+      description: Only on reader request. Reject nonempty context without consent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisRequest'
+      responses:
+        '200':
+          description: Interpretation only. Citations resolve to story evidence.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analysis'
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        default: { $ref: '#/components/responses/Error' }
+  /evidence/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: getEvidence
+      responses:
+        '200':
+          description: Local synthetic evidence, suitable for a citation inspector.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Evidence'
+        '404': { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Error:
+      description: Sanitized client-readable failure.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    Feed:
+      type: object
+      required: [stories]
+      properties:
+        stories:
+          type: array
+          items: { $ref: '#/components/schemas/StorySummary' }
+    StorySummary:
+      type: object
+      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked]
+      properties:
+        id: { type: string, example: route-24 }
+        topic: { type: string, example: transport }
+        title: { type: string }
+        summary: { type: string }
+        updated_at: { type: string, format: date-time }
+        event_at: { type: string, format: date-time, nullable: true }
+        revision: { type: integer, minimum: 1 }
+        unread_count: { type: integer, minimum: 0, description: Zero on the first visit. }
+        source_count: { type: integer, minimum: 1, description: Count of distinct publishers. }
+        read_revision: { type: integer, nullable: true }
+        bookmarked: { type: boolean }
+    Story:
+      allOf:
+        - $ref: '#/components/schemas/StorySummary'
+        - type: object
+          required: [context, timeline, sources]
+          properties:
+            context: { type: string }
+            timeline:
+              type: array
+              items: { $ref: '#/components/schemas/Development' }
+            sources:
+              type: array
+              items: { $ref: '#/components/schemas/Evidence' }
+    Development:
+      type: object
+      required: [revision, title, detail, status, previous_value, new_value, evidence_id, occurred_at]
+      properties:
+        revision: { type: integer }
+        title: { type: string }
+        detail: { type: string }
+        status: { type: string, enum: [confirmed, disputed, unknown] }
+        previous_value: { type: string, nullable: true }
+        new_value: { type: string }
+        evidence_id: { type: string }
+        occurred_at: { type: string, format: date-time }
+    Evidence:
+      type: object
+      required: [id, publisher, title, url, published_at, attribution]
+      properties:
+        id: { type: string }
+        publisher: { type: string }
+        title: { type: string }
+        url: { type: string, description: 'Reviewed HTTPS link or local /api/v1/evidence/{id} path.' }
+        published_at: { type: string, format: date-time }
+        attribution: { type: string }
+    AnalysisRequest:
+      type: object
+      required: [consent]
+      properties:
+        context: { type: string, maxLength: 2000 }
+        consent: { type: boolean }
+    Analysis:
+      type: object
+      required: [provider, model, text, evidence_ids, used_context]
+      properties:
+        provider: { type: string, example: deterministic }
+        model: { type: string }
+        text: { type: string }
+        evidence_ids:
+          type: array
+          items: { type: string }
+        used_context: { type: boolean }

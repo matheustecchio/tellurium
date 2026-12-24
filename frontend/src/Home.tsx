@@ -118,6 +118,9 @@ function StoryCard({
     </article>
   );
 }
+const pageSize = 12;
+const lastOffset = Math.floor(10000 / pageSize) * pageSize;
+
 export function Home({
   view = "home",
   topic,
@@ -131,7 +134,11 @@ export function Home({
   const params = new URLSearchParams(location.search);
   const q = params.get("q")?.slice(0, 120) ?? "";
   const selectedTopic = topic ?? params.get("topic") ?? "";
-  const offset = Math.max(0, Math.min(9996, Number(params.get("offset")) || 0));
+  const requestedOffset = Number(params.get("offset"));
+  const offset =
+    Number.isSafeInteger(requestedOffset) && requestedOffset > 0
+      ? Math.min(lastOffset, Math.floor(requestedOffset / pageSize) * pageSize)
+      : 0;
   const [term, setTerm] = useState(q);
   const personal = ["following", "bookmarks", "history", "updates"].includes(
     view,
@@ -145,11 +152,14 @@ export function Home({
             view,
             q,
             topic: selectedTopic,
-            limit: 12,
+            limit: pageSize + 1,
             offset,
           }),
     [locale, user?.id, view, q, selectedTopic, offset],
   );
+  const pageStories = resource.data?.stories.slice(0, pageSize) ?? [];
+  const hasNext =
+    (resource.data?.stories.length ?? 0) > pageSize && offset < lastOffset;
   const title = search ? (
     t("searchFor")
   ) : topic ? (
@@ -257,7 +267,7 @@ export function Home({
         <Loading />
       ) : resource.error ? (
         <Failure retry={resource.retry} />
-      ) : !resource.data?.stories.length ? (
+      ) : !pageStories.length ? (
         <div className="notice" role="status">
           <h2>{t("empty")}</h2>
           <p>
@@ -275,6 +285,11 @@ export function Home({
                         : "emptyHome",
             )}
           </p>
+          {offset > 0 && (
+            <a className="button" href={pageLink(offset - pageSize)}>
+              {t("previous")}
+            </a>
+          )}
           {view === "following" && (
             <a href="/topics" className="text-button">
               {t("topics")} →
@@ -286,24 +301,24 @@ export function Home({
           {view === "home" && !search && !topic ? (
             <>
               <div className="front-grid">
-                <Lead story={resource.data.stories[0]} />
+                <Lead story={pageStories[0]} />
                 <aside className="latest">
                   <h2>{t("recent")}</h2>
-                  {resource.data.stories.slice(1, 4).map((story) => (
+                  {pageStories.slice(1, 4).map((story) => (
                     <StoryCard key={story.id} story={story} compact />
                   ))}
-                  {resource.data.stories.length === 1 && (
+                  {pageStories.length === 1 && (
                     <p>
                       <a href="/sources">{t("sourceRegistry")} →</a>
                     </p>
                   )}
                 </aside>
               </div>
-              {resource.data.stories.length > 4 && (
+              {pageStories.length > 4 && (
                 <section className="more-stories">
                   <h2>{t("moreStories")}</h2>
                   <div className="story-cards">
-                    {resource.data.stories.slice(4).map((story) => (
+                    {pageStories.slice(4).map((story) => (
                       <StoryCard key={story.id} story={story} />
                     ))}
                   </div>
@@ -312,7 +327,7 @@ export function Home({
             </>
           ) : (
             <div className="story-cards">
-              {resource.data.stories.map((story) => (
+              {pageStories.map((story) => (
                 <StoryCard
                   key={story.id}
                   story={story}
@@ -325,16 +340,16 @@ export function Home({
           )}
           <nav
             className="pagination"
-            aria-label={t("page", { n: offset / 12 + 1 })}
+            aria-label={t("page", { n: offset / pageSize + 1 })}
           >
             {offset > 0 && (
-              <a className="button" href={pageLink(Math.max(0, offset - 12))}>
+              <a className="button" href={pageLink(offset - pageSize)}>
                 {t("previous")}
               </a>
             )}
-            <span>{t("page", { n: Math.floor(offset / 12) + 1 })}</span>
-            {resource.data.stories.length === 12 && offset < 9996 && (
-              <a className="button" href={pageLink(offset + 12)}>
+            <span>{t("page", { n: offset / pageSize + 1 })}</span>
+            {hasNext && (
+              <a className="button" href={pageLink(offset + pageSize)}>
                 {t("next")}
               </a>
             )}

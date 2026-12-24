@@ -57,8 +57,9 @@ drift. Do not manually edit or format `src/api-schema.d.ts`.
 | `/settings`               | Account name, EN/pt-BR language and system/light/dark appearance       |
 | `/settings/analysis`      | Private provider, write-only key and optional saved context            |
 
-Feed pagination uses `limit=12` and bounded `offset`. Next-page availability is
-based on the returned page size, not an invented total. The backend owns ordering,
+Feed pagination requests `limit=13` and displays twelve stories. The extra row
+determines whether another page exists. Offsets align to page boundaries. An
+empty page retains a link back if stories disappear. The backend owns ordering,
 follow prioritization, history timestamps and saved-time order. Removing a saved
 story refreshes the saved edition. Topic identifiers stay equal to the contract's
 stable slugs. The Route 24 deep link remains supported alongside all civic stories.
@@ -77,7 +78,7 @@ Tauri imports, cross-origin credentials or orchestration dependencies enter UI.
 Changing identity or editorial language remounts the reading surface, discarding
 private context and analysis. Signing out clears identity and performs a fresh
 navigation. Pagehide unmounts the React tree; a persisted pageshow reloads, so the
-browser back/forward cache cannot revive a previous account or reading snapshot.
+browser back/forward cache cannot revive a previous account or reading snapshot. A same-origin BroadcastChannel sends a content-free invalidation on sign-in or sign-out. Other open tabs discard private UI and offer a return link without automatically acknowledging any story under a new account. Offline launches show a retry action before access to private routes.
 
 Only anonymous `tellurium.locale` and `tellurium.theme` preferences may persist in
 localStorage. There is no browser storage of API responses, accounts, credentials,
@@ -105,8 +106,11 @@ requires a fresh story/configuration before another attempt. There is no silent
 retry of external analysis.
 
 Saved context is an editable suggestion button, never implicitly inserted. Samples
-are optional, editable and specific to the topic. Edits revoke consent and clear results; withdrawing
-consent also clears context. Identity/story changes and sign-out discard the panel.
+are optional, editable and specific to the topic. Edits revoke consent and clear results.
+Withdrawing consent also clears the context. Sending a request immediately clears
+the draft and consumes the checkbox, even on failure. Every subsequent call requires
+a new opt-in. The saved suggestion is unchanged. Identity/story changes and sign-out
+discard the panel.
 Provider changes never alter reported facts. Results label interpretation and name
 the actual provider/model, context use and evidence. Arrival time is not inferred
 from Route 24's departure time.

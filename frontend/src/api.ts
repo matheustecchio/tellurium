@@ -1,3 +1,4 @@
+import { desktop, nativeRequest } from "./native";
 import type { components, operations } from "./api-schema";
 export type Schema<K extends keyof components["schemas"]> =
   components["schemas"][K];
@@ -18,25 +19,30 @@ export class ApiError extends Error {
     super("Request could not be completed");
   }
 }
-// The sole web HTTP boundary. A native host can replace this adapter later.
+// Keep both transports on the same JSON and error-handling path.
 export async function webRequest<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, {
-    ...init,
-    credentials: "same-origin",
-    redirect: "error",
-    signal: init?.signal ?? AbortSignal.timeout(25000),
-    cache: "no-store",
-    headers: {
-      ...(init?.body ? { "Content-Type": "application/json" } : {}),
-      ...(init?.method && init.method !== "GET"
-        ? { "X-Tellurium-Client": "1" }
-        : {}),
-      ...init?.headers,
-    },
-  });
+  const resource = `/api/v1${path}`;
+  const response = desktop()
+    ? await nativeRequest(resource, init).catch(() => {
+        throw new ApiError(503, "unavailable");
+      })
+    : await fetch(resource, {
+        ...init,
+        credentials: "same-origin",
+        redirect: "error",
+        signal: init?.signal ?? AbortSignal.timeout(25000),
+        cache: "no-store",
+        headers: {
+          ...(init?.body ? { "Content-Type": "application/json" } : {}),
+          ...(init?.method && init.method !== "GET"
+            ? { "X-Tellurium-Client": "1" }
+            : {}),
+          ...init?.headers,
+        },
+      });
   if (!response.ok) {
     let code = "unavailable";
     try {

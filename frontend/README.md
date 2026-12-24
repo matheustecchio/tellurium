@@ -70,8 +70,7 @@ stable slugs. The Route 24 deep link remains supported alongside all civic stori
 write, including authentication and DELETE. Typed API functions use the generated
 schemas. Failures expose a sanitized status/code, never raw response bodies.
 `src/external.ts` independently validates reviewed HTTPS links and opens them with
-noopener/noreferrer. Native integration can replace those adapters later; no
-Tauri imports, cross-origin credentials or orchestration dependencies enter UI.
+noopener/noreferrer. In the desktop bundle, `src/native.ts` routes requests through the two narrow Tauri commands. The Rust client owns the API origin, in-memory session and source link allowlist. Failed native calls never retry in the browser. The service worker stays disabled in the webview. See [desktop setup](../desktop/README.md).
 
 `ReaderContext` obtains session identity from the server. Pages wait for session resolution to avoid loading two editions or acknowledging a guest snapshot under a new account. Public reporting remains available to guests.
 Changing identity or editorial language remounts the reading surface, discarding

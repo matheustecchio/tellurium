@@ -1,34 +1,113 @@
 import type { components, operations } from "./api-schema";
-export type Story = components["schemas"]["Story"];
-export type Summary = components["schemas"]["StorySummary"];
-export type Evidence = components["schemas"]["Evidence"];
-export type Analysis = components["schemas"]["Analysis"];
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export type Schema<K extends keyof components["schemas"]> =
+  components["schemas"][K];
+export type Story = Schema<"Story">;
+export type Summary = Schema<"StorySummary">;
+export type Evidence = Schema<"Evidence">;
+export type Analysis = Schema<"Analysis">;
+export type User = Schema<"User">;
+export type Provider = Schema<"ProviderSettings">;
+export type Source = Schema<"Source">;
+export type Topic = Schema<"Topic">;
+export type Language = "en" | "pt-BR";
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+  ) {
+    super("Request could not be completed");
+  }
+}
+// The sole web HTTP boundary. A native host can replace this adapter later.
+export async function webRequest<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.method && init.method !== "GET"
+        ? { "X-Tellurium-Client": "1" }
+        : {}),
+      ...init?.headers,
+    },
   });
-  if (!response.ok)
-    throw new Error("The service is unavailable. Please try again.");
+  if (!response.ok) {
+    let code = "unavailable";
+    try {
+      const problem: unknown = await response.json();
+      if (
+        problem &&
+        typeof problem === "object" &&
+        "code" in problem &&
+        typeof problem.code === "string"
+      )
+        code = problem.code;
+    } catch {
+      /* Never display a raw upstream body. */
+    }
+    throw new ApiError(response.status, code);
+  }
   return response.status === 204
     ? (undefined as T)
     : (response.json() as Promise<T>);
 }
+function query(input: Record<string, string | number | undefined>) {
+  const values = new URLSearchParams();
+  for (const [key, value] of Object.entries(input))
+    if (value !== undefined && value !== "") values.set(key, String(value));
+  return `?${values}`;
+}
+const write = <T>(path: string, method: string, body?: unknown) =>
+  webRequest<T>(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 export const api = {
-  feed: () => request<components["schemas"]["Feed"]>("/stories"),
-  story: (id: string) => request<Story>(`/stories/${encodeURIComponent(id)}`),
-  evidence: (id: string) =>
-    request<Evidence>(`/evidence/${encodeURIComponent(id)}`),
+  session: () => webRequest<Schema<"Session">>("/session"),
+  feed: (input: operations["listStories"]["parameters"]["query"] = {}) =>
+    webRequest<Schema<"Feed">>(`/stories${query(input)}`),
+  story: (id: string, lang: Language = "en") =>
+    webRequest<Story>(`/stories/${encodeURIComponent(id)}${query({ lang })}`),
+  evidence: (id: string, lang: Language = "en") =>
+    webRequest<Evidence>(
+      `/evidence/${encodeURIComponent(id)}${query({ lang })}`,
+    ),
   read: (id: string, revision: number) =>
-    request<void>(`/stories/${encodeURIComponent(id)}/read`, {
-      method: "PUT",
-      body: JSON.stringify({
-        revision,
-      } satisfies operations["markRead"]["requestBody"]["content"]["application/json"]),
+    write<void>(`/stories/${encodeURIComponent(id)}/read`, "PUT", { revision }),
+  analyze: (
+    id: string,
+    input: Schema<"AnalysisRequest">,
+    lang: Language = "en",
+  ) =>
+    write<Analysis>(
+      `/stories/${encodeURIComponent(id)}/analysis${query({ lang })}`,
+      "POST",
+      input,
+    ),
+  login: (input: Schema<"Credentials">) =>
+    write<User>("/auth/login", "POST", input),
+  register: (input: Schema<"Registration">) =>
+    write<User>("/auth/register", "POST", input),
+  logout: () => write<void>("/auth/logout", "POST"),
+  account: (input: Schema<"Preferences">) =>
+    write<User>("/account", "PUT", input),
+  topics: (lang: Language) =>
+    webRequest<{ topics: Topic[] }>(`/topics${query({ lang })}`),
+  follow: (id: string, enabled: boolean) =>
+    write<void>(`/topics/${encodeURIComponent(id)}/follow`, "PUT", { enabled }),
+  bookmark: (id: string, enabled: boolean) =>
+    write<void>(`/stories/${encodeURIComponent(id)}/bookmark`, "PUT", {
+      enabled,
     }),
-  analyze: (id: string, input: components["schemas"]["AnalysisRequest"]) =>
-    request<Analysis>(`/stories/${encodeURIComponent(id)}/analysis`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
+  sources: () => webRequest<{ sources: Source[] }>("/sources"),
+  source: (id: string, enabled: boolean) =>
+    write<void>(`/sources/${encodeURIComponent(id)}`, "PUT", { enabled }),
+  provider: () => webRequest<Provider>("/provider"),
+  saveProvider: (input: Schema<"ProviderInput">) =>
+    write<Provider>("/provider", "PUT", input),
+  clearProvider: () => write<void>("/provider", "DELETE"),
 };

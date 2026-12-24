@@ -1,47 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useId } from "react";
 import { api, type Story, type Evidence } from "./api";
+import { useReader } from "./ReaderContext";
+import { ExternalLink } from "./UI";
 import { Timestamp } from "./Timestamp";
 export function ReadNotice({ story }: { story: Story }) {
-  const [state, setState] = useState("Saving this reading…");
+  const { user, t } = useReader();
+  const [state, setState] = useState<"saving" | "saved" | "failed">("saving");
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!user) return;
     let active = true;
     api
       .read(story.id, story.revision)
       .then(() => {
-        if (active)
-          setState(
-            "Reading saved. This view keeps the changes you arrived with.",
-          );
+        if (active) setState("saved");
       })
       .catch(() => {
-        if (active) setState("Reading could not be saved.");
+        if (active) setState("failed");
       });
     return () => {
       active = false;
     };
-  }, [story.id, story.revision, attempt]);
+  }, [user, story.id, story.revision, attempt]);
   return (
     <p className="read-status" role="status">
-      {state}{" "}
-      {state === "Reading could not be saved." && (
-        <button onClick={() => setAttempt(attempt + 1)}>Retry saving</button>
+      {t(
+        !user
+          ? "guestRead"
+          : state === "saved"
+            ? "readSaved"
+            : state === "failed"
+              ? "readFailed"
+              : "savingRead",
+      )}{" "}
+      {user && state === "failed" && (
+        <button onClick={() => setAttempt((a) => a + 1)}>
+          {t("retryRead")}
+        </button>
       )}
     </p>
   );
 }
-
 export function Citation({ id, label }: { id: string; label?: string }) {
+  const { locale, t } = useReader();
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState<Evidence>();
   const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const region = useId();
   async function load() {
+    setPending(true);
     setError(false);
     setOpen(true);
     try {
-      setSource(await api.evidence(id));
+      setSource(await api.evidence(id, locale));
     } catch {
       setError(true);
+    } finally {
+      setPending(false);
     }
   }
   return (
@@ -49,51 +65,59 @@ export function Citation({ id, label }: { id: string; label?: string }) {
       <button
         className="text-button"
         aria-expanded={open}
+        aria-controls={region}
         onClick={() => (open ? setOpen(false) : void load())}
       >
-        {label ?? "View source"} {open ? "−" : "↗"}
+        {label ?? t("viewSource")} {open ? "−" : "↗"}
       </button>
       {open && (
-        <div className="source-detail">
-          {error ? (
+        <div className="source-detail" id={region}>
+          {pending ? (
+            <p role="status">{t("loading")}</p>
+          ) : error ? (
             <p role="alert">
-              Source unavailable.{" "}
-              <button onClick={() => void load()}>Try again</button>
+              {t("sourceError")}{" "}
+              <button onClick={() => void load()}>{t("retry")}</button>
             </p>
-          ) : source ? (
-            <>
-              <h3>{source.publisher}</h3>
-              <p>{source.title}</p>
-              <p>{source.attribution}</p>
-              <small>
-                Published <Timestamp value={source.published_at} />
-              </small>
-              <p className="meta">Local evidence record · {source.id}</p>
-            </>
           ) : (
-            <p role="status">Loading source…</p>
+            source && (
+              <>
+                <h3>{source.publisher}</h3>
+                <p>{source.title}</p>
+                <p>{source.attribution}</p>
+                <small>
+                  {t("published")} <Timestamp value={source.published_at} />
+                </small>
+                <p className="meta">
+                  {t("localEvidence")} · {source.id}
+                </p>
+                {!source.url.startsWith("/api/v1/evidence/") && (
+                  <ExternalLink url={source.url}>
+                    {t("openOriginal")}
+                  </ExternalLink>
+                )}
+              </>
+            )
           )}
         </div>
       )}
     </div>
   );
 }
-
 export function Timeline({ story }: { story: Story }) {
+  const { t } = useReader();
   return (
     <section aria-labelledby="timeline-title">
       <div className="section-heading">
-        <h2 id="timeline-title">The story so far</h2>
-        <span>Latest first</span>
+        <h2 id="timeline-title">{t("timeline")}</h2>
+        <span>{t("latestFirst")}</span>
       </div>
-      {story.timeline.length === 0 && (
-        <p>No developments have been recorded yet.</p>
-      )}
+      {story.timeline.length === 0 && <p>{t("noTimeline")}</p>}
       <ol className="timeline">
         {story.timeline.map((item) => (
           <li key={item.revision}>
             <div className="meta">
-              <Timestamp value={item.occurred_at} /> · {item.status}
+              <Timestamp value={item.occurred_at} /> · {t(item.status)}
             </div>
             <h3>{item.title}</h3>
             <p>{item.detail}</p>
@@ -101,7 +125,7 @@ export function Timeline({ story }: { story: Story }) {
               {item.previous_value !== null && (
                 <>
                   <span className="old-value">{item.previous_value}</span>
-                  <span aria-label="changed to"> → </span>
+                  <span aria-label={t("changeTo")}> → </span>
                 </>
               )}
               <strong>{item.new_value}</strong>

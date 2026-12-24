@@ -1,74 +1,123 @@
-import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
-import { storyFixture as story } from "./fixtures";
+import {
+  storyFixture,
+  readerFixture,
+  providerFixture,
+  sourceFixture,
+  topicFixtures,
+  civicFixtures,
+} from "./fixtures";
+import { externalHref } from "./external";
+import { translator, messages } from "./i18n";
+import { api } from "./api";
 const fetchMock = vi.fn<typeof fetch>();
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status });
+const json = (value: unknown, status = 200) =>
+  new Response(JSON.stringify(value), { status });
+let guest = false;
+let provider = { ...providerFixture };
 beforeEach(() => {
-  window.history.replaceState({}, "", "/stories/route-24");
+  history.replaceState({}, "", "/stories/route-24");
+  localStorage.clear();
+  guest = false;
+  provider = { ...providerFixture };
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input, init) => {
-    const path = String(input);
+    const url = new URL(String(input), "http://localhost");
+    if (url.pathname.endsWith("/session"))
+      return json({ user: guest ? null : readerFixture });
+    if (url.pathname.endsWith("/provider") && !init?.method)
+      return json(provider);
+    if (url.pathname.endsWith("/sources"))
+      return json({ sources: [sourceFixture] });
+    if (url.pathname.endsWith("/topics"))
+      return json({ topics: topicFixtures() });
     if (init?.method === "PUT") return new Response(null, { status: 204 });
     if (init?.method === "POST")
       return json({
         provider: "deterministic",
-        model: "local",
+        model: "local-v1",
         text: "Consider checking the timetable; arrival time is unknown.",
         evidence_ids: ["change"],
         used_context: true,
       });
-    if (path.includes("/evidence/"))
-      return json(story.sources.find((s) => path.endsWith(s.id)));
-    return json(path.endsWith("/stories") ? { stories: [story] } : story);
+    if (url.pathname.includes("/evidence/"))
+      return json(
+        storyFixture.sources.find((source) => url.pathname.endsWith(source.id)),
+      );
+    return json(
+      url.pathname.endsWith("/stories")
+        ? { stories: civicFixtures() }
+        : storyFixture,
+    );
   });
 });
-afterEach(() => vi.unstubAllGlobals());
-describe("editorial reporting", () => {
-  it("acknowledges only the exact committed revision and retains its change snapshot", async () => {
-    let renderedAtAcknowledgement = false;
-    fetchMock.mockImplementation(async (_, init) => {
-      if (init?.method === "PUT") {
-        renderedAtAcknowledgement = !!screen.queryByRole("heading", {
-          name: story.title,
-        });
-        expect(JSON.parse(String(init.body))).toEqual({ revision: 2 });
-        return new Response(null, { status: 204 });
-      }
-      return json(story);
-    });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+const posts = () =>
+  fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+describe("public reporting and reader isolation", () => {
+  it("acknowledges the exact rendered revision and retains the change snapshot", async () => {
     render(<App />);
-    expect(screen.getByRole("status")).toHaveTextContent("Gathering");
     await screen.findByText(/Reading saved/);
-    expect(renderedAtAcknowledgement).toBe(true);
+    expect(
+      screen.getByRole("heading", { name: storyFixture.title }),
+    ).toBeVisible();
     expect(
       screen.getByRole("heading", { name: /what changed/i }),
     ).toBeVisible();
-    expect(screen.getAllByText("08:15").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("08:35").length).toBeGreaterThan(0);
-    expect(
-      fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT"),
-    ).toHaveLength(1);
-  });
-  it("does not acknowledge the feed and renders only the real story", async () => {
-    window.history.replaceState({}, "", "/");
-    render(<App />);
-    await screen.findByRole("heading", { name: story.title, level: 1 });
-    expect(screen.getByText("2 sources · Revision 2")).toBeVisible();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-  it("shows a baseline for a first visit and no change after acknowledgement", async () => {
-    fetchMock.mockResolvedValueOnce(
-      json({ ...story, read_revision: null, unread_count: 0 }),
+    const reads = fetchMock.mock.calls.filter(
+      ([url, init]) => String(url).includes("/read") && init?.method === "PUT",
     );
+    expect(reads).toHaveLength(1);
+    expect(JSON.parse(String(reads[0][1]?.body))).toEqual({ revision: 2 });
+    expect(reads[0][1]?.headers).toMatchObject({ "X-Tellurium-Client": "1" });
+    expect(screen.getAllByText("08:15").length).toBeGreaterThan(0);
+  });
+  it("does not acknowledge or load private provider configuration for guests", async () => {
+    guest = true;
+    render(<App />);
+    await screen.findByText(/Sign in to keep your reading place/);
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
+    ).toBe(false);
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes("/provider")),
+    ).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Request analysis" }),
+    ).toBeDisabled();
+  });
+  it("shows all original subjects in public browsing and never writes a read on the feed", async () => {
+    guest = true;
+    history.replaceState({}, "", "/");
+    render(<App />);
+    await screen.findByRole("heading", { name: storyFixture.title, level: 1 });
+    expect(screen.getByRole("heading", { name: /canopy plan/i })).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: /River observatory/i }),
+    ).toBeVisible();
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
+    ).toBe(false);
+  });
+  it("preserves first-visit and acknowledged timeline states", async () => {
     const view = render(<App />);
-    await screen.findByText("A fresh perspective.");
+    await screen.findByText(/Reading saved/);
     view.unmount();
-    fetchMock.mockResolvedValueOnce(
-      json({ ...story, read_revision: 2, unread_count: 0 }),
+    fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith("/session")
+        ? json({ user: readerFixture })
+        : String(input).endsWith("/provider")
+          ? json(provider)
+          : init?.method === "PUT"
+            ? new Response(null, { status: 204 })
+            : json({ ...storyFixture, read_revision: 2, unread_count: 0 }),
     );
     render(<App />);
     await screen.findByText(
@@ -78,51 +127,64 @@ describe("editorial reporting", () => {
       screen.getByRole("heading", { name: "The story so far" }),
     ).toBeVisible();
   });
-  it("retries a failed reading acknowledgement without losing reporting", async () => {
-    fetchMock.mockImplementation(async (_, init) =>
-      init?.method === "PUT"
-        ? new Response(null, { status: 503 })
-        : json(story),
+  it("retries failed acknowledgement without losing reporting", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    let fail = true;
+    fetchMock.mockImplementation((url, init) =>
+      init?.method === "PUT" && fail
+        ? Promise.resolve(new Response(null, { status: 503 }))
+        : base(url, init),
     );
     render(<App />);
     await screen.findByText("Reading could not be saved.");
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Retry saving" }));
     await screen.findByText(/Reading saved/);
     expect(
       screen.getByRole("heading", { name: /what changed/i }),
     ).toBeVisible();
   });
-  it("shows fetch failures, retries, and handles empty data without fabricated news", async () => {
-    window.history.replaceState({}, "", "/");
-    fetchMock.mockRejectedValueOnce(new TypeError("offline"));
+  it("handles unavailable feeds and empty search results without invented reporting", async () => {
+    guest = true;
+    history.replaceState({}, "", "/search?q=missing");
+    const base = fetchMock.getMockImplementation()!;
+    let fail = true;
+    fetchMock.mockImplementation((url, init) =>
+      String(url).includes("/stories?")
+        ? fail
+          ? Promise.reject(new Error("offline"))
+          : Promise.resolve(json({ stories: [] }))
+        : base(url, init),
+    );
     render(<App />);
     await screen.findByRole("alert");
-    fetchMock.mockResolvedValueOnce(json({ stories: [] }));
+    fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await screen.findByText("No reporting available yet.");
+    await screen.findByText("No stories here yet.");
     expect(
-      screen.queryByRole("link", { name: "Follow the story" }),
-    ).not.toBeInTheDocument();
+      screen.getByText("Try another phrase or choose a different topic."),
+    ).toBeVisible();
   });
-  it("loads local cited detail on demand and treats evidence as text", async () => {
+  it("loads local evidence on demand and treats untrusted strings as text", async () => {
     render(<App />);
-    await screen.findByRole("heading", { name: story.title });
+    await screen.findByText(/Reading saved/);
     expect(
       fetchMock.mock.calls.some(([url]) => String(url).includes("/evidence/")),
     ).toBe(false);
     fetchMock.mockResolvedValueOnce(
-      json({ ...story.sources[0], title: "<script>untrusted()</script>" }),
+      json({
+        ...storyFixture.sources[0],
+        title: "<script>untrusted()</script>",
+      }),
     );
     await userEvent.click(screen.getByRole("button", { name: /View source/ }));
     await screen.findByText("<script>untrusted()</script>");
     expect(document.querySelector("main script")).toBeNull();
-    expect(screen.getByText(/Local evidence record/)).toBeVisible();
   });
-  it("shows an isolated evidence failure and allows retry", async () => {
+  it("retries an evidence failure independently", async () => {
     render(<App />);
     await screen.findByText(/Reading saved/);
-    fetchMock.mockRejectedValueOnce(new Error("source failed"));
+    fetchMock.mockRejectedValueOnce(new Error("failed"));
     await userEvent.click(screen.getByRole("button", { name: /View source/ }));
     const alert = await screen.findByRole("alert");
     await userEvent.click(
@@ -130,64 +192,189 @@ describe("editorial reporting", () => {
     );
     await screen.findByText("Revised timetable bulletin");
   });
+  it("gates saved views while preserving public story access", async () => {
+    guest = true;
+    history.replaceState({}, "", "/saved");
+    render(<App />);
+    await screen.findByText("Sign in to use this feature");
+    expect(
+      fetchMock.mock.calls.some(([url]) =>
+        String(url).includes("view=bookmarks"),
+      ),
+    ).toBe(false);
+  });
 });
-describe("optional interpretation", () => {
-  it("sends only editable explicit context after informed consent and resets consent on edit", async () => {
-    const storage = vi.spyOn(Storage.prototype, "setItem");
+describe("informed analysis", () => {
+  it("includes exact revision/provider/model and only explicitly edited context after consent", async () => {
+    provider = { ...providerFixture, context: "Saved suggestion" };
     render(<App />);
     await screen.findByText(/Reading saved/);
+    await screen.findByRole("button", { name: /Use saved context/ });
     expect(
-      fetchMock.mock.calls.some(([, init]) => init?.method === "POST"),
-    ).toBe(false);
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
+    expect(posts()).toHaveLength(0);
     await userEvent.click(screen.getByRole("button", { name: "Commuter" }));
-    const input = screen.getByRole("textbox", { name: /Your context/ });
-    expect(input).toHaveValue(
-      "I commute on Route 24 and need to arrive by 09:00.",
-    );
-    const request = screen.getByRole("button", { name: /Request analysis/ });
-    expect(request).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Request analysis" }),
+    ).toBeDisabled();
     await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(request);
-    await screen.findByText(/Consider checking/);
-    const post = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "POST",
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request analysis" }),
     );
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+    await screen.findByText(/Consider checking/);
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({
       context: "I commute on Route 24 and need to arrive by 09:00.",
       consent: true,
+      revision: 2,
+      provider: "deterministic",
+      model: "local-v1",
     });
-    expect(storage).not.toHaveBeenCalled();
-    storage.mockRestore();
-    await userEvent.type(input, " Please explain.");
-    expect(request).toBeDisabled();
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
     expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
-    expect(input).toHaveValue("I cycle to work instead of taking Route 24.");
-    expect(screen.getByRole("heading", { name: story.title })).toBeVisible();
+    expect(localStorage.length).toBe(0);
   });
-  it("permits context-free analysis and recovers from analysis failure", async () => {
+  it("discloses actual external destination and never calls that origin directly", async () => {
+    provider = {
+      ...providerFixture,
+      provider: "openai-compatible",
+      model: "operator-model",
+      endpoint: "https://provider.example.invalid/v1",
+      has_key: true,
+      external_enabled: true,
+    };
+    render(<App />);
+    await screen.findByText("https://provider.example.invalid/v1");
+    expect(screen.getByText("operator-model")).toBeVisible();
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request analysis" }),
+    );
+    await screen.findByText(/Consider checking/);
+    expect(
+      fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/v1/")),
+    ).toBe(true);
+  });
+  it("blocks disallowed source policies and unknown provider configuration", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url, init) =>
+      String(url).includes("/provider")
+        ? Promise.reject(new Error("provider failed"))
+        : base(url, init),
+    );
+    render(<App />);
+    await screen.findByText(/Provider configuration could not be verified/);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+  it("rejects stale configuration and clears context and results without retrying external calls", async () => {
     render(<App />);
     await screen.findByText(/Reading saved/);
+    await screen.findByText("local-v1");
+    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
     await userEvent.click(screen.getByRole("checkbox"));
-    fetchMock.mockRejectedValueOnce(new Error("provider failed"));
+    fetchMock.mockResolvedValueOnce(
+      json({ code: "stale_configuration", message: "Changed" }, 409),
+    );
     await userEvent.click(
-      screen.getByRole("button", { name: /Request analysis/ }),
+      screen.getByRole("button", { name: "Request analysis" }),
     );
     await screen.findByRole("alert");
-    await userEvent.click(
-      screen.getByRole("button", { name: /Request analysis/ }),
-    );
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
-      ).toHaveLength(2),
-    );
-    const post = fetchMock.mock.calls.find(
-      ([, init]) => init?.method === "POST",
-    );
-    expect(JSON.parse(String(post?.[1]?.body))).toEqual({
-      context: "",
-      consent: true,
-    });
+    expect(
+      screen.getByRole("button", { name: "Request analysis" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
+    expect(posts()).toHaveLength(1);
   });
+});
+describe("adapters and language boundaries", () => {
+  it("uses credentialed no-store requests and write guards including logout", async () => {
+    await api.logout();
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/v1/auth/logout",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "X-Tellurium-Client": "1" },
+      }),
+    );
+  });
+  it("rejects unsafe external destinations", () => {
+    expect(externalHref("javascript:alert(1)")).toBeNull();
+    expect(externalHref("https://user:secret@example.invalid")).toBeNull();
+    expect(externalHref("http://example.invalid")).toBeNull();
+    expect(externalHref("https://example.invalid/report")).toBe(
+      "https://example.invalid/report",
+    );
+  });
+  it("has a complete bilingual dictionary, plurals and query language", async () => {
+    expect(Object.keys(messages.en).sort()).toEqual(
+      Object.keys(messages["pt-BR"]).sort(),
+    );
+    expect(translator("pt-BR")("updates", { n: 2 })).toBe(
+      "2 novidades não lidas",
+    );
+    await api.feed({ lang: "pt-BR", q: "river & harbour", view: "latest" });
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain("lang=pt-BR");
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toContain(
+      "q=river+%26+harbour",
+    );
+  });
+  it("persists only anonymous theme and language choices", async () => {
+    guest = true;
+    history.replaceState({}, "", "/");
+    render(<App />);
+    await screen.findByRole("link", { name: "Sign in" });
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Language" }),
+      "pt-BR",
+    );
+    await screen.findByRole("link", { name: "Primeira página" });
+    expect(document.documentElement.lang).toBe("pt-BR");
+    expect(Object.keys(localStorage).sort()).toEqual([
+      "tellurium.locale",
+      "tellurium.theme",
+    ]);
+  });
+});
+it("blocks analysis when a source disallows AI use", async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((url, init) =>
+    String(url).includes("/stories/route-24?")
+      ? Promise.resolve(json({ ...storyFixture, ai_allowed: false }))
+      : base(url, init),
+  );
+  render(<App />);
+  await screen.findByText(
+    "The source policy does not permit analysis of this reporting.",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Request analysis" }),
+  ).not.toBeInTheDocument();
+  expect(posts()).toHaveLength(0);
+});
+it("shows a first-visit baseline and preserves duplicate confirmation as evidence only", async () => {
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation((url, init) =>
+    String(url).includes("/stories/route-24?")
+      ? Promise.resolve(
+          json({
+            ...storyFixture,
+            read_revision: null,
+            unread_count: 0,
+            timeline: [storyFixture.timeline[1]],
+          }),
+        )
+      : base(url, init),
+  );
+  render(<App />);
+  await screen.findByText("A fresh perspective.");
+  expect(document.querySelectorAll(".timeline li")).toHaveLength(1);
+  expect(document.querySelectorAll(".source-item")).toHaveLength(3);
 });

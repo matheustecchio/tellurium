@@ -1,3 +1,4 @@
+mod support;
 use axum::{
     body::Body,
     http::{HeaderMap, Request},
@@ -6,7 +7,8 @@ use axum::{
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx::PgPool;
+use tellurium_backend::migrations;
 use tellurium_backend::{api, db, ingestion, seed};
 use tower::ServiceExt;
 
@@ -55,34 +57,6 @@ fn cookie(headers: &HeaderMap) -> String {
         .unwrap()
         .to_string()
 }
-async fn setup() -> (PgPool, PgPool, String) {
-    let url = std::env::var("DATABASE_URL")
-        .expect("DATABASE_URL required for real PostgreSQL integration tests");
-    let admin = PgPoolOptions::new().connect(&url).await.unwrap();
-    // Fixed prefix and process id only; no identifier or SQL comes from external input.
-    let schema = format!("test_accounts_{}", std::process::id());
-    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    let search = format!("SET search_path TO {schema}");
-    let pool = PgPoolOptions::new()
-        .max_connections(6)
-        .after_connect(move |conn, _| {
-            let search = search.clone();
-            Box::pin(async move {
-                sqlx::query(sqlx::AssertSqlSafe(search))
-                    .execute(conn)
-                    .await?;
-                Ok(())
-            })
-        })
-        .connect(&url)
-        .await
-        .unwrap();
-    sqlx::migrate!().run(&pool).await.unwrap();
-    (pool, admin, schema)
-}
 async fn second_story(pool: &PgPool) {
     sqlx::query("
         INSERT INTO stories (id,topic,title,summary,context,event_at,updated_at,revision,current_value,title_pt,synthetic)
@@ -99,7 +73,8 @@ async fn second_story(pool: &PgPool) {
 }
 #[tokio::test]
 async fn accounts_are_private_revocable_and_isolated() {
-    let (pool, admin, schema) = setup().await;
+    let isolated = support::Database::new().await;
+    let pool = isolated.pool.clone();
     let app = api::router(pool.clone());
     assert_eq!(
         call(&app, "GET", "/session", Value::Null, None, false)
@@ -375,7 +350,7 @@ async fn accounts_are_private_revocable_and_isolated() {
         &pool,
         "route-24",
         1,
-        "2026-03-16T07:00:00Z".parse().unwrap(),
+        time::macros::datetime!(2026-03-16 07:00 UTC),
     )
     .await
     .unwrap();
@@ -816,8 +791,14 @@ async fn accounts_are_private_revocable_and_isolated() {
     assert_eq!(bob_view.2["read_revision"], 1);
     assert_eq!(alice_view.2["unread_count"], 0);
     assert_eq!(bob_view.2["unread_count"], 1);
-    sqlx::query("UPDATE stories SET title_pt='Partida local',context_pt='Contexto local' WHERE id='route-24'").execute(&pool).await.unwrap();
-    sqlx::query("UPDATE developments SET title_pt='Horario alterado' WHERE story_id='route-24' AND revision=2").execute(&pool).await.unwrap();
+    let translated = db::story_for(&pool, None, "route-24", "pt-BR")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(translated.summary.summary, "Partida às 08:35");
+    // Remove just the translation under test, keeping the other localized fields.
+    sqlx::query("UPDATE stories SET title_pt='Partida local',context_pt='Contexto local',summary_pt=NULL WHERE id='route-24'").execute(&pool).await.unwrap();
+    sqlx::query("UPDATE developments SET title_pt='Horário alterado' WHERE story_id='route-24' AND revision=2").execute(&pool).await.unwrap();
     sqlx::query("UPDATE evidence SET title_pt='Aviso local' WHERE id='route-24-change'")
         .execute(&pool)
         .await
@@ -835,7 +816,7 @@ async fn accounts_are_private_revocable_and_isolated() {
     assert_eq!(localized["title"], "Partida local");
     assert_eq!(localized["summary"], "Departure at 08:35");
     assert_eq!(localized["context"], "Contexto local");
-    assert_eq!(localized["timeline"][0]["title"], "Horario alterado");
+    assert_eq!(localized["timeline"][0]["title"], "Horário alterado");
     assert_eq!(localized["timeline"][0]["new_value"], "08:35");
     assert_eq!(
         call(
@@ -1235,9 +1216,5 @@ async fn accounts_are_private_revocable_and_isolated() {
     .await;
     assert_eq!(limited.0, 429);
     assert!(limited.1.contains_key("retry-after"));
-    pool.close().await;
-    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
-        .execute(&admin)
-        .await
-        .unwrap();
+    isolated.close().await;
 }

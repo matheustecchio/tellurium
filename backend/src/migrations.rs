@@ -1,0 +1,66 @@
+//! Embed only reviewed PostgreSQL migrations in every executable.
+//! The parity test rejects a missing, renamed or out-of-order SQL file.
+use sqlx::SqlSafeStr;
+use sqlx_core::migrate::{Migration, MigrationType, Migrator};
+
+pub fn migrator() -> Migrator {
+    let files = [
+        (1, "stories", include_str!("../migrations/0001_stories.sql")),
+        (
+            2,
+            "accounts",
+            include_str!("../migrations/0002_accounts.sql"),
+        ),
+        (3, "sources", include_str!("../migrations/0003_sources.sql")),
+        (
+            4,
+            "provider settings",
+            include_str!("../migrations/0004_provider_settings.sql"),
+        ),
+        (
+            5,
+            "analysis budget",
+            include_str!("../migrations/0005_analysis_budget.sql"),
+        ),
+        (
+            6,
+            "evidence notes",
+            include_str!("../migrations/0006_evidence_notes.sql"),
+        ),
+    ];
+    Migrator::with_migrations(
+        files
+            .into_iter()
+            .map(|(version, name, statement)| {
+                Migration::new(
+                    version,
+                    name.into(),
+                    MigrationType::Simple,
+                    statement.into_sql_str(),
+                    false,
+                )
+            })
+            .collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[tokio::test]
+    async fn embedded_versions_and_checksums_match_sqlx_directory_loading() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+        let from_disk = Migrator::new(path).await.unwrap();
+        let embedded = migrator();
+        assert_eq!(from_disk.iter().count(), embedded.iter().count());
+        for (disk, binary) in from_disk.iter().zip(embedded.iter()) {
+            assert_eq!(disk.version, binary.version);
+            assert_eq!(disk.description, binary.description);
+            assert_eq!(disk.migration_type, binary.migration_type);
+            assert_eq!(disk.checksum, binary.checksum);
+            assert_eq!(disk.no_tx, binary.no_tx);
+        }
+    }
+}

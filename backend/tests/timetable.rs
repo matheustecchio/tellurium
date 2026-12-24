@@ -1,7 +1,8 @@
+mod support;
 use axum::{body::Body, http::Request, Router};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
-use sqlx::postgres::PgPoolOptions;
+use tellurium_backend::migrations;
 use tellurium_backend::{api, db, ingestion, seed};
 use tower::ServiceExt;
 static COOKIE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -29,31 +30,8 @@ async fn request(app: &Router, method: &str, path: &str, body: Value) -> (u16, V
 }
 #[tokio::test]
 async fn postgres_timetable_and_http_contract() {
-    let url = std::env::var("DATABASE_URL")
-        .expect("DATABASE_URL required: PostgreSQL integration tests must run");
-    let admin = PgPoolOptions::new().connect(&url).await.unwrap();
-    // Schema names contain only a fixed prefix and the numeric process ID, never user input.
-    let schema = format!("test_m1_{}", std::process::id());
-    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    let search = format!("SET search_path TO {schema}");
-    let pool = PgPoolOptions::new()
-        .max_connections(6)
-        .after_connect(move |conn, _| {
-            let search = search.clone();
-            Box::pin(async move {
-                sqlx::query(sqlx::AssertSqlSafe(search))
-                    .execute(conn)
-                    .await?;
-                Ok(())
-            })
-        })
-        .connect(&url)
-        .await
-        .unwrap();
-    sqlx::migrate!().run(&pool).await.unwrap();
+    let isolated = support::Database::new().await;
+    let pool = isolated.pool.clone();
     let app = api::router(pool.clone());
     let registration = app.clone().oneshot(Request::builder().method("POST").uri("/api/v1/auth/register").header("content-type","application/json").header("X-Tellurium-Client","1").body(Body::from(json!({"email":"timetable@example.invalid","password":"fictional-test-passphrase","display_name":"Timetable","locale":"en","theme":"system"}).to_string())).unwrap()).await.unwrap();
     assert_eq!(registration.status(), 201);
@@ -92,7 +70,7 @@ async fn postgres_timetable_and_http_contract() {
         &pool,
         "route-24",
         1,
-        "2026-03-16T07:00:00Z".parse().unwrap(),
+        time::macros::datetime!(2026-03-16 07:00 UTC),
     )
     .await
     .unwrap();
@@ -101,7 +79,7 @@ async fn postgres_timetable_and_http_contract() {
         user["id"].as_str().unwrap(),
         "route-24",
         1,
-        "2026-03-16T07:00:00Z".parse().unwrap(),
+        time::macros::datetime!(2026-03-16 07:00 UTC),
     )
     .await
     .unwrap();
@@ -262,8 +240,5 @@ async fn postgres_timetable_and_http_contract() {
         unavailable.1,
         json!({"code":"unavailable","message":"Service temporarily unavailable"})
     );
-    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
-        .execute(&admin)
-        .await
-        .unwrap();
+    isolated.close().await;
 }

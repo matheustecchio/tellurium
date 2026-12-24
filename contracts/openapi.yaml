@@ -421,7 +421,7 @@ components:
           items: { $ref: '#/components/schemas/StorySummary' }
     StorySummary:
       type: object
-      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status]
+      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status, date_only]
       properties:
         id: { type: string, example: route-24 }
         topic: { type: string, example: transport }
@@ -438,6 +438,7 @@ components:
         synthetic: { type: boolean }
         ai_allowed: { type: boolean }
         latest_status: { type: string, enum: [confirmed, disputed, unknown] }
+        date_only: { type: boolean, description: Display only the UTC date of the current observation and event when true. }
     Story:
       allOf:
         - $ref: '#/components/schemas/StorySummary'
@@ -465,7 +466,7 @@ components:
         occurred_at: { type: string, format: date-time }
     Evidence:
       type: object
-      required: [id, publisher, title, url, published_at, attribution]
+      required: [id, publisher, title, url, published_at, attribution, observation, date_only]
       properties:
         id: { type: string }
         publisher: { type: string }
@@ -473,6 +474,8 @@ components:
         url: { type: string, description: 'Reviewed HTTPS link or local /api/v1/evidence/{id} path.' }
         published_at: { type: string, format: date-time }
         attribution: { type: string }
+        observation: { type: string, nullable: true, description: Brief permitted factual synthesis for this individual report. }
+        date_only: { type: boolean, description: Source supplies only a date. Ignore the UTC midnight placeholder. }
     AnalysisRequest:
       type: object
       additionalProperties: false

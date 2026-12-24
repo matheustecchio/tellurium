@@ -1,22 +1,27 @@
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct StorySummary {
     pub id: String,
     pub topic: String,
     pub title: String,
     pub summary: String,
-    pub updated_at: DateTime<Utc>,
-    pub event_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub event_at: Option<OffsetDateTime>,
     pub revision: i32,
     pub unread_count: i32,
     pub source_count: i64,
     pub read_revision: Option<i32>,
     pub bookmarked: bool,
-    pub read_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub read_at: Option<OffsetDateTime>,
     pub synthetic: bool,
     pub ai_allowed: bool,
     pub latest_status: String,
+    #[serde(default)]
+    pub date_only: bool,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Evidence {
@@ -24,8 +29,12 @@ pub struct Evidence {
     pub publisher: String,
     pub title: String,
     pub url: String,
-    pub published_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub published_at: OffsetDateTime,
     pub attribution: String,
+    pub observation: Option<String>,
+    #[serde(default)]
+    pub date_only: bool,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Development {
@@ -36,7 +45,8 @@ pub struct Development {
     pub previous_value: Option<String>,
     pub new_value: String,
     pub evidence_id: String,
-    pub occurred_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub occurred_at: OffsetDateTime,
 }
 #[derive(Serialize, Deserialize)]
 pub struct Story {

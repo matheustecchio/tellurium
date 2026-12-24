@@ -38,7 +38,7 @@ impl Database {
             .connect(&url)
             .await
             .unwrap();
-        sqlx::migrate!().run(&pool).await.unwrap();
+        crate::migrations::migrator().run(&pool).await.unwrap();
         Self {
             pool,
             schema,

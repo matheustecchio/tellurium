@@ -1,41 +1,320 @@
+//! Policy-gated, transactional ingestion shared by the fixture CLI and worker.
+mod adapters;
+mod scheduler;
+pub use adapters::{parse_ecb, parse_usgs};
+pub use scheduler::{cycle, heartbeat, WorkerConfig};
+
 use crate::seed::Bulletin;
-use chrono::{DateTime, Utc};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
+use time::OffsetDateTime;
+
+#[derive(Clone, Debug)]
+pub struct Report {
+    pub id: String,
+    pub story: String,
+    pub source: String,
+    pub topic: String,
+    pub publisher: String,
+    pub title: String,
+    pub title_pt: String,
+    pub summary: String,
+    pub summary_pt: String,
+    pub context: String,
+    pub context_pt: String,
+    pub value: String,
+    pub value_pt: String,
+    pub status: String,
+    pub published: OffsetDateTime,
+    pub event: OffsetDateTime,
+    pub url: String,
+    pub synthetic: bool,
+}
+
+#[derive(sqlx::FromRow)]
+struct CurrentStory {
+    revision: i32,
+    current_value: String,
+    updated_at: OffsetDateTime,
+    status: String,
+    event_at: Option<OffsetDateTime>,
+}
+
+fn invalid() -> sqlx::Error {
+    sqlx::Error::Protocol("ingestion input or source policy rejected".into())
+}
+fn identifier(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 160
+        && s.bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+}
+impl Report {
+    fn validate(&self) -> Result<(), sqlx::Error> {
+        if !identifier(&self.id)
+            || !identifier(&self.story)
+            || !matches!(self.status.as_str(), "confirmed" | "disputed" | "unknown")
+            || !matches!(
+                self.topic.as_str(),
+                "transport" | "climate" | "science" | "economy" | "culture" | "technology"
+            )
+            || [
+                &self.title,
+                &self.title_pt,
+                &self.summary,
+                &self.summary_pt,
+                &self.context,
+                &self.context_pt,
+                &self.value,
+                &self.value_pt,
+                &self.publisher,
+            ]
+            .iter()
+            .any(|s| {
+                s.is_empty()
+                    || s.len() > 4000
+                    || s.chars().any(|c| c.is_control() || c == '<' || c == '>')
+            })
+        {
+            return Err(invalid());
+        }
+        let allowed = match self.source.as_str() {
+            "harbour-transit" | "northbank-bulletin" | "civic-desk" => {
+                self.synthetic && self.url == format!("/api/v1/evidence/{}", self.id)
+            }
+            "usgs" => {
+                !self.synthetic
+                    && self.url
+                        == format!(
+                            "https://earthquake.usgs.gov/earthquakes/eventpage/{}",
+                            self.story.strip_prefix("earthquake-").ok_or_else(invalid)?
+                        )
+            }
+            "ecb" => !self.synthetic && self.url == adapters::ECB_PAGE,
+            _ => false,
+        };
+        if allowed {
+            Ok(())
+        } else {
+            Err(invalid())
+        }
+    }
+}
+
 pub async fn ingest(pool: &PgPool, b: Bulletin) -> Result<(), sqlx::Error> {
+    ingest_reports(pool, vec![crate::seed::report(b)?], false)
+        .await
+        .map(|_| ())
+}
+
+/// Returns newly inserted evidence count, including duplicate factual coverage.
+/// External reports require both the caller's opt-in and an enabled reviewed row.
+pub async fn ingest_reports(
+    pool: &PgPool,
+    reports: Vec<Report>,
+    live: bool,
+) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    // Stable lock also serializes concurrent creation before the story row exists.
-    sqlx::query("SELECT pg_advisory_xact_lock(24001)")
-        .execute(&mut *tx)
-        .await?;
-    let at = b
-        .published
-        .parse::<DateTime<Utc>>()
-        .expect("static fixture timestamp");
-    let event_at = format!("2026-03-17T{}:00Z", b.value)
-        .parse::<DateTime<Utc>>()
-        .expect("static departure");
-    let existing: Option<(i32, String, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT revision,current_value,updated_at FROM stories WHERE id='route-24' FOR UPDATE",
-    )
-    .fetch_optional(&mut *tx)
-    .await?;
-    if existing.is_none() {
-        sqlx::query("INSERT INTO stories (id,topic,title,summary,context,event_at,updated_at,revision,current_value) VALUES ('route-24','transport','Route 24 morning departure',$1,'Fictional Route 24 journey from Harbour Square to Northbank on 2026-03-17. Arrival time is unknown.',$4,$2,1,$3)").bind(format!("Departure at {}",b.value)).bind(at).bind(b.value).bind(event_at).execute(&mut *tx).await?;
-    }
-    let inserted = sqlx::query("INSERT INTO evidence (id,story_id,source_id,publisher,title,url,published_at,attribution) VALUES ($1,'route-24',$2,$3,$4,$5,$6,'Synthetic fixture; fictional reporting, permitted for storage, display and deterministic analysis.') ON CONFLICT(id) DO NOTHING").bind(b.id).bind(b.source).bind(b.publisher).bind(format!("Route 24 departure: {}",b.value)).bind(format!("/api/v1/evidence/{}",b.id)).bind(at).execute(&mut *tx).await?.rows_affected();
-    if inserted == 0 {
-        tx.commit().await?;
-        return Ok(());
-    }
-    let material = existing
-        .as_ref()
-        .is_none_or(|(_, value, updated)| value != b.value && at > *updated);
-    if material {
-        let revision = existing.as_ref().map_or(1, |(r, _, _)| r + 1);
-        let previous = existing.as_ref().map(|(_, v, _)| v.clone());
-        sqlx::query("INSERT INTO developments (story_id,revision,title,detail,status,previous_value,new_value,evidence_id,occurred_at) VALUES ('route-24',$1,'Departure confirmed',$2,'confirmed',$3,$4,$5,$6)").bind(revision).bind(format!("Reported departure is {}. Arrival time is unknown.",b.value)).bind(previous).bind(b.value).bind(b.id).bind(at).execute(&mut *tx).await?;
-        sqlx::query("UPDATE stories SET revision=$1,current_value=$2,summary=$3,updated_at=$4,event_at=$5 WHERE id='route-24'").bind(revision).bind(b.value).bind(format!("Departure at {}",b.value)).bind(at).bind(event_at).execute(&mut *tx).await?;
-    }
+    let count = apply(&mut tx, reports, live).await?;
     tx.commit().await?;
-    Ok(())
+    Ok(count)
+}
+
+async fn apply(
+    tx: &mut Transaction<'_, Postgres>,
+    mut reports: Vec<Report>,
+    live: bool,
+) -> Result<u64, sqlx::Error> {
+    reports.sort_by(|a, b| (a.published, &a.id).cmp(&(b.published, &b.id)));
+    sqlx::query("SELECT pg_advisory_xact_lock(24001)")
+        .execute(&mut **tx)
+        .await?;
+    let mut count = 0;
+    for r in reports {
+        r.validate()?;
+        let policy: Option<(String, bool, bool, bool, String)> = sqlx::query_as(
+            "SELECT review_status, enabled, allow_storage, allow_display, kind FROM sources WHERE
+                id=$1 AND reviewed_at IS NOT NULL AND license_url IS NOT NULL FOR
+                SHARE",
+        )
+        .bind(&r.source)
+        .fetch_optional(&mut **tx)
+        .await?;
+        if !policy.is_some_and(|(review, enabled, storage, display, kind)| {
+            review == "approved"
+                && enabled
+                && storage
+                && display
+                && ((r.synthetic && kind == "fixture")
+                    || (!r.synthetic && kind == "official" && live))
+        }) {
+            return Err(invalid());
+        }
+        let identity: Option<(String, String)> =
+            sqlx::query_as("SELECT story_id, source_id FROM evidence WHERE id=$1")
+                .bind(&r.id)
+                .fetch_optional(&mut **tx)
+                .await?;
+        if let Some((story, source)) = identity {
+            if story != r.story || source != r.source {
+                return Err(invalid());
+            }
+            continue;
+        }
+        let watermark: Option<OffsetDateTime> =
+            sqlx::query_scalar("SELECT max(published_at) FROM evidence WHERE story_id=$1")
+                .bind(&r.story)
+                .fetch_one(&mut **tx)
+                .await?;
+        let existing: Option<CurrentStory> = sqlx::query_as(
+            "SELECT s.revision, s.current_value, s.updated_at, d.status, s.event_at FROM stories
+                s JOIN developments d ON d.story_id=s.id AND d.revision=s.revision
+                WHERE s.id=$1 FOR UPDATE OF s",
+        )
+        .bind(&r.story)
+        .fetch_optional(&mut **tx)
+        .await?;
+        if existing.is_none() {
+            sqlx::query(
+                "INSERT INTO stories(id, topic, title, title_pt, summary, summary_pt, context,
+                context_pt, event_at, updated_at, revision, current_value,
+                synthetic) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11,
+                $12)",
+            )
+            .bind(&r.story)
+            .bind(&r.topic)
+            .bind(&r.title)
+            .bind(&r.title_pt)
+            .bind(&r.summary)
+            .bind(&r.summary_pt)
+            .bind(&r.context)
+            .bind(&r.context_pt)
+            .bind(r.event)
+            .bind(r.published)
+            .bind(&r.value)
+            .bind(r.synthetic)
+            .execute(&mut **tx)
+            .await?;
+        }
+        // Preserve the original M1 evidence and timeline presentation as well
+        // as its public Bulletin interface and deterministic identifiers.
+        let legacy = r.synthetic && r.story == "route-24";
+        let evidence_title = if legacy {
+            format!("Route 24 departure: {}", r.value)
+        } else {
+            r.title.clone()
+        };
+        let evidence_title_pt = if legacy {
+            format!("Partida da linha 24: {}", r.value_pt)
+        } else {
+            r.title_pt.clone()
+        };
+        let development_title = if legacy {
+            "Departure confirmed"
+        } else {
+            &r.title
+        };
+        let development_title_pt = if legacy {
+            "Partida confirmada"
+        } else {
+            &r.title_pt
+        };
+        let detail = if legacy {
+            format!(
+                "Reported departure is {}. Arrival time is unknown.",
+                r.value
+            )
+        } else {
+            r.summary.clone()
+        };
+        let detail_pt = if legacy {
+            format!(
+                "A partida informada é às {}. O horário de chegada é desconhecido.",
+                r.value_pt
+            )
+        } else {
+            r.summary_pt.clone()
+        };
+        let inserted = sqlx::query(
+            "INSERT INTO evidence(id, story_id, source_id, publisher, title, title_pt, url,
+                published_at, attribution, observation, observation_pt, date_only)
+             SELECT $1, $2, id, $3, $4, $5, $6, $7, attribution, $9, $10, id = 'ecb'
+             FROM sources WHERE id=$8 ON CONFLICT (id) DO NOTHING",
+        )
+        .bind(&r.id)
+        .bind(&r.story)
+        .bind(&r.publisher)
+        .bind(&evidence_title)
+        .bind(&evidence_title_pt)
+        .bind(&r.url)
+        .bind(r.published)
+        .bind(&r.source)
+        .bind(&detail)
+        .bind(&detail_pt)
+        .execute(&mut **tx)
+        .await?
+        .rows_affected();
+        if inserted == 0 {
+            // The advisory lock makes this unreachable for our writers. Fail
+            // closed if an independent writer races evidence insertion.
+            return Err(invalid());
+        }
+        count += inserted;
+        if existing.as_ref().is_none_or(|current| {
+            (current.current_value != r.value
+                || current.status != r.status
+                || current.event_at != Some(r.event))
+                && r.published > watermark.unwrap_or(current.updated_at)
+        }) {
+            let revision = existing.as_ref().map_or(1, |current| current.revision + 1);
+            let previous = existing.as_ref().map(|current| &current.current_value);
+            let previous_pt: Option<String> = sqlx::query_scalar(
+                "SELECT new_value_pt FROM developments WHERE story_id=$1 ORDER BY revision DESC LIMIT
+                1",
+            )
+            .bind(&r.story)
+            .fetch_optional(&mut **tx)
+            .await?
+            .flatten();
+            sqlx::query(
+                "INSERT INTO developments(story_id, revision, title, title_pt, detail, detail_pt,
+                status, previous_value, previous_value_pt, new_value, new_value_pt,
+                evidence_id, occurred_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                $9, $10, $11, $12, $13)",
+            )
+            .bind(&r.story)
+            .bind(revision)
+            .bind(development_title)
+            .bind(development_title_pt)
+            .bind(&detail)
+            .bind(&detail_pt)
+            .bind(&r.status)
+            .bind(previous)
+            .bind(previous_pt)
+            .bind(&r.value)
+            .bind(&r.value_pt)
+            .bind(&r.id)
+            .bind(r.published)
+            .execute(&mut **tx)
+            .await?;
+            sqlx::query(
+                "UPDATE stories SET revision=$2, current_value=$3, title=$4, title_pt=$5, summary=$6,
+                summary_pt=$7, context=$8, context_pt=$9, event_at=$10,
+                updated_at=$11 WHERE id=$1",
+            )
+            .bind(&r.story)
+            .bind(revision)
+            .bind(&r.value)
+            .bind(&r.title)
+            .bind(&r.title_pt)
+            .bind(&r.summary)
+            .bind(&r.summary_pt)
+            .bind(&r.context)
+            .bind(&r.context_pt)
+            .bind(r.event)
+            .bind(r.published)
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+    Ok(count)
 }

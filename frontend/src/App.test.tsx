@@ -132,11 +132,22 @@ describe("editorial reporting", () => {
       fetchMock.mock.calls.some(([url]) => String(url).includes("/evidence/")),
     ).toBe(false);
     fetchMock.mockResolvedValueOnce(
-      json({ ...story.sources[0], title: "<script>untrusted()</script>" }),
+      json({
+        ...story.sources[0],
+        title: "<script>untrusted()</script>",
+        date_only: true,
+        published_at: "2026-03-16T00:00:00Z",
+      }),
     );
     await userEvent.click(screen.getByRole("button", { name: /View source/ }));
     await screen.findByText("<script>untrusted()</script>");
     expect(document.querySelector("main script")).toBeNull();
+    expect(
+      screen.getByText("The revised bulletin confirms the later departure."),
+    ).toBeVisible();
+    const date = document.querySelector(".source-detail time");
+    expect(date).toHaveAttribute("datetime", "2026-03-16");
+    expect(date).not.toHaveTextContent("00:00");
     expect(screen.getByText(/Local evidence record/)).toBeVisible();
   });
   it("shows an isolated evidence failure and allows retry", async () => {

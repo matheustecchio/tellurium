@@ -46,31 +46,11 @@ Story and evidence requests support `lang`. Each localized story, timeline and e
 
 The source registry returns the exact policy and health fields in the contract, with upstream diagnostic text replaced by a static message. Only an authenticated administrator may toggle a source. Enabling requires approved storage/display policy; official sources also require `ALLOW_LIVE_SOURCES=true`. Pending discovery sources cannot be enabled. An administrator may always pause intake; policy permissions are migration-owned.
 
-## Integration interfaces
+## Persistence and modules
 
-Core changes are confined to `api.rs`, `api/`, `db.rs`, `db/`, `bin/api.rs`, `bin/admin.rs`, `tests/accounts.rs`, `tests/timetable.rs` and this file. New account DTOs live in `db::accounts`; shared story DTOs, dependencies, migrations, fixtures and analysis implementations are unchanged.
+The API, CLI and [independent worker](INGESTION.md) run the same forward migrations. Add each numbered SQL file to `src/migrations.rs`, preserving the names and checksums of previous files. The parity test compares every embedded migration with SQLx's filesystem loader. SQLx features are scoped to PostgreSQL, including its `time` mapping. JSON dates use RFC 3339 in UTC. A date-only observation retains its source date.
 
-The lead can wire provider routes and replace the thin HTTP analysis handler using these exported interfaces:
-
-```rust
-pub fn api::router(pool: sqlx::PgPool) -> axum::Router;
-pub async fn api::session(pool: &PgPool, headers: &HeaderMap)
-    -> Result<Option<db::accounts::User>, api::Problem>;
-pub async fn api::require_session(pool: &PgPool, headers: &HeaderMap)
-    -> Result<db::accounts::User, api::Problem>;
-pub fn api::payload<T>(input: Result<Json<T>, JsonRejection>)
-    -> Result<T, api::Problem>;
-pub async fn api::story_for(pool: &PgPool, headers: &HeaderMap, id: &str, lang: &str)
-    -> Result<dto::Story, api::Problem>;
-pub async fn db::story_for(pool: &PgPool, reader: Option<&str>, id: &str, lang: &str)
-    -> Result<Option<dto::Story>, sqlx::Error>;
-pub async fn db::read_for(pool: &PgPool, reader_id: &str, id: &str,
-    revision: i32, at: DateTime<Utc>) -> Result<Option<bool>, sqlx::Error>;
-```
-
-`api::Problem(StatusCode, &'static str, &'static str)` implements IntoResponse and sanitized conversion from SQLx errors; `Problem::new` is public. `api::Language` is Deserialize, defaults to English and exposes `checked()`. `db::accounts::User` has public id, email, display_name, locale, theme and is_admin fields. `db::connect` remains compatible, and `db::read` delegates only to the fixture demo reader. `db::list` and `db::story` now use guest state. `None` in reader-aware DB methods is a guest, not the demo identity. Call `require_session` before personal DB operations.
-
-`/provider` remains unwired for lead integration. The initial analysis function stays callable and the current handler preserves local deterministic analysis, consent, source-policy and revision/configuration checks. Provider storage and external analysis belong to the separate provider module; this core branch makes no external model calls. Shared registry/ingestion/provider dependencies reserved in the manifest can produce unused-dependency warnings before integration and were not removed.
+[Analysis providers](PROVIDERS.md) share the same session and editorial policy boundary as reading. Their optional settings and encrypted context are private to the authenticated account. External requests are off by default. See the [API contract](../contracts/openapi.yaml) for exact request and response types.
 
 ## Verification
 
@@ -84,9 +64,6 @@ cargo test
 cargo build
 ```
 
-Tests require real PostgreSQL and never silently skip persistence checks. They create isolated `test_accounts_<pid>` and `test_m1_<pid>` schemas and drop only those schemas on success. A failed assertion can leave a test schema for investigation. Migrations and tests never reset public tables. Use at most two compile jobs on the shared development machine (`CARGO_BUILD_JOBS=2`).
+Tests require PostgreSQL and never silently skip persistence checks. They use independent random `test_<hex>` schemas and drop only their own schema on success. A failed assertion may leave a schema for investigation. Use a disposable test database.
 
-The tests cover two account cookie sessions, preferences, salted password storage, hashed tokens, expiry/revocation/rotation, guest privacy, supplied identity/administrator fields ignored, header enforcement, bounded authentication attempts, follows and home ranking, literal search, pagination, ordered history/bookmarks, localized fallback, exact stale/future acknowledgements, source controls and rights withdrawal. The M1 timetable test retains concurrent duplicate replay and replay of `initial` after `change`, citation resolution, context consent and distinct conservative interpretations without profile echo. Unit tests verify account input bounds and throttle-window exhaustion and expiry. The frontend integration lead should run two real browser contexts after wiring the signed-in UI; the core tests exercise separate cookie jars directly through Axum with PostgreSQL.
-
-
-Verified locally on 2026-12-23 with Rust 1.100.1, SQLx 0.9.1 and PostgreSQL 18: formatting, clippy, two unit tests, both PostgreSQL integration journeys, build, all four legacy fixture commands and live HTTP checks passed. Live checks used two independent cookie jars, promoted an existing synthetic account through the admin binary, verified source pause/resume and logout isolation, and inspected Secure cookies under HTTPS configuration. The API smoke process was stopped without stopping the shared PostgreSQL server.
+Coverage includes two readers, sign-in, expiry, logout, preferences, source policy, localized fallback, exact revision acknowledgement, concurrent coverage, the fixture worker, provider storage, a loopback model protocol and the external request budget. For real HTTP checks, see [contract regressions](../contracts/README.md).

@@ -1,6 +1,6 @@
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use time::OffsetDateTime;
 #[derive(Serialize, sqlx::FromRow)]
 pub struct User {
     pub id: String,
@@ -80,7 +80,7 @@ pub async fn create(
     sqlx::query("INSERT INTO sessions (token_hash,reader_id,expires_at) VALUES ($1,$2,$3)")
         .bind(token_hash)
         .bind(id)
-        .bind(Utc::now() + chrono::Duration::hours(24))
+        .bind(OffsetDateTime::now_utc() + time::Duration::hours(24))
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
@@ -117,7 +117,7 @@ pub async fn issue(
     sqlx::query("INSERT INTO sessions (token_hash,reader_id,expires_at) VALUES ($1,$2,$3)")
         .bind(hash)
         .bind(id)
-        .bind(Utc::now() + chrono::Duration::hours(24))
+        .bind(OffsetDateTime::now_utc() + time::Duration::hours(24))
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;

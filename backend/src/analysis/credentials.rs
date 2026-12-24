@@ -420,36 +420,8 @@ mod tests {
     }
     #[tokio::test]
     async fn postgres_profiles_and_closed_gates() {
-        use sqlx::postgres::PgPoolOptions;
-        let url = Zeroizing::new(
-            std::env::var("DATABASE_URL")
-                .expect("DATABASE_URL required; persistence tests never skip"),
-        );
-        let admin = PgPoolOptions::new()
-            .connect(&url)
-            .await
-            .expect("dedicated PostgreSQL must be reachable");
-        let schema = format!("test_providers_{}", std::process::id());
-        sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
-            .execute(&admin)
-            .await
-            .unwrap();
-        let search = format!("SET search_path TO {schema}");
-        let pool = PgPoolOptions::new()
-            .max_connections(3)
-            .after_connect(move |conn, _| {
-                let search = search.clone();
-                Box::pin(async move {
-                    sqlx::query(sqlx::AssertSqlSafe(search))
-                        .execute(conn)
-                        .await?;
-                    Ok(())
-                })
-            })
-            .connect(&url)
-            .await
-            .unwrap();
-        sqlx::migrate!().run(&pool).await.unwrap();
+        let isolated = crate::test_db::Database::new().await;
+        let pool = isolated.pool.clone();
         for id in ["reader-a", "reader-b"] {
             sqlx::query("INSERT INTO accounts (id,email,password_hash,display_name) VALUES ($1,$2,'test-only','Test')").bind(id).bind(format!("{id}@fixture.invalid")).execute(&pool).await.unwrap();
         }
@@ -689,11 +661,6 @@ mod tests {
         assert!(!a.text.contains("no direct effect"));
         super::super::clear(&pool, "reader-a").await.unwrap();
         assert!(!settings(&pool, "reader-a", &c).await.unwrap().has_key);
-        pool.close().await;
-        sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
-            .execute(&admin)
-            .await
-            .unwrap();
-        admin.close().await;
+        isolated.close().await;
     }
 }

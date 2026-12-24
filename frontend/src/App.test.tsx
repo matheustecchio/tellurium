@@ -434,3 +434,29 @@ it("shows a first-visit baseline and preserves duplicate confirmation as evidenc
   expect(document.querySelectorAll(".timeline li")).toHaveLength(1);
   expect(document.querySelectorAll(".source-item")).toHaveLength(3);
 });
+it("only offers native terms links for approved sources", async () => {
+  history.replaceState({}, "", "/sources");
+  vi.stubGlobal("__TAURI__", { core: { invoke: vi.fn() } });
+  vi.spyOn(api, "session").mockResolvedValue({ user: null });
+  const unapproved = {
+    ...sourceFixture,
+    id: "discovery",
+    name: "Discovery pending",
+    review_status: "pending" as const,
+    enabled: false,
+    terms_url: "https://example.invalid/review",
+    license_url: null,
+  };
+  vi.spyOn(api, "sources").mockResolvedValue({
+    sources: [sourceFixture, unapproved],
+  });
+  render(<App />);
+  await screen.findByRole("heading", { name: unapproved.name });
+  const approved = screen.getByRole("heading", { name: sourceFixture.name });
+  expect(
+    within(approved.closest("article")!).getAllByRole("link"),
+  ).toHaveLength(2);
+  const pending = screen.getByRole("heading", { name: unapproved.name });
+  expect(within(pending.closest("article")!).queryByRole("link")).toBeNull();
+  expect(screen.getByText(unapproved.terms_url)).toBeVisible();
+});

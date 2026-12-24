@@ -4,6 +4,7 @@ import { useResource } from "./useResource";
 import { useReader } from "./ReaderContext";
 import { ExternalLink, Loading, Failure } from "./UI";
 import { Timestamp } from "./Timestamp";
+import { desktop } from "./native";
 export function SourcesPage() {
   const { t } = useReader();
   const resource = useResource(api.sources, []);
@@ -53,6 +54,14 @@ function SourceRecord({ source }: { source: Source }) {
       setPending(false);
     }
   }
+  const sourceLink = (url: string, label: string) =>
+    desktop() && source.review_status !== "approved" ? (
+      <span className="source-reference">
+        {label} · <span>{url}</span>
+      </span>
+    ) : (
+      <ExternalLink url={url}>{label}</ExternalLink>
+    );
   const stamp = (value: string | null) =>
     value ? <Timestamp value={value} /> : t("notYet");
   return (
@@ -70,10 +79,8 @@ function SourceRecord({ source }: { source: Source }) {
       </div>
       <p>{source.attribution}</p>
       <div className="source-links">
-        <ExternalLink url={source.terms_url}>{t("terms")}</ExternalLink>
-        {source.license_url && (
-          <ExternalLink url={source.license_url}>{t("license")}</ExternalLink>
-        )}
+        {sourceLink(source.terms_url, t("terms"))}
+        {source.license_url && sourceLink(source.license_url, t("license"))}
         <span className="meta">
           {t("reviewed")}:{" "}
           {source.reviewed_at

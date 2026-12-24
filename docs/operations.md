@@ -118,11 +118,9 @@ approval. The CI PostgreSQL service trusts only its disposable, loopback-publish
 test connection. API/web tests use 18187/4187. Compose has a separate job, unique
 project and fresh volume, using database port 55438.
 
-Windows work runs only after checkout detects `desktop/src-tauri/Cargo.toml`.
+The Windows job requires the desktop manifest and lockfiles.
 It builds `frontend/`, installs `desktop/` dependencies, checks native fmt/clippy/
 tests using `src-tauri/Cargo.toml`, builds NSIS with `npm run tauri -- build
---bundles nsis`, and verifies an installer under
+--bundles nsis -- --locked`, and verifies an installer under
 `desktop/src-tauri/target/release/bundle/nsis/*.exe`. It uploads and publishes
-nothing. These paths/commands were agreed with the integration lead; actual
-execution remains conditional on desktop integration. The coordinator owns CI
-triggering and GitHub publication.
+nothing. See [the Windows reader check](../tests/README.md#windows-application) for a separate, interactive WebView2 validation.

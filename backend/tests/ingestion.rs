@@ -278,10 +278,13 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         0
     );
     // Force a persistence failure inside a report savepoint, without HTTP.
-    sqlx::query("DELETE FROM evidence WHERE id='route-24-duplicate'")
-        .execute(&pool)
-        .await
-        .unwrap();
+    // A bad early report must not starve a different event from the same feed.
+    sqlx::query(
+        "DELETE FROM evidence WHERE id IN ('route-24-duplicate','tidal-garden-corroboration')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::query(
         "ALTER TABLE evidence ADD CONSTRAINT test_failure CHECK (id <> 'route-24-duplicate')
                 NOT VALID",
@@ -302,6 +305,20 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     .await
     .unwrap();
     assert_eq!(health, ("pipeline_rejected".into(), 1, true));
+    let recovered: (bool, i32) = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM evidence WHERE id='tidal-garden-corroboration'),
+                items_processed FROM ingestion_runs WHERE source_id='northbank-bulletin'
+                ORDER BY id DESC LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        recovered,
+        (true, 1),
+        "an unrelated later event must be accepted"
+    );
+    assert_eq!(revision(&pool, "tidal-garden").await, 3);
     assert_eq!(
         sqlx::query_scalar::<_, i64>(
             "SELECT count(*) FROM ingestion_runs WHERE status='failure' AND
@@ -423,6 +440,53 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     .fetch_one(&pool)
     .await
     .unwrap());
+    isolated.close().await;
+    // The worker lock is database-wide, so exercise the recovery case serially.
+    verify_same_story_retry().await;
+}
+
+async fn verify_same_story_retry() {
+    let isolated = support::Database::new().await;
+    let pool = &isolated.pool;
+    let config = WorkerConfig {
+        live: false,
+        interval: Duration::from_secs(60),
+        heartbeat_path: None,
+    };
+    sqlx::query("UPDATE sources SET enabled=false WHERE id <> 'harbour-transit'")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "ALTER TABLE evidence ADD CONSTRAINT unavailable_origin CHECK (id <> 'route-24-initial')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    ingestion::cycle(pool, &config).await.unwrap();
+    let partial: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM evidence WHERE story_id='route-24'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        partial, 0,
+        "a later correction must not replace the missing first report"
+    );
+    sqlx::query("ALTER TABLE evidence DROP CONSTRAINT unavailable_origin")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE sources SET next_attempt_at=NULL WHERE id='harbour-transit'")
+        .execute(pool)
+        .await
+        .unwrap();
+    ingestion::cycle(pool, &config).await.unwrap();
+    assert_eq!(revision(pool, "route-24").await, 2);
+    let change: (String, String) = sqlx::query_as(
+        "SELECT previous_value, new_value FROM developments WHERE story_id='route-24' AND revision=2"
+    ).fetch_one(pool).await.unwrap();
+    assert_eq!(change, ("08:15".into(), "08:35".into()));
     isolated.close().await;
 }
 

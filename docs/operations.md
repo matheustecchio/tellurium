@@ -100,6 +100,8 @@ the expected revision/evidence, `/stories/route-24` fallback, JS/CSS assets,
 manifest, icons and worker script. It does not expose the API or database publicly.
 The independent Chromium suite remains the interaction check.
 
+In CI only, a separate check runs with 60-second fixture cycles. It creates a synthetic reader through Nginx, saves and acknowledges the story, stops the web and API processes, and waits for three more successful source attempts in PostgreSQL. It verifies the cookie, language, bookmark, cursor, timeline and evidence after restarting those processes. The script refuses to stop ordinary local installations. The shipped worker default remains 900 seconds.
+
 For a disposable smoke project only, remove its own containers and volume with
 `docker compose down --volumes --remove-orphans` in the same shell and checkout.
 For a persistent installation, use `docker compose down` without `--volumes` and

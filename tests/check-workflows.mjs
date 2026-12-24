@@ -12,6 +12,8 @@ for (const job of Object.values(workflow.jobs)) {
     if (step.uses) assert.match(step.uses, /^[\w-]+\/[\w-]+@[0-9a-f]{40}$/)
   }
 }
+assert.equal(workflow.jobs.compose.env.WORKER_INTERVAL_SECONDS, '60')
+assert.ok(workflow.jobs.compose.steps.some(step => step.run?.includes('tests/compose-restart.mjs')))
 assert.equal(workflow.jobs.desktop['runs-on'], 'windows-latest')
 assert.equal(workflow.jobs.desktop.if, undefined)
 assert.ok(workflow.jobs.desktop.steps.some(step => step.run?.includes('build --bundles nsis -- --locked')))

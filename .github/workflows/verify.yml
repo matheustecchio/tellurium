@@ -83,6 +83,7 @@ jobs:
       COMPOSE_PROJECT_NAME: tellurium-ci-${{ github.run_id }}-${{ github.run_attempt }}
       DB_PORT: '55438'
       WEB_PORT: '4187'
+      WORKER_INTERVAL_SECONDS: '60'
       ALLOW_EXTERNAL_AI: 'false'
       ALLOW_LIVE_SOURCES: 'false'
       INGESTION_MODE: fixtures
@@ -101,6 +102,8 @@ jobs:
           docker compose up --wait --wait-timeout 240 --build
       - name: API through production web, worker, deep link and assets
         run: node tests/compose-smoke.mjs
+      - name: Worker independence and private state across a server restart
+        run: node tests/compose-restart.mjs
       - name: Remove only this disposable Compose project
         if: always()
         run: docker compose down --volumes --remove-orphans

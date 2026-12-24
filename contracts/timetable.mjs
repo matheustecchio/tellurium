@@ -7,6 +7,7 @@ const request = client()
 
 const route = 'stories/route-24'
 const story = () => request('getStory', route)
+const updates = async () => (await request('listStories', 'stories?view=updates')).stories
 const read = (revision, status = 204) => request('markRead', route + '/read', {
   method: 'PUT', body: { revision }, status
 })
@@ -37,6 +38,7 @@ fixture('duplicate')
 fixture('duplicate')
 const same = await story()
 assert.equal(same.unread_count, 0)
+assert.equal((await updates()).length, 0)
 assert.equal(same.source_count, 2)
 assert.equal(same.sources.length, 2)
 assert.ok(same.sources.every(item => item.observation?.includes('08:15') && !item.date_only))
@@ -51,6 +53,7 @@ await read(1)
 await read(3, 400)
 const updated = await story()
 assert.equal(updated.unread_count, 1)
+assert.deepEqual((await updates()).map(item => item.id), ['route-24'])
 assert.equal(updated.revision, 2)
 assert.equal(updated.timeline.length, 2)
 const [change] = updated.timeline
@@ -85,6 +88,7 @@ await read(1)
 const seen = await story()
 assert.equal(seen.unread_count, 0)
 assert.equal(seen.read_revision, 2)
+assert.equal((await updates()).length, 0)
 assert.deepEqual(seen.timeline, updated.timeline)
 await request('logout', 'auth/logout', { method: 'POST', status: 204 })
 assert.equal((await story()).read_revision, null)

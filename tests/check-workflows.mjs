@@ -4,7 +4,7 @@ import YAML from 'yaml'
 
 const workflow = YAML.parse(readFileSync(new URL('../.github/workflows/verify.yml', import.meta.url), 'utf8'), { uniqueKeys: true })
 assert.deepEqual(workflow.permissions, { contents: 'read' })
-assert.deepEqual(workflow.on.push.branches, ['build/mvp'])
+assert.deepEqual(workflow.on.push.branches, ['main'])
 assert.ok('pull_request' in workflow.on && 'workflow_dispatch' in workflow.on)
 for (const job of Object.values(workflow.jobs)) {
   assert.ok(['ubuntu-latest', 'windows-latest'].includes(job['runs-on']))

@@ -1,7 +1,7 @@
 name: Verify local release
 on:
   push:
-    branches: [build/mvp]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:

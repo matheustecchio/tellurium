@@ -10,6 +10,8 @@ permission are separate and must not be inferred from a reachable source URL.
 Install Rust stable with rustfmt and Clippy, Node 24 LTS or later, npm, Chromium,
 and PostgreSQL 18. Create a dedicated database named `integration` and provide its
 connection string through your shell's private secret manager as `DATABASE_URL`.
+Use a loopback host and an explicit port in the URI. The test runner accepts
+only an optional `sslmode` query parameter and sets its own search path.
 The test role needs CREATE SCHEMA and ownership of its own schemas. Never point
 this suite at an application or production database, print the URL, put it on a
 command line, or commit it. The default suite leaves this PostgreSQL instance running. For a self-contained browser or HTTP check, [the optional temporary database](../tests/README.md#disposable-postgresql) avoids manual setup. Standalone Rust tests still require a dedicated database URL.
@@ -112,7 +114,7 @@ is no automatic rollback. No public launch, DNS or deployment is part of this CI
 
 ## CI and native desktop
 
-`.github/workflows/verify.yml` runs on pushes to `build/mvp`, pull requests and
+`.github/workflows/verify.yml` runs on pushes to `main`, pull requests and
 manual dispatch. It uses standard hosted Linux/Windows runners, read-only
 repository contents, SHA-pinned checkout/setup-node actions, Rust stable and Node
 24 LTS. It needs no secrets, paid runners, deployment environment or additional

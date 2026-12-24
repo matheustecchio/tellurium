@@ -44,21 +44,25 @@ export function ExternalLink({
   children: ReactNode;
 }) {
   const { t } = useReader();
+  const [failed, setFailed] = useState(false);
   const href = externalHref(url);
   return href ? (
-    <a
-      className="external-link"
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={(event) => {
-        event.preventDefault();
-        openExternal(href);
-      }}
-    >
-      {children}
-      <span className="sr-only"> ({t("newTab")})</span> ↗
-    </a>
+    <>
+      <a
+        className="external-link"
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(event) => {
+          event.preventDefault();
+          void openExternal(href).then((opened) => setFailed(!opened));
+        }}
+      >
+        {children}
+        <span className="sr-only"> ({t("newTab")})</span> ↗
+      </a>
+      {failed && <span role="alert">{t("sourceError")}</span>}
+    </>
   ) : (
     <span>{children}</span>
   );

@@ -1,4 +1,4 @@
-// External navigation is isolated from API transport for the future native host.
+import { desktop, nativeOpen } from "./native";
 export function externalHref(value: string): string | null {
   try {
     const url = new URL(value);
@@ -9,7 +9,10 @@ export function externalHref(value: string): string | null {
     return null;
   }
 }
-export function openExternal(value: string) {
+export async function openExternal(value: string) {
   const href = externalHref(value);
-  if (href) window.open(href, "_blank", "noopener,noreferrer");
+  if (!href) return false;
+  if (desktop()) return nativeOpen(href);
+  window.open(href, "_blank", "noopener,noreferrer");
+  return true;
 }

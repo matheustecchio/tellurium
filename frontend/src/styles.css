@@ -1110,6 +1110,10 @@ dd {
   font-size: 13px;
   margin: 24px 0;
 }
+.source-reference {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 .external-link {
   color: var(--accent);
   text-decoration: underline;

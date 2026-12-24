@@ -6,7 +6,16 @@ export type Analysis = components["schemas"]["Analysis"];
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/v1${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    credentials: "same-origin",
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      ...(init?.method && init.method !== "GET"
+        ? { "X-Tellurium-Client": "1" }
+        : {}),
+      ...init?.headers,
+    },
   });
   if (!response.ok)
     throw new Error("The service is unavailable. Please try again.");
@@ -15,6 +24,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     : (response.json() as Promise<T>);
 }
 export const api = {
+  session: () => request<components["schemas"]["Session"]>("/session"),
   feed: () => request<components["schemas"]["Feed"]>("/stories"),
   story: (id: string) => request<Story>(`/stories/${encodeURIComponent(id)}`),
   evidence: (id: string) =>

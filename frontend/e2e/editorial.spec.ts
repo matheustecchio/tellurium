@@ -12,6 +12,12 @@ for (const width of [320, 768, 1024, 1440]) {
     const posts: unknown[] = [];
     await page.route("**/api/v1/**", async (route) => {
       const request = route.request();
+      if (request.url().endsWith("/session")) {
+        await route.fulfill({ json: { user: { id: "reader" } } });
+        return;
+      }
+      if (request.method() !== "GET")
+        expect(request.headers()["x-tellurium-client"]).toBe("1");
       if (request.method() === "PUT") {
         expect(request.postDataJSON()).toEqual({ revision: 2 });
         revision = 2;
@@ -99,6 +105,9 @@ for (const width of [320, 768, 1024, 1440]) {
       {
         context: "I commute on Route 24 and need to arrive by 09:00.",
         consent: true,
+        revision: 2,
+        provider: "deterministic",
+        model: "local-v1",
       },
     ]);
     expect(

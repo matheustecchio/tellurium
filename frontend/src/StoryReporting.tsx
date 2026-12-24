@@ -7,8 +7,16 @@ export function ReadNotice({ story }: { story: Story }) {
   useEffect(() => {
     let active = true;
     api
-      .read(story.id, story.revision)
-      .then(() => {
+      .session()
+      .then(async ({ user }) => {
+        if (!active) return;
+        if (!user) {
+          setState(
+            "Guest reading. Reading history is available to signed-in readers.",
+          );
+          return;
+        }
+        await api.read(story.id, story.revision);
         if (active)
           setState(
             "Reading saved. This view keeps the changes you arrived with.",

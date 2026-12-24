@@ -120,17 +120,14 @@ impl Transport {
         let body = String::from_utf8(bytes).map_err(|_| ERROR)?;
         if !body.is_empty() {
             let value: serde_json::Value = serde_json::from_str(&body).map_err(|_| ERROR)?;
-            if (200..300).contains(&status)
-                && method == "GET"
-                && (path.starts_with("/api/v1/stories/") || path.starts_with("/api/v1/evidence/"))
-            {
-                collect_links(&value, &mut self.links);
-            }
-            if (200..300).contains(&status) && method == "GET" && path == "/api/v1/sources" {
-                collect_source_links(&value, &mut self.links);
+            if (200..300).contains(&status) && method == "GET" {
+                self.update_links(path, &value);
             }
         }
         if let Some(cookie) = next_cookie {
+            if self.cookie != cookie {
+                self.links.clear();
+            }
             self.cookie = cookie;
         }
         if path == "/api/v1/auth/logout" && (200..300).contains(&status) {
@@ -138,6 +135,18 @@ impl Transport {
             self.links.clear();
         }
         Ok(Response { status, body })
+    }
+    fn update_links(&mut self, path: &str, value: &serde_json::Value) {
+        // A new page replaces the previous set. Expanding one citation must
+        // keep the other citations on the same page usable.
+        if path.starts_with("/api/v1/stories/") || path == "/api/v1/sources" {
+            self.links.clear();
+        }
+        if path.starts_with("/api/v1/stories/") || path.starts_with("/api/v1/evidence/") {
+            collect_links(value, &mut self.links);
+        } else if path == "/api/v1/sources" {
+            collect_source_links(value, &mut self.links);
+        }
     }
     pub fn external(&self, url: &str) -> Result<(), &'static str> {
         if !safe_external(url) || !self.links.contains(url) {
@@ -184,6 +193,43 @@ fn collect_links(value: &serde_json::Value, links: &mut HashSet<String>) {
         }
     }
 }
+fn valid_query(parts: &[&str], query: &str) -> bool {
+    if query.is_empty() {
+        return true;
+    }
+    let feed = matches!(parts, ["stories"]);
+    if !feed
+        && !matches!(
+            parts,
+            ["topics"] | ["stories" | "evidence", _] | ["stories", _, "analysis"]
+        )
+    {
+        return false;
+    }
+    let mut keys = HashSet::new();
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        if !keys.insert(key.clone()) || value.chars().any(char::is_control) {
+            return false;
+        }
+        let valid = match key.as_ref() {
+            "lang" => matches!(value.as_ref(), "en" | "pt-BR"),
+            "q" if feed => value.chars().count() <= 120,
+            "topic" if feed => true,
+            "view" if feed => matches!(
+                value.as_ref(),
+                "home" | "latest" | "following" | "updates" | "bookmarks" | "history"
+            ),
+            "limit" if feed => value.parse::<u16>().is_ok_and(|n| (1..=100).contains(&n)),
+            "offset" if feed => value.parse::<u16>().is_ok_and(|n| n <= 10_000),
+            _ => false,
+        };
+        if !valid {
+            return false;
+        }
+    }
+    !keys.is_empty()
+}
+
 fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static str> {
     if path.len() > 4096
         || path
@@ -223,7 +269,7 @@ fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static
             | ("PUT", ["sources", _])
             | ("DELETE", ["provider"])
     );
-    if !allowed || (method == "GET" && body.is_some()) {
+    if !allowed || !valid_query(&parts, query) || (method == "GET" && body.is_some()) {
         return Err(ERROR);
     }
     if let Some(body) = body {

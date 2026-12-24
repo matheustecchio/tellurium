@@ -64,6 +64,28 @@ afterEach(() => {
 const posts = () =>
   fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 describe("public reporting and reader isolation", () => {
+  it("keeps date-only source reports free of invented local times", async () => {
+    guest = true;
+    vi.spyOn(api, "story").mockResolvedValue({
+      ...storyFixture,
+      updated_at: "2026-03-16T00:00:00Z",
+      event_at: "2026-03-17T00:00:00Z",
+      date_only: true,
+      sources: storyFixture.sources.map((source) => ({
+        ...source,
+        date_only: true,
+      })),
+    });
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { name: storyFixture.title });
+    const dates = container.querySelectorAll<HTMLTimeElement>("article time");
+    expect(dates.length).toBeGreaterThan(2);
+    for (const date of dates) {
+      expect(date.dateTime).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(date).not.toHaveAttribute("title");
+      expect(date).not.toHaveTextContent(/UTC|\d+:\d+/);
+    }
+  });
   it("acknowledges the exact rendered revision and retains the change snapshot", async () => {
     render(<App />);
     await screen.findByText(/Reading saved/);
@@ -411,4 +433,30 @@ it("shows a first-visit baseline and preserves duplicate confirmation as evidenc
   await screen.findByText("A fresh perspective.");
   expect(document.querySelectorAll(".timeline li")).toHaveLength(1);
   expect(document.querySelectorAll(".source-item")).toHaveLength(3);
+});
+it("only offers native terms links for approved sources", async () => {
+  history.replaceState({}, "", "/sources");
+  vi.stubGlobal("__TAURI__", { core: { invoke: vi.fn() } });
+  vi.spyOn(api, "session").mockResolvedValue({ user: null });
+  const unapproved = {
+    ...sourceFixture,
+    id: "discovery",
+    name: "Discovery pending",
+    review_status: "pending" as const,
+    enabled: false,
+    terms_url: "https://example.invalid/review",
+    license_url: null,
+  };
+  vi.spyOn(api, "sources").mockResolvedValue({
+    sources: [sourceFixture, unapproved],
+  });
+  render(<App />);
+  await screen.findByRole("heading", { name: unapproved.name });
+  const approved = screen.getByRole("heading", { name: sourceFixture.name });
+  expect(
+    within(approved.closest("article")!).getAllByRole("link"),
+  ).toHaveLength(2);
+  const pending = screen.getByRole("heading", { name: unapproved.name });
+  expect(within(pending.closest("article")!).queryByRole("link")).toBeNull();
+  expect(screen.getByText(unapproved.terms_url)).toBeVisible();
 });

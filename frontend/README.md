@@ -57,8 +57,9 @@ drift. Do not manually edit or format `src/api-schema.d.ts`.
 | `/settings`               | Account name, EN/pt-BR language and system/light/dark appearance       |
 | `/settings/analysis`      | Private provider, write-only key and optional saved context            |
 
-Feed pagination uses `limit=12` and bounded `offset`. Next-page availability is
-based on the returned page size, not an invented total. The backend owns ordering,
+Feed pagination requests `limit=13` and displays twelve stories. The extra row
+determines whether another page exists. Offsets align to page boundaries. An
+empty page retains a link back if stories disappear. The backend owns ordering,
 follow prioritization, history timestamps and saved-time order. Removing a saved
 story refreshes the saved edition. Topic identifiers stay equal to the contract's
 stable slugs. The Route 24 deep link remains supported alongside all civic stories.

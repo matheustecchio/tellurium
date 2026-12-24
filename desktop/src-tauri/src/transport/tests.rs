@@ -67,6 +67,69 @@ fn rejects_untrusted_inputs() {
         assert!(transport.external(url).is_err());
     }
 }
+#[test]
+fn accepts_only_contract_queries_for_each_route() {
+    for (method, path) in [
+        ("GET", "/api/v1/stories?lang=pt-BR&view=updates&q=p%C3%BAblico+%26+bus&limit=13&offset=9996&topic=transport"),
+        ("GET", "/api/v1/stories/route-24?lang=en"),
+        ("GET", "/api/v1/evidence/change?lang=pt-BR"),
+        ("GET", "/api/v1/topics?lang=en"),
+        ("POST", "/api/v1/stories/route-24/analysis?lang=pt-BR"),
+    ] {
+        assert!(validate(method, path, None).is_ok(), "{path}");
+    }
+    for (method, path) in [
+        ("GET", "/api/v1/stories?limit=0"),
+        ("GET", "/api/v1/stories?limit=101"),
+        ("GET", "/api/v1/stories?offset=10001"),
+        ("GET", "/api/v1/stories?offset=1.5"),
+        ("GET", "/api/v1/stories?lang=en&%6Cang=pt-BR"),
+        ("GET", "/api/v1/stories/route-24?view=updates"),
+        ("GET", "/api/v1/topics?lang=pt"),
+        ("GET", "/api/v1/stories?view=other"),
+        ("GET", "/api/v1/stories?unexpected=value"),
+        ("GET", "/api/v1/sources?lang=en"),
+        ("PUT", "/api/v1/provider?context=value"),
+        ("POST", "/api/v1/auth/logout?lang=en"),
+        ("POST", "/api/v1/stories/route-24/analysis?q=bus"),
+        ("DELETE", "/api/v1/provider?lang=en"),
+    ] {
+        assert!(validate(method, path, None).is_err(), "{path}");
+    }
+    let long = format!("/api/v1/stories?q={}", "a".repeat(121));
+    assert!(validate("GET", &long, None).is_err());
+}
+
+#[test]
+fn refreshed_reviews_and_story_changes_replace_external_permissions() {
+    let mut transport = Transport::new("http://127.0.0.1:18186").unwrap();
+    let terms = "https://example.com/terms";
+    let first = "https://example.com/first";
+    let second = "https://example.com/second";
+    let registry = |status: &str| {
+        serde_json::json!({"sources": [
+            {"review_status":status, "terms_url":terms}
+        ]})
+    };
+    transport.update_links("/api/v1/sources", &registry("approved"));
+    assert!(transport.external(terms).is_ok());
+    transport.update_links("/api/v1/sources", &registry("pending"));
+    assert!(transport.external(terms).is_err());
+    transport.update_links(
+        "/api/v1/stories/one?lang=en",
+        &serde_json::json!({"sources":[{"url":first}]}),
+    );
+    transport.update_links(
+        "/api/v1/evidence/second",
+        &serde_json::json!({"url":second}),
+    );
+    assert!(transport.external(first).is_ok());
+    assert!(transport.external(second).is_ok());
+    transport.update_links("/api/v1/stories/two", &serde_json::json!({"sources":[]}));
+    assert!(transport.external(first).is_err());
+    assert!(transport.external(second).is_err());
+}
+
 #[tokio::test]
 async fn sessions_buffering_redirects_and_isolation() {
     let listener = TcpListener::bind("127.0.0.1:18186").await.unwrap();
@@ -129,11 +192,13 @@ async fn sessions_buffering_redirects_and_isolation() {
     });
     let mut first = Transport::new("http://127.0.0.1:18186").unwrap();
     let mut second = Transport::new("http://127.0.0.1:18186").unwrap();
+    first.links.insert("https://example.com/guest".to_owned());
     let result = first
         .request("POST", "/api/v1/auth/login", Some("{}".into()))
         .await
         .unwrap();
     assert_eq!(result.status, 200);
+    assert!(first.links.is_empty());
     assert!(!result.body.contains("secret-test-token"));
     assert_eq!(
         first

@@ -218,6 +218,13 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         6
     );
     assert_eq!(revision(&pool, "tidal-garden").await, 3);
+    assert_eq!(revision(&pool, "night-observatory").await, 4);
+    let evidence: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM evidence WHERE story_id='night-observatory'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(evidence, 6);
     let fast_interval: bool = sqlx::query_scalar(
         "SELECT bool_and(next_attempt_at > clock_timestamp()+interval '45 seconds'
          AND next_attempt_at <= clock_timestamp()+interval '60 seconds')

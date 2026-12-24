@@ -141,5 +141,7 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
         duplicate.publisher = "Northbank Bulletin".into();
         reports.push(duplicate);
     }
+    let updates = crate::ingestion::follow_ups(&reports);
+    reports.extend(updates);
     reports
 }

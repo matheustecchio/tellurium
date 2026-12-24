@@ -1,41 +1,17 @@
-use sqlx::{postgres::PgPoolOptions, PgPool};
+mod support;
+use sqlx::PgPool;
 use std::time::Duration;
+use tellurium_backend::migrations;
 use tellurium_backend::{
     ingestion::{self, Report, WorkerConfig},
     seed,
 };
 
-async fn database() -> (PgPool, PgPool, String) {
-    let url =
-        std::env::var("DATABASE_URL").expect("DATABASE_URL required; persistence tests never skip");
-    let admin = PgPoolOptions::new().connect(&url).await.unwrap();
-    let schema = format!("test_ingestion_{}", std::process::id());
-    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    let search = format!("SET search_path TO {schema}");
-    let pool = PgPoolOptions::new()
-        .max_connections(8)
-        .after_connect(move |conn, _| {
-            let search = search.clone();
-            Box::pin(async move {
-                sqlx::query(sqlx::AssertSqlSafe(search))
-                    .execute(conn)
-                    .await?;
-                Ok(())
-            })
-        })
-        .connect(&url)
-        .await
-        .unwrap();
-    sqlx::migrate!().run(&pool).await.unwrap();
-    (admin, pool, schema)
-}
 fn changed(mut r: Report, id: &str, time: &str) -> Report {
     r.id = id.into();
     r.url = format!("/api/v1/evidence/{id}");
-    r.published = time.parse().unwrap();
+    r.published =
+        time::OffsetDateTime::parse(time, &time::format_description::well_known::Rfc3339).unwrap();
     r
 }
 async fn revision(pool: &PgPool, story: &str) -> i32 {
@@ -79,7 +55,10 @@ fn narrow_official_normalization_and_hostile_inputs() {
     let xml = include_str!("../fixtures/ecb.xml");
     let rates = ingestion::parse_ecb(xml.as_bytes()).unwrap();
     assert_eq!(rates[0].value, "1.0800");
-    assert_eq!(rates[0].published.to_rfc3339(), "2026-03-18T00:00:00+00:00");
+    assert_eq!(
+        rates[0].published,
+        time::macros::datetime!(2026-03-18 00:00 UTC)
+    );
     for input in [
         xml.replace("1.0800", "NaN"),
         xml.replace("2026-03-18", "2026-02-30"),
@@ -94,7 +73,9 @@ fn narrow_official_normalization_and_hostile_inputs() {
 
 #[tokio::test]
 async fn postgres_pipeline_policy_replay_concurrency_and_health() {
-    let (admin, pool, schema) = database().await;
+    let isolated = support::Database::new().await;
+    let pool = isolated.pool.clone();
+    let schema = &isolated.schema;
     let url = std::env::var("DATABASE_URL").unwrap();
     let separator = if url.contains('?') { "&" } else { "?" };
     let isolated_url = format!("{url}{separator}options=-c%20search_path%3D{schema}");
@@ -142,13 +123,13 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         )
     );
 
-    let announcement: chrono::DateTime<chrono::Utc> = sqlx::query_scalar(
+    let announcement: time::OffsetDateTime = sqlx::query_scalar(
         "SELECT occurred_at FROM developments WHERE story_id='route-24' AND revision=2",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(announcement.to_rfc3339(), "2026-03-16T19:05:00+00:00");
+    assert_eq!(announcement, time::macros::datetime!(2026-03-16 19:05 UTC));
     let template = seed::reports()
         .into_iter()
         .find(|r| r.id == "route-24-change")
@@ -227,7 +208,7 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         .unwrap()
         .parse::<i64>()
         .unwrap();
-    assert!((chrono::Utc::now().timestamp() - timestamp).abs() < 60);
+    assert!((time::OffsetDateTime::now_utc().unix_timestamp() - timestamp).abs() < 60);
     tokio::fs::remove_file(heartbeat).await.unwrap();
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM stories",)
@@ -396,7 +377,7 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         .await
         .unwrap();
     observation = changed(observation, "event-clock-corrected", "2026-03-19T09:00:00Z");
-    observation.event += chrono::Duration::minutes(1);
+    observation.event += time::Duration::minutes(1);
     ingestion::ingest_reports(&pool, vec![observation], false)
         .await
         .unwrap();
@@ -432,12 +413,7 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     .fetch_one(&pool)
     .await
     .unwrap());
-    pool.close().await;
-    sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
-        .execute(&admin)
-        .await
-        .unwrap();
-    admin.close().await;
+    isolated.close().await;
 }
 
 #[tokio::test]

@@ -8,8 +8,11 @@ axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sqlx = { version = "0.9.1", default-features = false, features = ["macros", "runtime-tokio", "postgres", "chrono", "migrate", "tls-native-tls"] }
-chrono = { version = "0.4", features = ["serde"] }
+# Keep SQLx facilities scoped to the PostgreSQL driver. No other database backend is needed.
+sqlx = { version = "0.9.1", default-features = false, features = ["derive", "runtime-tokio", "postgres", "tls-native-tls"] }
+sqlx-core = { version = "0.9.1", features = ["migrate"] }
+sqlx-postgres = { version = "0.9.1", features = ["time", "migrate"] }
+time = { version = "0.3.55", features = ["serde-human-readable", "serde-well-known", "macros"] }
 aes-gcm = { version = "0.11", features = ["zeroize"] }
 argon2 = { version = "0.6", features = ["zeroize"] }
 base64 = "0.23"

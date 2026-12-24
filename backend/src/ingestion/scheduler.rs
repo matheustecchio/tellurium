@@ -1,7 +1,7 @@
 use super::{adapters, apply};
-use chrono::{DateTime, Utc};
 use sqlx::{Acquire, PgPool};
 use std::{path::PathBuf, time::Duration};
+use time::OffsetDateTime;
 
 #[derive(Clone, Debug)]
 pub struct WorkerConfig {
@@ -34,7 +34,7 @@ impl WorkerConfig {
 /// Small local liveness marker containing only a UTC Unix timestamp.
 pub async fn heartbeat(config: &WorkerConfig) -> Result<(), std::io::Error> {
     if let Some(path) = &config.heartbeat_path {
-        tokio::fs::write(path, Utc::now().timestamp().to_string()).await?;
+        tokio::fs::write(path, OffsetDateTime::now_utc().unix_timestamp().to_string()).await?;
     }
     Ok(())
 }
@@ -66,7 +66,7 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
     let mut attempts = Vec::new();
     let mut batch = Vec::new();
     for source in sources {
-        let row: Option<(bool, DateTime<Utc>, i32)> = sqlx::query_as(
+        let row: Option<(bool, OffsetDateTime, i32)> = sqlx::query_as(
             "SELECT enabled AND review_status='approved' AND reviewed_at IS NOT NULL AND
                 license_url IS NOT NULL AND allow_storage AND allow_display AND
                 kind=$2,  COALESCE(next_attempt_at, 'epoch'::timestamptz),
@@ -79,7 +79,7 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
         let Some((allowed, next, failures)) = row else {
             continue;
         };
-        if !allowed || next > Utc::now() {
+        if !allowed || next > OffsetDateTime::now_utc() {
             continue;
         }
         let run: i64 = sqlx::query_scalar(

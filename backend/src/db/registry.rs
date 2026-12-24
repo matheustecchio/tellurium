@@ -1,6 +1,6 @@
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::PgPool;
+use time::OffsetDateTime;
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Source {
     pub id: String,
@@ -10,16 +10,19 @@ pub struct Source {
     pub license_url: Option<String>,
     pub attribution: String,
     pub review_status: String,
-    pub reviewed_at: Option<chrono::NaiveDate>,
+    pub reviewed_at: Option<time::Date>,
     pub allow_storage: bool,
     pub allow_display: bool,
     pub allow_ai: bool,
     pub enabled: bool,
-    pub last_attempt_at: Option<DateTime<Utc>>,
-    pub last_success_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub last_attempt_at: Option<OffsetDateTime>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub last_success_at: Option<OffsetDateTime>,
     pub last_error: Option<String>,
     pub failure_count: i32,
-    pub next_attempt_at: Option<DateTime<Utc>>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub next_attempt_at: Option<OffsetDateTime>,
     pub items_processed: i32,
 }
 pub async fn sources(pool: &PgPool) -> Result<Vec<Source>, sqlx::Error> {

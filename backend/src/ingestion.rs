@@ -5,8 +5,8 @@ pub use adapters::{parse_ecb, parse_usgs};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};
 
 use crate::seed::Bulletin;
-use chrono::{DateTime, Utc};
 use sqlx::{PgPool, Postgres, Transaction};
+use time::OffsetDateTime;
 
 #[derive(Clone, Debug)]
 pub struct Report {
@@ -24,8 +24,8 @@ pub struct Report {
     pub value: String,
     pub value_pt: String,
     pub status: String,
-    pub published: DateTime<Utc>,
-    pub event: DateTime<Utc>,
+    pub published: OffsetDateTime,
+    pub event: OffsetDateTime,
     pub url: String,
     pub synthetic: bool,
 }
@@ -34,9 +34,9 @@ pub struct Report {
 struct CurrentStory {
     revision: i32,
     current_value: String,
-    updated_at: DateTime<Utc>,
+    updated_at: OffsetDateTime,
     status: String,
-    event_at: Option<DateTime<Utc>>,
+    event_at: Option<OffsetDateTime>,
 }
 
 fn invalid() -> sqlx::Error {
@@ -160,7 +160,7 @@ async fn apply(
             }
             continue;
         }
-        let watermark: Option<DateTime<Utc>> =
+        let watermark: Option<OffsetDateTime> =
             sqlx::query_scalar("SELECT max(published_at) FROM evidence WHERE story_id=$1")
                 .bind(&r.story)
                 .fetch_one(&mut **tx)

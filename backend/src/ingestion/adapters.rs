@@ -1,9 +1,9 @@
 //! Narrow official adapters: only authorized structured observations become synthesis.
 use super::Report;
-use chrono::{DateTime, NaiveDate, Utc};
 use quick_xml::{events::Event, Reader};
 use serde_json::Value;
 use std::time::Duration;
+use time::{Date, OffsetDateTime};
 
 pub const USGS_FEED: &str =
     "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson";
@@ -70,10 +70,12 @@ pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
         parse_ecb(&body)
     }
 }
-fn millis(value: &Value) -> Result<DateTime<Utc>, &'static str> {
-    let date = DateTime::from_timestamp_millis(value.as_i64().ok_or("source_schema")?)
-        .ok_or("source_schema")?;
-    if !(1970..=2100).contains(&chrono::Datelike::year(&date)) {
+fn millis(value: &Value) -> Result<OffsetDateTime, &'static str> {
+    let date = OffsetDateTime::from_unix_timestamp_nanos(
+        i128::from(value.as_i64().ok_or("source_schema")?) * 1_000_000,
+    )
+    .map_err(|_| "source_schema")?;
+    if !(1970..=2100).contains(&date.year()) {
         return Err("source_schema");
     }
     Ok(date)
@@ -140,12 +142,14 @@ pub fn parse_usgs(body: &[u8]) -> Result<Vec<Report>, &'static str> {
         };
         let observation = format!(
             "M{mag}; latitude {lat}; longitude {lon}; depth {depth} km; event time {}",
-            event.to_rfc3339()
+            event
+                .format(&time::format_description::well_known::Rfc3339)
+                .map_err(|_| "source_schema")?
         );
         let observation_pt =
-            format!("M{mag}; latitude {lat}; longitude {lon}; profundidade {depth} km; horário do evento {}", event.to_rfc3339());
+            format!("M{mag}; latitude {lat}; longitude {lon}; profundidade {depth} km; horário do evento {}", event.format(&time::format_description::well_known::Rfc3339).map_err(|_| "source_schema")?);
         reports.push(Report {
-            id: format!("usgs-{id}-{}", published.timestamp_millis()), story: format!("earthquake-{id}"), source: "usgs".into(), topic: "science".into(), publisher: "U.S. Geological Survey".into(),
+            id: format!("usgs-{id}-{}", published.unix_timestamp_nanos() / 1_000_000), story: format!("earthquake-{id}"), source: "usgs".into(), topic: "science".into(), publisher: "U.S. Geological Survey".into(),
             title: format!("USGS earthquake observation {id}"), title_pt: format!("Observação sísmica do USGS {id}"),
             summary: format!("USGS reports {observation}. Observation status: {}. Measurements may change; damage and impacts are unknown.", p["status"].as_str().ok_or("source_schema")?),
             summary_pt: format!("O USGS informa {observation_pt}. Estado da observação: {}. As medições podem mudar; danos e impactos são desconhecidos.", if status == "confirmed" { "revisada" } else { "automática" }),
@@ -206,8 +210,11 @@ pub fn parse_ecb(body: &[u8]) -> Result<Vec<Report>, &'static str> {
                     if name != "Cube" || stack != ["Envelope", "Cube"] || date.is_some() {
                         return Err("source_schema");
                     }
-                    let day = NaiveDate::parse_from_str(&time, "%Y-%m-%d")
-                        .map_err(|_| "source_schema")?;
+                    let day = Date::parse(
+                        &time,
+                        time::macros::format_description!("[year]-[month]-[day]"),
+                    )
+                    .map_err(|_| "source_schema")?;
                     if day.to_string() != time {
                         return Err("source_schema");
                     }
@@ -256,8 +263,8 @@ pub fn parse_ecb(body: &[u8]) -> Result<Vec<Report>, &'static str> {
     }
     let date = date.ok_or("source_schema")?;
     let rate = rate.ok_or("source_schema")?;
-    let event = date.and_hms_opt(0, 0, 0).ok_or("source_schema")?.and_utc();
-    let day = date.format("%Y%m%d");
+    let event = date.midnight().assume_utc();
+    let day = date.to_string().replace('-', "");
     Ok(vec![Report {
         id: format!("ecb-usd-{day}-{}", rate.replace('.', "-")), story: format!("ecb-usd-{day}"), source: "ecb".into(), topic: "economy".into(), publisher: "European Central Bank".into(),
         title: format!("ECB USD reference rate for {date}"), title_pt: format!("Taxa de referência USD do BCE em {date}"),

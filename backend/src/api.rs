@@ -268,7 +268,15 @@ async fn read(
 ) -> Result<StatusCode, Problem> {
     let user = require_session(&pool, &headers).await?;
     let input = payload(input)?;
-    match db::read_for(&pool, &user.id, &id, input.revision, chrono::Utc::now()).await? {
+    match db::read_for(
+        &pool,
+        &user.id,
+        &id,
+        input.revision,
+        time::OffsetDateTime::now_utc(),
+    )
+    .await?
+    {
         Some(true) => Ok(StatusCode::NO_CONTENT),
         Some(false) => Err(invalid()),
         None => Err(missing()),

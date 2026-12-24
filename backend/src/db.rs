@@ -1,12 +1,12 @@
 use crate::dto::{Story, StorySummary};
-use chrono::{DateTime, Utc};
-use sqlx::{postgres::PgPoolOptions, PgPool};
+use sqlx_postgres::{PgPool, PgPoolOptions};
+use time::OffsetDateTime;
 pub mod accounts;
 pub mod registry;
 
 pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
     let pool = PgPoolOptions::new().max_connections(8).connect(url).await?;
-    sqlx::migrate!().run(&pool).await?;
+    crate::migrations::migrator().run(&pool).await?;
     Ok(pool)
 }
 
@@ -167,7 +167,7 @@ pub async fn read(
     pool: &PgPool,
     id: &str,
     revision: i32,
-    at: DateTime<Utc>,
+    at: OffsetDateTime,
 ) -> Result<Option<bool>, sqlx::Error> {
     read_for(pool, "demo", id, revision, at).await
 }
@@ -176,7 +176,7 @@ pub async fn read_for(
     reader_id: &str,
     id: &str,
     revision: i32,
-    at: DateTime<Utc>,
+    at: OffsetDateTime,
 ) -> Result<Option<bool>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     let current: Option<i32> = sqlx::query_scalar(

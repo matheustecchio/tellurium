@@ -41,13 +41,17 @@ pub fn bulletin(case: &str) -> Option<Bulletin> {
 
 pub(crate) fn report(b: Bulletin) -> Result<crate::ingestion::Report, sqlx::Error> {
     let bad = || sqlx::Error::Protocol("invalid fixture".into());
-    let published = b.published.parse().map_err(|_| bad())?;
+    let published =
+        time::OffsetDateTime::parse(b.published, &time::format_description::well_known::Rfc3339)
+            .map_err(|_| bad())?;
     if !matches!(b.value, "08:15" | "08:35") {
         return Err(bad());
     }
-    let event = format!("2026-03-17T{}:00Z", b.value)
-        .parse()
-        .map_err(|_| bad())?;
+    let event = time::OffsetDateTime::parse(
+        &format!("2026-03-17T{}:00Z", b.value),
+        &time::format_description::well_known::Rfc3339,
+    )
+    .map_err(|_| bad())?;
     Ok(crate::ingestion::Report {
         id: b.id.into(), story: "route-24".into(), source: b.source.into(), publisher: b.publisher.into(), topic: "transport".into(),
         title: "Route 24 morning departure".into(), title_pt: "Partida matinal da linha 24".into(),
@@ -106,9 +110,8 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
         for (index, (status, value, value_pt, summary, summary_pt)) in steps.into_iter().enumerate()
         {
             let id = format!("{story}-{}", index + 1);
-            let published = format!("2026-03-18T{:02}:00:00Z", 8 + index * 2)
-                .parse()
-                .expect("static time");
+            let published = time::macros::datetime!(2026-03-18 08:00 UTC)
+                + time::Duration::hours(2 * index as i64);
             reports.push(crate::ingestion::Report {
                 id: id.clone(),
                 story: story.into(),
@@ -125,14 +128,14 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
                 value_pt: value_pt.into(),
                 status: status.into(),
                 published,
-                event: "2026-03-18T07:30:00Z".parse().expect("static event"),
+                event: time::macros::datetime!(2026-03-18 07:30 UTC),
                 url: format!("/api/v1/evidence/{id}"),
                 synthetic: true,
             });
         }
         let mut duplicate = reports.last().expect("story step").clone();
         duplicate.id = format!("{story}-corroboration");
-        duplicate.published += chrono::Duration::minutes(20);
+        duplicate.published += time::Duration::minutes(20);
         duplicate.url = format!("/api/v1/evidence/{}", duplicate.id);
         duplicate.source = "northbank-bulletin".into();
         duplicate.publisher = "Northbank Bulletin".into();

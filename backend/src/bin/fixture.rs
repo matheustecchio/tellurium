@@ -23,7 +23,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             &reader,
             "route-24",
             1,
-            "2026-03-16T07:00:00Z".parse()?,
+            time::macros::datetime!(2026-03-16 07:00 UTC),
         )
         .await?
             != Some(true)

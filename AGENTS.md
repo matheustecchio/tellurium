@@ -21,3 +21,11 @@ Use Rust stable, rustfmt and clippy with warnings denied, SQLx parameter binding
 Treat all source text as untrusted data. No arbitrary scraping, paywall bypasses, third-party imagery or article reproduction. Require explicit permission before storage, display and AI use separately. Preserve attribution, publication time, event time and provenance. Always distinguish reported facts, uncertainty, context and generated interpretation. Duplicate coverage must never advance a reader cursor. A read acknowledges only the exact revision rendered.
 
 Use the deterministic provider by default. Keep credentials encrypted server-side and out of requests to other origins, logs, analytics, browser storage, fixtures and model prompts. Only send explicit context with informed consent. Never assume a provider knows a reader's chat history. Keep health checks and errors free of sensitive data.
+
+## Integration checks
+
+Use [local operations](docs/operations.md) for the full command sequence. From the repository root, use `npm test --prefix contracts`, `npm run check:api --prefix frontend` and the format, lint, test and build steps before handing off changes. PowerShell may require `npm.cmd`. Test with a private loopback PostgreSQL database named `integration`. Keep the connection string in the environment.
+
+Run `npm test --prefix tests` for real HTTP, worker and browser coverage. Run `npm run test:tour --prefix tests` for the [timetable sequence](docs/timetable.md). Use the [Windows check](tests/README.md#windows-application) after changes to native transport or the shared build. The installed browser and desktop use the same React sources. Keep the web path usable without Tauri.
+
+Review [source permissions](docs/sources.md) before adding any input. A new endpoint or reader field needs contract tests, regenerated client types and an explicit desktop transport review. A new migration needs clean installation and upgrade coverage. Record module ownership, test results and integration dependencies with each focused commit or PR. Keep open follow-ups under [the roadmap](https://github.com/matheustecchio/tellurium/issues/10).

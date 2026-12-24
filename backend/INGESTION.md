@@ -1,6 +1,6 @@
 # Ingestion and independent worker
 
-The ingestion module owns normalization, permission enforcement, fixture reporting and worker scheduling. Public M1 `seed::Bulletin`, `seed::bulletin(case)` and `ingestion::ingest(pool, bulletin)` signatures remain compatible. The fixture binary accepts exactly `initial`, `read-0700`, `duplicate` or `change` and keeps its original success output. The original Route 24 IDs and 08:15 → 08:35 values remain stable. Timeline timestamps describe the March 16 announcement; `stories.event_at` describes the March 17 scheduled departure.
+The ingestion module owns normalization, permission enforcement, fixture reporting and worker scheduling. Public `seed::Bulletin`, `seed::bulletin(case)` and `ingestion::ingest(pool, bulletin)` signatures remain compatible. The fixture binary accepts exactly `initial`, `read-0700`, `duplicate` or `change` and keeps its original success output. The original Route 24 IDs and 08:15 → 08:35 values remain stable. Timeline timestamps describe the March 16 announcement; `stories.event_at` describes the March 17 scheduled departure.
 
 ## Running
 
@@ -34,7 +34,7 @@ Transport uses HTTPS with platform certificate validation, no environment proxy,
 
 `ingest_reports(pool, reports, live)` is an ingestion-owned normalized batch interface, not a DTO or HTTP endpoint. `live` is an explicit capability supplied by validated worker configuration, never by feed input. The original CLI wraps its bulletin into a normalized report and calls the same transactional application function as the worker. All persistence uses bound SQL parameters.
 
-A transaction-scoped PostgreSQL advisory lock (24001, retained from M1) serializes creation, evidence and revisions with CLI ingestion. A concurrent worker that cannot acquire the lock skips its cycle; no duplicate source attempt is started. This deliberately favors simple correctness over ingestion throughput and can briefly block manual ingestion during a live fetch. Registry rows are locked through the transaction to prevent a permission-change race. A worker cycle gathers all eligible sources and orders their normalized reports by publication time and stable evidence ID, across publisher boundaries. Manual batches use the same ordering.
+A transaction-scoped PostgreSQL advisory lock (24001) serializes creation, evidence and revisions with CLI ingestion. A concurrent worker that cannot acquire the lock skips its cycle; no duplicate source attempt is started. This deliberately favors simple correctness over ingestion throughput and can briefly block manual ingestion during a live fetch. Registry rows are locked through the transaction to prevent a permission-change race. A worker cycle gathers all eligible sources and orders their normalized reports by publication time and stable evidence ID, across publisher boundaries. Manual batches use the same ordering.
 
 A new evidence item may corroborate a story without changing its revision. Materiality compares factual value, certainty status and event time against the current story. The publication watermark includes every existing evidence item, including nonmaterial corroboration, so a late conflicting older report cannot reverse a newer observation. Equal-time conflicting reports remain evidence but do not manufacture a later development; deterministic evidence-ID order resolves clean-batch ordering. Evidence-ID collisions with another story or source reject the report before creating a story. Replays preserve evidence, revisions and reader cursors.
 
@@ -46,7 +46,9 @@ Every eligible worker source attempt has `ingestion_runs` history and `sources` 
 
 The corpus contains six original explicitly synthetic stories: Route 24 (transport), tidal garden (climate), night observatory (science), repair market (economy), river archive (culture) and library mesh (technology). Every story has English and Brazilian Portuguese title, summary and context, with localized timeline fields and local evidence citations. The civic desk supplies multiple genuine developments within each of five stories, including open questions and disputed claims; the bulletin supplies later corroboration. Confirming a plan or test result does not imply that an unresolved scientific, economic or historical claim became true. Source publication and event dates remain distinct.
 
-The small official-shaped samples in `fixtures/` are synthetic test data, not downloaded feeds. Tests never issue HTTP calls. With the dedicated local PostgreSQL database configured and `CARGO_BUILD_JOBS=2`, run:
+The [wire bulletins](fixtures/follow-ups.json) exercise classification by type and matching by normalized district and subject. Two reports with different titles confirm the same Northbank signal. Only the first new state advances the timeline. These controlled rules are deliberately limited to supported sources.
+
+The small official-shaped samples in `fixtures/` are synthetic test data, not downloaded feeds. Official adapter tests run without external HTTP calls. With the dedicated local PostgreSQL database configured and `CARGO_BUILD_JOBS=2`, run:
 
 ```powershell
 cargo fmt --check
@@ -56,18 +58,6 @@ cargo build
 cargo build --release
 ```
 
-`tests/ingestion.rs` requires PostgreSQL and creates a process-specific `test_ingestion_*` schema in the configured database. It runs the actual fixture CLI sequence, two concurrent `worker --once` processes with an isolated search path, replay, heartbeat, publication-watermark regression, source permission rejection, evidence collisions, certainty/material revisions and injected database failure/recovery. The existing timetable suite remains unchanged. The test removes its own schema after success; a failed assertion leaves that schema for investigation. Offline parser tests cover hostile narrative exclusion, partner filtering, exact ECB decimal precision, URL/range/schema/body limits, malformed XML and DTD rejection. The scheduler unit test verifies bounded exponential retry intervals.
+`tests/ingestion.rs` uses isolated PostgreSQL schemas. It runs the CLI sequence, two concurrent `worker --once` processes, replay, heartbeat, publication-watermark regression, source permission rejection, evidence collisions, certainty changes and injected database failure and recovery. Parser tests check partner filtering, exact ECB decimal precision, URL and body bounds, malformed XML and DTD rejection. The workflow retains no downloaded article text. The [timetable guide](../docs/timetable.md) exercises the signed-in flow using the optional `FIXTURE_READER_ID` in the test CLI. No HTTP endpoint can backdate a visit.
 
-Integration needs: none for contracts, migrations, shared types or manifest. The lead may keep the documented optional `FIXTURE_READER_ID` wiring in the CLI for account-specific read demonstrations. No source was enabled externally, no real HTTP request or paid provider call was made, and no publication is required.
-
-## Validation record
-
-Validated locally on 2026-12-23 with Rust 1.100.1 stable and the dedicated PostgreSQL 18 ingestion database. All cargo executions used two build jobs. Exact commands from the checkout root:
-
-- `cargo fmt --manifest-path backend/Cargo.toml --check`
-- `cargo clippy --manifest-path backend/Cargo.toml --all-targets -- -D warnings`
-- `cargo test --manifest-path backend/Cargo.toml`: five tests passed (one scheduler unit test, three ingestion tests and the unchanged M1 integration test), none skipped. This includes four actual fixture CLI invocations, two concurrent worker subprocesses and a further due-source worker replay.
-- `cargo build --manifest-path backend/Cargo.toml`
-- `cargo build --manifest-path backend/Cargo.toml --release`
-
-The shared manifest still emits its pre-existing unused `aes-gcm` and `argon2` dependency warnings; no shared manifest change was made. Source transport was not exercised against real servers, as required; official adapter tests use only synthetic local samples. Earlier failing ordering assertions may leave isolated `test_ingestion_*` schemas for investigation; the final successful run cleans its own schema. No public database tables were used by the tests.
+See [integrated verification](../docs/review.md) for local and CI checks. The limits on interrupted cycles and larger event corpora are tracked under [#21](https://github.com/matheustecchio/tellurium/issues/21) and [#20](https://github.com/matheustecchio/tellurium/issues/20).

@@ -1,85 +1,36 @@
-# Integration verification review
+# Tellurium 0.1.0 verification
 
-Scope: GitHub #7, baseline `b059d57`, branch `test/integration`. Changes are limited
-to the independent `tests/` npm package, GitHub workflow, operations and this
-review. No frontend, Rust, contract, migration or Docker changes are included.
+The integrated review branch is [build/mvp](https://github.com/matheustecchio/tellurium/pull/25). This record covers private development and local evaluation. See [operations](operations.md) for prerequisite packages, ports and the dedicated PostgreSQL database. The automated checks use synthetic reports and deterministic analysis.
 
-## Verified locally on 2026-12-24
+## Local results on 2026-12-24
 
-Windows, PostgreSQL 18 in the dedicated `integration` database, Rust stable and
-Node 26.13.0/npm 11.20.0 were available. CI explicitly selects Node 24 LTS.
-Database credentials were loaded privately into the environment and never logged
-or committed. Test schemas had random names and excluded `public` from lookup.
+The integrated checkout was exercised on Windows with PostgreSQL 18, Rust stable, Node 26 and Chromium. Tests used dedicated databases or randomly named temporary schemas. The table lists commands from the repository root unless a directory is specified.
 
-| Command from repository root | Observed result |
+| Check | Result |
 | --- | --- |
-| `cargo fmt --manifest-path backend/Cargo.toml --all -- --check` | Passed |
-| `cargo clippy --locked --manifest-path backend/Cargo.toml --all-targets -- -D warnings` | Passed |
-| `cargo test --locked --manifest-path backend/Cargo.toml` | 20 passed, none skipped (15 library, 1 accounts, 3 ingestion, 1 timetable) |
-| `cargo build --locked --manifest-path backend/Cargo.toml --bins` | Passed |
-| `npm.cmd test --prefix contracts` | 3 schema/contract tests passed |
-| `npm.cmd run check:api --prefix frontend` | No generated API drift |
-| `npm.cmd run lint --prefix frontend` | Passed |
-| `npm.cmd run format:check --prefix frontend` | Passed |
-| `npm.cmd test --prefix frontend` | 19 passed |
-| `npm.cmd run build --prefix frontend` | TypeScript and production build passed |
-| `npm.cmd run test:browser --prefix frontend` | 10 mocked production Chromium tests passed |
-| `node tests/run.mjs --skip-build` | Both real HTTP regressions, then 1 independent integrated Chromium journey passed |
-| `node tests/run.mjs` | Full build and same real HTTP/Chromium sequence passed; owned resources cleaned up |
-| `npm.cmd run check:workflows --prefix tests` | YAML, event, permission, runner, action SHA and desktop gate checks passed |
-| `npm.cmd audit --prefix tests` | Zero known dependency vulnerabilities |
+| In `backend/`, run `cargo fmt --all -- --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` and debug and release builds | Passed. 22 tests covered the library, accounts, ingestion and timetable, including a database upgrade. |
+| `npm test --prefix contracts` and `npm run check:api --prefix frontend` | Three schema checks passed and generated client types matched OpenAPI. |
+| In `frontend/`, run `npm run lint`, `npm run format:check`, `npm test`, `npm run build` and `npm run test:browser` | Passed. 23 Vitest tests and 13 production Chromium cases with intercepted requests. |
+| `npm test --prefix tests` | Passed both real HTTP regressions and an independent integrated Chromium journey with Axum, the fixture worker and PostgreSQL. |
+| `npm run test:tour --prefix tests` | Passed the automated counterpart of the [guided timetable walkthrough](timetable.md#try-it-in-a-browser). |
+| [Windows build](../desktop/README.md) | Formatting and warning-denied Clippy passed, five native tests passed and the locked release executable and NSIS package were built. |
+| In `tests/`, run `npm test -- --desktop` after rebuilding the release executable | Passed the real Windows WebView2 journey, including an independently authenticated client observing saved state. |
+| `npm run check:workflows --prefix tests`, actionlint and `docker compose config --quiet` | Passed. Docker Engine execution took place in Linux CI. |
 
-The independent browser journey proves real registration/login/logout and cookie
-protection, persisted follows and ranking, filtered search, bookmarks/history,
-exact revision reads, initial/duplicate/change replay, citations and unchanged
-reporting across optional commuter/cyclist interpretation. It verifies private
-profile persistence, user switching with isolated preferences and server state,
-no private browser storage, denied missing-header/guest/non-admin/stale/consent
-requests, administrator pause/re-enable, and denied pending-source enablement.
-It also verifies EN/pt-BR reporting, 320px layout without horizontal overflow,
-zero axe violations on the real story in both languages, offline shell fallback
-and absence of cached API responses. The fixture worker runs twice and preserves
-the same story summaries. All stories are synthetic and external AI/live sources
-are disabled. The browser rejects off-origin traffic; none was attempted.
+The initial [hosted workflow](https://github.com/matheustecchio/tellurium/actions/runs/51533026467) passed all three jobs on Node 24. Consult [the current PR checks](https://github.com/matheustecchio/tellurium/pull/25/checks) for the latest revision, including the upgrade, tour and Compose restart regressions. Hosted checks have read-only repository access. They do not upload packages, logs containing credentials or browser traces.
 
-Test authoring exposed a navigation race in the harness after logout and a
-timeline comparison made before opening a citation. Both harness assertions were
-corrected; no product defect was established. The initial failed harness had a
-Windows child-exit cleanup hang; the runner now recognizes terminated children.
-Its one leftover synthetic schema was identified and removed explicitly after
-verifying its contents. Subsequent runs cleaned up normally.
+## What was observed
 
-## Workflow review and residual risks
+- **Updates.** A reader acknowledged the 08:15 departure at 07:00. By 19:00 two publishers agreed about it, with no change. The 19:05 correction created one 08:15 → 08:35 update with a source. Reopening cleared the unread indicator and retained the timeline. An existing first-milestone database retained the read and both original citations through the upgrade.
+- **Personalization.** Following changed the front page. Saving, searching, history and the changes filter worked across sessions. A commuter and a cyclist saw different interpretations of identical reporting. Arrival remained unknown. The tests rejected stale revisions and missing consent.
+- **Independence.** A separate worker ran two 60-second fixture cycles without a browser or API. The second cycle added three successful source attempts while retaining six stories and 28 distinct pieces of evidence. The normal interval is 900 seconds.
+- **Privacy.** Separate readers had separate preferences, cursors, bookmarks, sessions and encrypted settings. Tests covered cross-tab identity changes, credential replacement and removal, failure redaction, policy withdrawal, denied source administration and the external request budget. A local compatible mock exercised transport and generated-response validation without a paid request.
+- **Browser.** Chromium reported no installability errors for the production shell. Browser tests checked English and Brazilian Portuguese, 320 px layout, keyboard access, offline fallback and absence of cached API responses. Automated axe checks found no violations on the tested story views.
+- **Desktop.** The [packaged reader](proof/desktop.png) logged in, followed, searched, acknowledged, saved, requested a deterministic interpretation, changed language and theme, and signed out. The session stayed in Rust memory. The web session was independent.
+- **Optional official inputs.** A separate one-off check in an isolated database obtained 18 qualifying USGS observations and one ECB observation. Both remained ineligible for AI processing and were disabled again. Counts vary with publication time. Live sources are never required for the tests or the default edition. See [permissions and attribution](sources.md).
 
-Checkout v6.0.2 (`de0fac2e4500dabe0009e67214ff5f5447ce83dd`) and setup-node v6.1.0
-(`395ad3262231945c25e8478fd5baf05154b1d79f`) were verified against their upstream
-release tags using `git ls-remote`. The workflow uses full SHAs and disables
-persisted checkout credentials. No artifacts, raw service logs, resolved Compose
-configuration or generated secrets are uploaded.
+## Limits and follow-up
 
-`tests/.cache/actionlint/actionlint.exe -shellcheck= -pyflakes=
-.github/workflows/verify.yml` passed with actionlint 1.7.12. Its downloaded release
-archive was checked against the upstream SHA-256 checksum before execution. The
-binary and archive are ignored local tooling. ShellCheck and Python checks were
-disabled because neither tool is installed here; no Python steps exist.
+Browser installability checks do not cover every physical device or a complete assistive technology review. The NSIS package has no distribution certificate and was neither installed nor published. The compatible provider was exercised against a local mock. A valid citation identifier does not establish semantic accuracy of generated text. No external model request, public deployment or load certification was performed.
 
-Docker Engine is unavailable on this machine. Compose configuration, build,
-health and web-proxy smoke are automated for Linux CI but have **not** been run
-here. Dockerfiles and `.dockerignore` were reviewed: backend production builds
-use `cargo build --release --bins`, embedded migrations are production sources,
-and the frontend production command uses the OpenAPI contract and source tree;
-neither requires ignored tests. Runtime container networking, image availability
-and health timing remain CI risks until the coordinator triggers that job.
-
-The Windows Tauri gate and commands were agreed with the coordinator. The
-baseline has no desktop manifest; native compilation and NSIS output remain
-unverified until desktop integration. No installer is published or uploaded.
-GitHub Actions execution, Node 24 behavior, Linux browser system dependencies and
-Compose runtime are not proven by local Windows checks or static YAML review.
-
-The suite intentionally uses the deterministic provider, synthetic reporting and
-local HTTP. It does not validate live feeds, external AI, TLS termination, real
-credentials, public deployment, cross-machine load or manual screen-reader use.
-Axe is an automated check, not a complete accessibility review. Forced process
-termination may leave the printed owned schema behind; normal assertion failures
-run cleanup. No shared tables are reset.
+See [the roadmap](https://github.com/matheustecchio/tellurium/issues/10) for release gates, future work and acceptance criteria. Review [the delivery sequence](integration.md#review-order) before integrating the stack into the default branch.

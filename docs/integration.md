@@ -1,43 +1,68 @@
 # Integration boundaries for 0.1.0
 
-The contract is [OpenAPI](../contracts/openapi.yaml), generated in frontend/src/api-schema.d.ts. Apply [numbered SQL migrations](../backend/migrations) with SQLx on both process startups. Do not edit an applied migration. All processes use DATABASE_URL. This is a local release with no public deployment.
+## Shared interfaces
 
-## Core
+The integration lead owns [OpenAPI](../contracts/openapi.yaml), [migrations](../backend/migrations), common DTOs and manifests, transport changes and release verification. Propose shared interface changes before editing consumers. Update the schema first, regenerate `frontend/src/api-schema.d.ts` with `npm run generate:api --prefix frontend`, then run both contract and client checks. Breaking changes require an explicit compatibility plan.
 
-Own backend/src/api.rs, api/, db.rs, db/, bin/api.rs, bin/admin.rs, tests/timetable.rs, tests/accounts.rs and backend/README.md. Keep the public router(pool) signature for tests. Use submodules declared inside api.rs or db.rs. No manifest, DTO, lib.rs or schema edits. Use parameter binding and concrete typed results.
+| Owner | Implementation | Integration surface |
+| --- | --- | --- |
+| Reader accounts | `backend/src/api.rs`, `api/`, `db.rs`, `db/`, `bin/api.rs`, `bin/admin.rs` | `router(pool)`, session resolution, snapshot reads, follows, bookmarks, public and private feeds |
+| Ingestion | `backend/src/ingestion.rs`, `ingestion/`, `seed.rs`, `bin/fixture.rs`, `bin/worker.rs`, `backend/fixtures/` | `Report`, `ingest_reports`, `cycle`, registry health and synthetic records |
+| Analysis | `backend/src/analysis.rs`, `analysis/` | `AnalysisProvider`, `settings`, `save`, `clear`, `analyze_for` and sanitized `ProviderError` |
+| Web | `frontend/` | Generated API types, React routes, translations, offline shell, browser tests |
+| Desktop | `desktop/` with the shared `frontend/src/native.ts` adapter | Packaged Vite assets, `api_request`, `open_external` |
+| Verification | `tests/`, `.github/workflows/`, `docs/operations.md` | Dedicated schema, independent HTTP, Chromium, desktop and container checks |
 
-Guests see public reporting without anyone else's read or bookmark state. Optional guest analysis uses the deterministic provider. Require sessions for personal writes, saved views and provider settings. Never expose the CLI-only demo cursor. Reject invalid payloads using sanitized Problem JSON. All writes including auth need X-Tellurium-Client set to 1. No permissive CORS. Set Cache-Control no-store. Use HttpOnly SameSite=Lax session cookies with path /, SESSION_SECURE=true for HTTPS, local HTTP default false. BIND_ADDR defaults to 127.0.0.1:8080. Source enablement requires an authenticated admin, approved policy and ALLOW_LIVE_SOURCES=true for official sources. A local `admin <email>` binary promotes an existing reader. No implicit first-user administrators.
+## Database evolution
 
-Use visible_stories for all user-facing reporting including standalone evidence. Resolve lang=pt-BR with per-field English fallback, including timeline text. Return list objects exactly as specified. Sort history by last read, bookmarks by saved time, home by follows then change recency. A repeat read of the same version refreshes history. A stale acknowledgement never regresses a cursor. Filter with q, topic, view, limit and offset. Keep the evidence id stable.
+Apply forward-only SQL files. Add each new entry to `backend/src/migrations.rs`. An automated parity test verifies embedded steps against the SQLx directory loader. The API, worker and operator binaries migrate at startup. Never alter an applied file.
 
-The lead wires provider routes after integration. Keep the initial analyze function callable in the core branch. Expose from api.rs the pool + HeaderMap session lookup, failure type, JSON extraction and language-aware story lookup for the lead. Document signatures. Preserve db::connect and the existing demo db::read wrapper for the CLI. Add db::read_for(pool, reader_id, id, revision, at) for application accounts. Keep DTOs in independent modules for new routes.
+| Version | Responsibility |
+| --- | --- |
+| 0001 | Stories, material developments, source evidence and the initial read cursor |
+| 0002 | Accounts, private sessions, topics, follows, bookmarks and read ownership. Preserves the CLI-only demonstration identity |
+| 0003 | Source policy, health, attempt history, localized synthesis and the visibility view |
+| 0004 | Encrypted model settings per reader |
+| 0005 | Per-reader external attempt budget |
+| 0006 | Cited observations, fixture backfill and date-only source metadata |
 
-## Ingestion
+## HTTP and reader state
 
-Own backend/src/ingestion.rs, ingestion/, seed.rs, bin/worker.rs, bin/fixture.rs, tests/ingestion.rs, fixtures/ and backend/INGESTION.md. No other modules. Keep the previously public seed::bulletin and ingestion::ingest compatible. The lead connects the optional FIXTURE_READER_ID CLI switch to read_for during integration.
+The API uses snake case and UTC RFC 3339 timestamps. A date-only flag preserves source precision. Use `lang=en` or `lang=pt-BR` on localized routes. Read and write ownership comes from the opaque session. Guests can read public stories and request local interpretation. Account-specific feeds, writes and settings require authentication. Every write includes `X-Tellurium-Client: 1`. There is no cross-origin credential mode. Responses set `Cache-Control: private, no-store`. Use secure session cookies for HTTPS.
 
-Use a 900 second default WORKER_INTERVAL_SECONDS. The `worker` binary runs independently. `worker --once` processes the same sources exactly once. INGESTION_MODE=fixtures by default. INGESTION_MODE=live requires ALLOW_LIVE_SOURCES=true and a separately enabled official source. No network fallback. The fixture batch must yield several genuinely different original stories and multiple reports of one event. Preserve deterministic manual initial, duplicate, read-0700 and change commands on clean databases. Use the same pipeline for both. Order by publication with material changes and duplicate handling under a transaction. Record health in sources and ingestion_runs without preserving raw feeds. Log only static reasons. Never store disallowed material. See [policy](sources.md).
+`PUT /api/v1/stories/{id}/read` acknowledges only the revision rendered. `GET /api/v1/stories?view=updates` selects previously read stories with material developments. The timestamp of the last acknowledgement is separate from the revision. See [the timetable](timetable.md) for executable acceptance criteria.
 
-Include at least one engaging synthetic story in each seeded topic, with English and Brazilian Portuguese synthesis, citations and short summaries. Use a mix of reported, disputed and open questions. Keep topic slugs stable. Set synthetic explicitly. Keep Route 24 easy to find, with 08:15 and 08:35 unchanged and the same evidence identities.
+## Worker and analysis
 
-## Analysis
+The [worker](../backend/INGESTION.md) and fixture CLI share the normalization and evidence path. The default edition uses `INGESTION_MODE=fixtures`. Official mode additionally requires operator flags and an enabled, reviewed source. The [registry](sources.md) controls storage, display and model use independently.
 
-Own backend/src/analysis.rs, analysis/, tests/providers.rs and backend/PROVIDERS.md. Keep the existing function analyze(story, request) for the first milestone. Use existing common dto types, sqlx::PgPool and thin HTTP-independent functions. Expose the following interface for the lead to wire into Axum.
+The browser presents the actual model and destination before consent. Changing context clears the previous result and consent. The client submits only the reviewed text, rendered revision, provider, model and, for external requests, the exact disclosed endpoint. The server verifies the endpoint without routing to user input. The [provider guide](../backend/PROVIDERS.md) describes the storage key, model response validation and attempt budget.
 
-- `async fn settings(pool: &PgPool, reader: &str) -> Result<ProviderSettings, ProviderError>`
-- `async fn save(pool: &PgPool, reader: &str, input: ProviderInput) -> Result<ProviderSettings, ProviderError>`
-- `async fn clear(pool: &PgPool, reader: &str) -> Result<(), ProviderError>`
-- `async fn analyze_for(pool: &PgPool, reader: Option<&str>, story: &Story, request: &AnalysisRequest, lang: &str) -> Result<Analysis, ProviderError>`
-- Public ProviderInput (Deserialize), ProviderSettings (Serialize) and ProviderError with safe status(), code(), message() returning u16 and static string slices. No plaintext secrets in Debug.
+## Validation
 
-Use deterministic / local-v1 by default. AI_ENCRYPTION_KEY is a base64-encoded random 32-byte server secret. Without it, disable persisted keys and personal context but allow ephemeral deterministic analysis. Credentials and saved context use separate authenticated envelopes bound to reader, field and destination. Context is only shared when explicitly present and consented to on this request. A stored profile is an editable suggestion. It never implicitly enters a prompt. ALLOW_EXTERNAL_AI defaults to false. AI_BASE_URL is a server-controlled HTTPS base ending in /v1. Disallow redirects, unsafe destinations and credential-bearing URLs. Only explicit, consented, revision- and configuration-matched requests may use the external provider. Reject disallowed source policies. Keep tests offline, using a local test-only HTTP server for provider behavior.
+Read [operations](operations.md) before running tests. Start from the same signed baseline in independent worktrees. Keep every PostgreSQL test isolated. Use a separate production build and the actual server for integration checks. Validate local changes before merging them into the integration branch. Run the entire stack again after shared changes. See [verification](review.md) for evidence and [the follow-up list](https://github.com/matheustecchio/tellurium/issues/10) for release gates.
 
-## Browser and desktop
+## Review order
 
-The website owns frontend/ only. Use relative /api/v1 requests, credentialed same-origin sessions, X-Tellurium-Client: 1 on writes and a lang query where documented. For authenticated analysis, present the actual provider, model and destination before consent. Send the revision, provider and model with each request. Clear context and results on identity or story changes, sign-out or consent changes. No local/session storage of credentials, context, account data or API responses. An anonymous theme and language choice may persist. Never cache /api/ with a service worker.
+The first pair of worktrees shared `94fdbff`. They proved [the timetable case](timetable.md) before the scope expanded. The next four worktrees shared `742fcad`. Desktop and independent verification started from `b059d57` after the web and API worked together. Separate sessions used isolated Git worktrees. The build, server and tests require no orchestration software.
 
-The native host consumes the same web production bundle. The lead will connect a narrowly scoped desktop transport at the web request boundary once the browser integration is stable. Keep browser fetch and external citation opening in named adapters. No desktop imports in core UI. Preserve web history routing for deep links. Use the local satellite identity and original visual reporting, keep /stories/route-24 functional.
+| Worktree relative to the coordinator checkout | Branch | Reviewed contribution |
+| --- | --- | --- |
+| `feat-backend-core/` | `feat/backend-core` | `fc3d0bf`, then `ccfef97` |
+| `feat-frontend/` | `feat/frontend` | `6862e36`, then `fee6fa9` |
+| `feat-ai-providers/` | `feat/ai-providers` | `cc8a2e3` |
+| `feat-news-ingestion/` | `feat/news-ingestion` | `3c04935` |
+| `feat-desktop/` | `feat/desktop` | `bd65073` |
+| `test-integration/` | `test/integration` | `9ae8fab` |
 
-## Ownership of cross-module changes
+The coordinator added the shared contracts, migrations, transport wiring, infrastructure and further regressions in the integrated checkout. Review these cumulative PRs in order. Each has the preceding branch as its base. Preserve commit ancestry and retarget each next PR to the default branch after its predecessor lands. Recheck the diff and CI after changing a base. Keep base branches until their dependent PRs have been retargeted.
 
-The lead owns contracts/, backend/migrations/, Cargo.toml, Cargo.lock, src/lib.rs, src/dto.rs, infrastructure, shared transport and root docs. Request additions before editing these files. Unit tests may live in the owned modules. Test PostgreSQL writes in an isolated schema and document any integration needs. Never silently skip persistence tests.
+| Review | Head | Focus |
+| --- | --- | --- |
+| [#8](https://github.com/matheustecchio/tellurium/pull/8) | `feat/timetable` | Initial vertical slice |
+| [#9](https://github.com/matheustecchio/tellurium/pull/9) | `review/accounts` | Shared contracts, accounts and reader state |
+| [#17](https://github.com/matheustecchio/tellurium/pull/17) | `review/analysis` | Credential storage and consent |
+| [#18](https://github.com/matheustecchio/tellurium/pull/18) | `review/ingestion` | Policy-aware ingestion and evidence |
+| [#19](https://github.com/matheustecchio/tellurium/pull/19) | `review/web` | Reader, PWA, runtime and cross-module behavior |
+| [#24](https://github.com/matheustecchio/tellurium/pull/24) | `review/desktop` | Tauri and native transport |
+| [#25](https://github.com/matheustecchio/tellurium/pull/25) | `build/mvp` | Integrated tests, hardening, CI and release notes |

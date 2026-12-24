@@ -1,20 +1,20 @@
 # Local release operations
 
 Tellurium 0.1.0 is a local release. These instructions prepare a private local
-installation or isolated verification environment; they do not publish a site.
+installation or an isolated verification environment.
 Use the reviewed source policies and fixture mode. Storage, display and AI
 permission are separate and must not be inferred from a reachable source URL.
 
 ## Native integrated checks
 
-Prerequisites: Rust stable with rustfmt/clippy, Node 24 LTS and npm, Chromium,
+Install Rust stable with rustfmt and Clippy, Node 24 LTS or later, npm, Chromium,
 and PostgreSQL 18. Create a dedicated database named `integration` and provide its
 connection string through your shell's private secret manager as `DATABASE_URL`.
 The test role needs CREATE SCHEMA and ownership of its own schemas. Never point
 this suite at an application or production database, print the URL, put it on a
 command line, or commit it. The suite does not manage or stop PostgreSQL.
 
-From the repository root in PowerShell (`npm` works directly on Linux):
+Run the following from the repository root in PowerShell. Use `npm` on Linux.
 
 ```powershell
 npm.cmd ci --prefix contracts
@@ -31,9 +31,8 @@ On Linux install browser system libraries using `npx playwright install
 --with-deps chromium` from `tests/`. `npm test` builds all Rust binaries and the
 production frontend, runs both real HTTP regressions in order (timetable first),
 then the real Chromium journey. It supplies `TEST_API_URL`, an isolated
-`search_path`, `BIND_ADDR=127.0.0.1:18187`, and `TELLURIUM_API_PORT=18187`; the
-production preview uses 4187. Existing listeners cause a failure, never reuse or
-termination. Avoid concurrent runs in this checkout because ports and build
+`search_path`, `BIND_ADDR=127.0.0.1:18187`, and `TELLURIUM_API_PORT=18187`. The
+production preview uses 4187. The runner refuses occupied ports and leaves existing listeners alone. Avoid concurrent runs in this checkout because ports and build
 outputs are deliberately exclusive.
 
 `AI_ENCRYPTION_KEY` is a fresh random 32-byte base64 value held only in the runner
@@ -46,12 +45,12 @@ environment variables while investigating this suite.
 The runner uses `integration_<32 random hex characters>` with no public-schema
 fallback. HTTP and browser phases get fresh contents only within that owned
 schema. Normal success and assertion failures remove it and stop owned API/web
-children. An OS kill or machine shutdown may leave it behind: use the printed
+children. An OS kill or machine shutdown may leave it behind. Use the printed
 schema identifier and verify ownership before manually removing exactly that
 schema from `integration`. Never reset shared tables or remove schemas by a broad
 prefix match.
 
-Additional quality checks, with the same private `DATABASE_URL` already set:
+Use the same private `DATABASE_URL` for these additional quality checks.
 
 ```powershell
 cargo fmt --manifest-path backend/Cargo.toml --all -- --check
@@ -66,17 +65,18 @@ npm.cmd test --prefix frontend
 npm.cmd run build --prefix frontend
 npm.cmd run test:browser --prefix frontend
 npm.cmd run check:workflows --prefix tests
+npm.cmd run test:tour --prefix tests
 ```
 
 The frontend browser suite uses mocked responses and its own configured preview;
 the independent `tests/` suite proves real persistence and process integration.
-Both run in CI. A successful compilation alone is not functional verification.
+Both run in CI. Follow the [timetable guide](timetable.md) to try the same stages interactively.
 
 ## Dedicated Compose installation and smoke
 
-Requires a Linux Docker Engine with Compose v2. Use a new private checkout and a
+Use a Linux Docker Engine with a current Compose plugin. Use a new private checkout and a
 dedicated Compose project so its generated credentials and volume cannot collide
-with an existing installation. From that checkout:
+with an existing installation. Run these commands from that checkout.
 
 ```sh
 export COMPOSE_PROJECT_NAME=tellurium-local-review
@@ -88,11 +88,11 @@ docker compose up --wait --wait-timeout 240 --build
 node tests/compose-smoke.mjs
 ```
 
-The generator preserves an existing `.env`; a fresh checkout is essential for
+The generator preserves an existing `.env`. A fresh checkout is essential for
 fresh credentials. Keep `.env` private and preserve its encryption key if this is
 a persistent local installation. Never print resolved Compose configuration,
 raw service logs or environment files. Docker build inputs deliberately exclude
-tests; production builds must not require test directories or npm packages.
+tests. Production builds must not require test directories or npm packages.
 
 Open `http://127.0.0.1:4187` locally. The smoke verifies API health through the
 web reverse proxy, worker-populated synthetic stories, one Route 24 story with
@@ -105,9 +105,9 @@ In CI only, a separate check runs with 60-second fixture cycles. It creates a sy
 For a disposable smoke project only, remove its own containers and volume with
 `docker compose down --volumes --remove-orphans` in the same shell and checkout.
 For a persistent installation, use `docker compose down` without `--volumes` and
-take a database backup before upgrades. Retain the matching encryption key with
-the backup. Restore into a separate private database and verify there before
-replacing a local installation. Forward migrations run on service startup; there
+take a database backup before upgrades. Preserve the matching encryption key separately in protected storage. Losing
+that key makes encrypted profiles and credentials unrecoverable. Restore into a separate private database and verify there before
+replacing a local installation. Forward migrations run on service startup. There
 is no automatic rollback. No public launch, DNS or deployment is part of this CI.
 
 ## CI and native desktop

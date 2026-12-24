@@ -34,7 +34,7 @@ $env:TELLURIUM_API_ORIGIN = 'http://127.0.0.1:18186'
 .\desktop\src-tauri\target\release\tellurium-desktop.exe
 ```
 
-The API and ingestion worker remain independent services. The coordinator verifies the actual integrated Axum/PostgreSQL/user journey; the offline native tests do not claim to verify that journey. Tests bind only their own loopback port 18186 and never use the shared service ports or database.
+The API and ingestion worker remain independent services. The [integrated Windows check](../tests/README.md#windows-application) uses the packaged application with Axum and PostgreSQL. The native transport tests bind only their own loopback port 18186 and never use the shared service ports or database.
 
 ## Native boundary
 

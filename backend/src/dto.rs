@@ -65,6 +65,7 @@ pub struct AnalysisRequest {
     pub revision: Option<i32>,
     pub provider: Option<String>,
     pub model: Option<String>,
+    pub endpoint: Option<String>,
 }
 #[derive(Serialize)]
 pub struct Analysis {

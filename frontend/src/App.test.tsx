@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { storyFixture as story } from "./fixtures";
+const session = { user: { id: "reader" } };
 const fetchMock = vi.fn<typeof fetch>();
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -12,11 +13,14 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input, init) => {
     const path = String(input);
+    if (path.endsWith("/session")) return json(session);
     if (init?.method === "PUT") return new Response(null, { status: 204 });
     if (init?.method === "POST")
       return json({
         provider: "deterministic",
         model: "local",
+        reporting: "Departure moved from 08:15 to 08:35.",
+        question: "Will the connection still be available?",
         text: "Consider checking the timetable; arrival time is unknown.",
         evidence_ids: ["change"],
         used_context: true,
@@ -30,11 +34,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe("editorial reporting", () => {
   it("acknowledges only the exact committed revision and retains its change snapshot", async () => {
     let renderedAtAcknowledgement = false;
-    fetchMock.mockImplementation(async (_, init) => {
+    fetchMock.mockImplementation(async (url, init) => {
+      if (String(url).endsWith("/session")) return json(session);
       if (init?.method === "PUT") {
         renderedAtAcknowledgement = !!screen.queryByRole("heading", {
           name: story.title,
         });
+        expect(init.headers).toMatchObject({ "X-Tellurium-Client": "1" });
         expect(JSON.parse(String(init.body))).toEqual({ revision: 2 });
         return new Response(null, { status: 204 });
       }
@@ -52,6 +58,16 @@ describe("editorial reporting", () => {
     expect(
       fetchMock.mock.calls.filter(([, init]) => init?.method === "PUT"),
     ).toHaveLength(1);
+  });
+  it("keeps the story available to guests without a private write", async () => {
+    fetchMock.mockImplementation(async (url) =>
+      json(String(url).endsWith("/session") ? { user: null } : story),
+    );
+    render(<App />);
+    await screen.findByText(/Guest reading/);
+    expect(
+      fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
+    ).toBe(false);
   });
   it("does not acknowledge the feed and renders only the real story", async () => {
     window.history.replaceState({}, "", "/");
@@ -79,14 +95,18 @@ describe("editorial reporting", () => {
     ).toBeVisible();
   });
   it("retries a failed reading acknowledgement without losing reporting", async () => {
-    fetchMock.mockImplementation(async (_, init) =>
-      init?.method === "PUT"
-        ? new Response(null, { status: 503 })
-        : json(story),
-    );
+    let failed = false;
+    fetchMock.mockImplementation(async (url, init) => {
+      if (String(url).endsWith("/session")) return json(session);
+      if (init?.method === "PUT") {
+        const status = failed ? 204 : 503;
+        failed = true;
+        return new Response(null, { status });
+      }
+      return json(story);
+    });
     render(<App />);
     await screen.findByText("Reading could not be saved.");
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await userEvent.click(screen.getByRole("button", { name: "Retry saving" }));
     await screen.findByText(/Reading saved/);
     expect(
@@ -149,13 +169,21 @@ describe("optional interpretation", () => {
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(request);
     await screen.findByText(/Consider checking/);
+    expect(screen.getByText(/Departure moved from/)).toBeVisible();
+    expect(screen.getByText(/Will the connection/)).toBeVisible();
     const post = fetchMock.mock.calls.find(
       ([, init]) => init?.method === "POST",
     );
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
       context: "I commute on Route 24 and need to arrive by 09:00.",
       consent: true,
+      revision: 2,
+      provider: "deterministic",
+      model: "local-v1",
     });
+    expect(post?.[1]?.headers).toMatchObject({ "X-Tellurium-Client": "1" });
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(request).toBeDisabled();
     expect(storage).not.toHaveBeenCalled();
     storage.mockRestore();
     await userEvent.type(input, " Please explain.");
@@ -174,6 +202,7 @@ describe("optional interpretation", () => {
       screen.getByRole("button", { name: /Request analysis/ }),
     );
     await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(
       screen.getByRole("button", { name: /Request analysis/ }),
     );
@@ -188,6 +217,9 @@ describe("optional interpretation", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({
       context: "",
       consent: true,
+      revision: 2,
+      provider: "deterministic",
+      model: "local-v1",
     });
   });
 });

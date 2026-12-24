@@ -2,8 +2,9 @@
 
 Milestone 1 is an editorial front page at `/` and one developing story at
 `/stories/route-24`. All displayed reporting, source counts, dates, revisions and
-reader state come from the API. No runtime fallback news, PWA, accounts, provider
-settings or other sections are included.
+reader state come from the API. This stage accepts an existing authenticated
+session. Guests can read without sending a private acknowledgement. The account
+screens and full edition follow in the web PR.
 
 ## Local setup
 
@@ -55,7 +56,8 @@ imported by tests and never used as production data.
 ## Reading, evidence and interpretation
 
 - Fetching a story does not advance reading state. After React successfully
-  commits the story, a separate effect acknowledges the exact rendered revision
+  commits the story, a separate effect checks the session. For an authenticated
+  reader, it acknowledges the exact rendered revision
   through `PUT /stories/{id}/read`. It never uses a later revision from another
   request. Failure leaves the reporting visible and offers an isolated retry.
 - The received snapshot stays unchanged for the visit, including the previous
@@ -70,9 +72,11 @@ imported by tests and never used as production data.
   navigates to unreviewed evidence URLs. Citation fetch failures are retryable.
 - Analysis is never automatic. The reader can edit, clear or omit context and
   choose a commuter or cyclist sample. Consent is required before the explicit
-  POST, and editing context resets consent and clears the previous result.
-  The explanation names the server-configured provider boundary; the result
-  names the actual provider/model and its evidence. Analysis never changes facts
+  POST. Editing context resets consent and clears the previous result. Each
+  submission consumes that consent and clears the draft. Only the local
+  deterministic model is requested with the rendered revision. The result
+  names the provider, model and evidence. The server-rendered observation,
+  possible relevance and optional question are displayed separately. Analysis never changes facts
   or acknowledges a revision. The API has no analysis revision field, so the
   server determines which reporting is analyzed at request time.
 - Context is held only in component memory. No localStorage, sessionStorage,

@@ -486,6 +486,7 @@ components:
         revision: { type: integer, minimum: 1, description: Rendered story revision. Required for external analysis. }
         provider: { $ref: '#/components/schemas/ProviderName' }
         model: { type: string, minLength: 1, maxLength: 120 }
+        endpoint: { type: string, format: uri, description: Required for external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations. }
     Analysis:
       type: object
       required: [provider, model, reporting, text, question, evidence_ids, used_context]

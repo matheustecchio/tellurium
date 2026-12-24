@@ -13,12 +13,22 @@ export function AnalysisPanel({ story }: { story: Story }) {
     setResult(undefined);
   }
   async function analyze() {
+    if (!consent || pending || !story.ai_allowed) return;
+    const approvedContext = context.trim();
     setPending(true);
+    setConsent(false);
+    setContext("");
     setError(false);
     setResult(undefined);
     try {
       setResult(
-        await api.analyze(story.id, { context: context.trim(), consent }),
+        await api.analyze(story.id, {
+          context: approvedContext,
+          consent: true,
+          revision: story.revision,
+          provider: "deterministic",
+          model: "local-v1",
+        }),
       );
     } catch {
       setError(true);
@@ -26,6 +36,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
       setPending(false);
     }
   }
+  if (!story.ai_allowed) return null;
   return (
     <section className="analysis" aria-labelledby="analysis-title">
       <p className="eyebrow">A different lens</p>
@@ -68,9 +79,9 @@ export function AnalysisPanel({ story }: { story: Story }) {
         </button>
       </div>
       <p className="meta">
-        Sent only when you request analysis, to the server-configured provider
-        (deterministic by default). This page keeps context in memory only. Do
-        not include sensitive information.
+        Only the local deterministic provider (local-v1) receives this draft.
+        Each request clears the draft and requires a new opt-in. Avoid sensitive
+        information.
       </p>
       <label className="consent">
         <input
@@ -98,7 +109,17 @@ export function AnalysisPanel({ story }: { story: Story }) {
           <p className="eyebrow">
             Generated interpretation · {result.provider} / {result.model}
           </p>
-          <p>{result.text}</p>
+          <p>
+            <strong>Reported</strong> · {result.reporting}
+          </p>
+          <p>
+            <strong>Possible relevance</strong> · {result.text}
+          </p>
+          {result.question && (
+            <p>
+              <strong>Question to check</strong> · {result.question}
+            </p>
+          )}
           <p className="meta">
             {result.used_context
               ? "Uses the context you supplied."

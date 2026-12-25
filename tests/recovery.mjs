@@ -1,0 +1,319 @@
+// This entry point always owns a disposable cluster. It never uses an operator database.
+import { randomBytes, randomUUID } from 'node:crypto'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { setTimeout as delay } from 'node:timers/promises'
+import pg from 'pg'
+import { privatePostgres } from './private-postgres.mjs'
+
+// A failed child operation never forwards SQL, account values or connection strings.
+const root = fileURLToPath(new URL('../', import.meta.url))
+const bin = (name) =>
+  join(
+    process.env.CARGO_TARGET_DIR || resolve(root, 'backend/target'),
+    'debug',
+    name + (process.platform === 'win32' ? '.exe' : ''),
+  )
+const secret = () => randomBytes(32).toString('base64')
+const profileKey = secret()
+const archiveKey = secret()
+const start = Date.now()
+let stage = 'initialization'
+const check = (ok) => {
+  if (!ok) throw Error()
+}
+const base = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) =>
+    /^(path|home|userprofile|appdata|localappdata|systemroot|windir|comspec|pathext|temp|tmp|lang|cargo_target_dir|cargo_home|rustup_home|PG_BIN|PG_CLIENT_BIN)$/i.test(
+      k,
+    ),
+  ),
+)
+const command = (program, args, env, status = 0) => {
+  const result = spawnSync(program, args, {
+    env: { ...base, ...env },
+    cwd: root,
+    windowsHide: true,
+    timeout: 300000,
+  })
+  check(result.status === status)
+  return result
+}
+let cluster
+const uri = (db) => new URL('/' + db, cluster).href
+const env = (db) => ({
+  ...base,
+  DATABASE_URL: uri(db),
+  ALLOW_EXTERNAL_AI: 'false',
+  ALLOW_LIVE_SOURCES: 'false',
+  INGESTION_MODE: 'fixtures',
+  SESSION_SECURE: 'false',
+  BIND_ADDR: '127.0.0.1:18189',
+})
+const exec = (db, name, ...args) => command(bin(name), args, env(db))
+async function query(db, sql) {
+  const c = new pg.Client({ connectionString: uri(db) })
+  try {
+    await c.connect()
+    return (await c.query(sql)).rows
+  } finally {
+    await c.end()
+  }
+}
+const scalar = async (db, sql) => Object.values((await query(db, sql))[0])[0]
+const source = 'integration'
+const target = 'restore_edition'
+const route = 'stories/route-24'
+const api = 'http://127.0.0.1:18189/api/v1/'
+async function server(db, key, work) {
+  const probe = createServer().listen(18189, '127.0.0.1')
+  await once(probe, 'listening')
+  await new Promise((resolve) => probe.close(resolve))
+  const child = spawn(bin('api'), [], {
+    env: { ...env(db), AI_ENCRYPTION_KEY: key },
+    stdio: 'ignore',
+    windowsHide: true,
+  })
+  const exited = once(child, 'exit')
+  let ready = false
+  try {
+    for (let i = 0; i < 100; i++) {
+      check(child.pid && child.exitCode === null)
+      try {
+        if ((await fetch(api + 'health', { redirect: 'error', signal: AbortSignal.timeout(1000) })).ok) {
+          ready = true
+          break
+        }
+      } catch {}
+      await delay(100)
+    }
+    check(ready && child.exitCode === null)
+    await work()
+  } finally {
+    if (child.pid && child.exitCode === null) child.kill()
+    await exited
+  }
+}
+function reader() {
+  const credentials = { email: randomUUID() + '@example.invalid', password: randomUUID() }
+  let cookie = ''
+  async function send(path, method = 'GET', body, status = 200) {
+    const res = await fetch(api + path, {
+      method,
+      headers: { 'X-Tellurium-Client': '1', 'Content-Type': 'application/json', cookie },
+      body: JSON.stringify(body),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+    })
+    check(res.status === status)
+    if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
+    return status === 204 ? null : res.json()
+  }
+  return {
+    send,
+    register: () =>
+      send(
+        'auth/register',
+        'POST',
+        { ...credentials, display_name: 'Test', locale: 'en', theme: 'system' },
+        201,
+      ),
+    login: () => send('auth/login', 'POST', credentials),
+    put: (path, body = { enabled: true }) => send(path, 'PUT', body, 204),
+  }
+}
+const first = reader(),
+  second = reader()
+const profile = randomUUID()
+const snapshot = async (db) => {
+  const tables = [
+    'accounts',
+    'reads',
+    'bookmarks',
+    'follows',
+    'stories',
+    'developments',
+    'evidence',
+    'provider_settings',
+    'ingestion_runs',
+    'sources',
+  ]
+  const result = []
+  for (const name of tables)
+    result.push(
+      await scalar(db, 'SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t))::text FROM ' + name + ' t'),
+    )
+  return JSON.stringify(result)
+}
+async function rehearse(dir) {
+  stage = 'disposable PostgreSQL'
+  cluster = await privatePostgres(root)
+  const file = join(dir, 'edition.enc')
+  const backup = (mode, db, path = file, key = archiveKey, expected = 0) => {
+    const p = command(
+      process.execPath,
+      ['tests/backup.mjs', mode, path],
+      { DATABASE_URL: uri(db), TELLURIUM_BACKUP_KEY: key },
+      expected,
+    )
+    if (expected) return check(!p.stdout.length && p.stderr.toString().trim() === 'Backup operation failed')
+    check(!p.stderr.length && /^\{"bytes":\d+,"elapsed_ms":\d+\}$/.test(p.stdout.toString().trim()))
+    return JSON.parse(p.stdout)
+  }
+  stage = 'synthetic intake'
+  exec(source, 'fixture', 'initial')
+  exec(source, 'fixture', 'duplicate')
+  await query(source, "UPDATE sources SET enabled=false WHERE id='harbour-transit'")
+  exec(source, 'worker', '--once')
+  // Include one day-precision observation alongside the timed bulletins.
+  await query(
+    source,
+    "UPDATE evidence SET date_only=true, published_at=date_trunc('day',published_at) WHERE id=(SELECT min(id) FROM evidence WHERE story_id <> 'route-24')",
+  )
+  const last = "SELECT max(finished_at)::text FROM ingestion_runs WHERE status='success'"
+  check(await scalar(source, last))
+  await server(source, profileKey, async () => {
+    stage = 'two readers'
+    await first.register()
+    await second.register()
+    for (const [client, topic, id] of [
+      [first, 'transport', 'route-24'],
+      [second, 'climate', 'tidal-garden'],
+    ]) {
+      await client.put('topics/' + topic + '/follow')
+      await client.put('stories/' + id + '/bookmark')
+      const story = await client.send('stories/' + id)
+      await client.put('stories/' + id + '/read', { revision: story.revision })
+    }
+    const original = await first.send(route)
+    check(original.revision === 1 && original.sources.length === 2 && original.read_revision === 1)
+    await first.send('provider', 'PUT', { provider: 'deterministic', model: 'local-v1', context: profile })
+  })
+  const before = await snapshot(source)
+  stage = 'encrypted dump'
+  const created = backup('create', source)
+  backup('create', source, file, archiveKey, 1)
+  backup('verify', source)
+  const bytes = readFileSync(file)
+  check(![profile, profileKey, archiveKey, uri(source)].some((value) => bytes.includes(Buffer.from(value))))
+  stage = 'negative controls'
+  const cut = join(dir, 'cut.enc')
+  writeFileSync(cut, bytes.subarray(0, -1), { mode: 0o600 })
+  backup('restore', target, cut, archiveKey, 1)
+  backup('restore', target, file, '', 1)
+  backup('restore', target, file, secret(), 1)
+  check(!(await scalar(source, "SELECT EXISTS(SELECT FROM pg_database WHERE datname='restore_edition')")))
+  stage = 'private restore'
+  const restored = backup('restore', target)
+  await query(target, 'CREATE TABLE restore_sentinel (id integer)')
+  backup('restore', target, file, archiveKey, 1)
+  check(await scalar(target, "SELECT to_regclass('public.restore_sentinel') IS NOT NULL"))
+  await query(target, 'DROP TABLE restore_sentinel')
+  exec(target, 'migrate')
+  check((await snapshot(target)) === before)
+  check((await scalar(target, last)) === (await scalar(source, last)))
+  check((await scalar(target, 'SELECT count(*)::int FROM sessions')) === 0)
+  check((await scalar(target, 'SELECT count(*)::int FROM evidence WHERE date_only')) === 1)
+  stage = 'replay and reader isolation'
+  exec(target, 'fixture', 'duplicate')
+  await server(target, profileKey, async () => {
+    for (const [client, topic, id] of [
+      [first, 'transport', 'route-24'],
+      [second, 'climate', 'tidal-garden'],
+    ]) {
+      check(!(await client.send('session')).user)
+      await client.login()
+      for (const view of ['history', 'bookmarks']) {
+        const { stories } = await client.send('stories?view=' + view)
+        check(stories.length === 1 && stories[0].id === id)
+      }
+      const { stories } = await client.send('stories?view=following')
+      check(stories.length && stories.every((s) => s.topic === topic))
+    }
+    check((await first.send('provider')).context === profile)
+    const unchanged = await first.send(route)
+    check(unchanged.revision === 1 && unchanged.unread_count === 0 && unchanged.timeline.length === 1)
+    stage = 'one cited correction'
+    await query(target, "UPDATE sources SET enabled=true WHERE id='harbour-transit'")
+    exec(target, 'fixture', 'change')
+    exec(target, 'fixture', 'change')
+    const story = await first.send(route)
+    const change = story.timeline[0]
+    check(
+      story.unread_count === 1 &&
+        story.revision === 2 &&
+        story.timeline.length === 2 &&
+        change.previous_value === '08:15' &&
+        change.new_value === '08:35' &&
+        story.sources.some((s) => s.id === change.evidence_id && s.id === 'route-24-change'),
+    )
+    check((await second.send(route)).read_revision === null)
+  })
+  stage = 'lost storage key and revocation'
+  for (const [key, status] of [
+    ['', 403],
+    [secret(), 409],
+  ]) {
+    await server(target, key, async () => {
+      await first.login()
+      const error = await first.send('provider', 'GET', undefined, status)
+      check(!JSON.stringify(error).includes(profile) && !JSON.stringify(error).includes(profileKey))
+      if (key) await first.send('provider', 'DELETE', undefined, 204)
+    })
+  }
+  check((await scalar(target, 'SELECT count(*)::int FROM provider_settings')) === 0)
+  check(
+    (await snapshot(source)) === before && (await scalar(source, 'SELECT count(*)::int FROM sessions')) === 2,
+  )
+  stage = 'first-milestone backup'
+  await query(source, 'CREATE DATABASE m1_rehearsal TEMPLATE template0')
+  command(
+    'cargo',
+    [
+      'test',
+      '--locked',
+      '--manifest-path',
+      'backend/Cargo.toml',
+      '--test',
+      'timetable',
+      'prepare_backup_snapshot',
+      '--',
+      '--ignored',
+      '--exact',
+    ],
+    env('m1_rehearsal'),
+  )
+  const legacy = join(dir, 'legacy.enc')
+  backup('create', 'm1_rehearsal', legacy)
+  backup('restore', 'restore_m1', legacy)
+  stage = 'first-milestone upgrade'
+  exec('restore_m1', 'migrate')
+  exec('restore_m1', 'fixture', 'duplicate')
+  check((await scalar('restore_m1', "SELECT revision FROM reads WHERE reader_id='demo'")) === 1)
+  check((await scalar('restore_m1', 'SELECT count(*)::int FROM evidence')) === 2)
+  check((await scalar('restore_m1', 'SELECT count(*)::int FROM developments')) === 1)
+  console.log(
+    JSON.stringify({
+      archive_bytes: statSync(file).size,
+      backup_ms: created.elapsed_ms,
+      restore_ms: restored.elapsed_ms,
+      readers: 2,
+      revision: 2,
+      total_ms: Date.now() - start,
+    }),
+  )
+}
+const dir = mkdtempSync(join(tmpdir(), 'tellurium-restore-'))
+try {
+  await rehearse(dir)
+} catch {
+  console.error('Rehearsal failed during ' + stage)
+  process.exitCode = 1
+} finally {
+  rmSync(dir, { recursive: true, force: true })
+}

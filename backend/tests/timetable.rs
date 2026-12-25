@@ -250,22 +250,7 @@ async fn upgrade_keeps_legacy_cursor_and_nonmaterial_evidence() {
     let isolated = support::Database::empty().await;
     let pool = &isolated.pool;
     let steps = migrations::migrator();
-    steps.run_to(1, pool).await.unwrap();
-    sqlx::raw_sql(
-        "INSERT INTO stories(id,topic,title,summary,context,event_at,updated_at,revision,current_value)
-         VALUES ('route-24','transport','Route 24','Departure at 08:15','Harbour service',
-                 '2026-03-17 08:15Z','2026-03-16 06:30Z',1,'08:15');
-         INSERT INTO evidence(id,story_id,source_id,publisher,title,url,published_at,attribution)
-         VALUES ('route-24-initial','route-24','harbour-transit','Harbour Transit','Initial',
-                 '/api/v1/evidence/route-24-initial','2026-03-16 06:30Z','Fictional'),
-                ('route-24-duplicate','route-24','northbank-bulletin','Northbank Bulletin','Confirmation',
-                 '/api/v1/evidence/route-24-duplicate','2026-03-16 18:30Z','Fictional');
-         INSERT INTO developments(story_id,revision,title,detail,status,new_value,evidence_id,occurred_at)
-         VALUES ('route-24',1,'Departure','Departure at 08:15','confirmed','08:15',
-                 'route-24-initial','2026-03-16 06:30Z');
-         INSERT INTO reads(reader_id,story_id,revision,read_at)
-         VALUES ('demo','route-24',1,'2026-03-16 07:00Z');",
-    ).execute(pool).await.unwrap();
+    seed_first_milestone(pool).await;
     steps.run(pool).await.unwrap();
     steps.run(pool).await.unwrap();
     let snapshot = db::story_for(pool, Some("demo"), "route-24", "pt-BR")
@@ -306,4 +291,46 @@ async fn upgrade_keeps_legacy_cursor_and_nonmaterial_evidence() {
         .unwrap();
     assert_eq!(guest.summary.read_revision, None);
     isolated.close().await;
+}
+
+async fn seed_first_milestone(pool: &sqlx::PgPool) {
+    let steps = migrations::migrator();
+    steps.run_to(1, pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO stories(id,topic,title,summary,context,event_at,updated_at,revision,current_value)
+         VALUES ('route-24','transport','Route 24','Departure at 08:15','Harbour service',
+                 '2026-03-17 08:15Z','2026-03-16 06:30Z',1,'08:15');
+         INSERT INTO evidence(id,story_id,source_id,publisher,title,url,published_at,attribution)
+         VALUES ('route-24-initial','route-24','harbour-transit','Harbour Transit','Initial',
+                 '/api/v1/evidence/route-24-initial','2026-03-16 06:30Z','Fictional'),
+                ('route-24-duplicate','route-24','northbank-bulletin','Northbank Bulletin','Confirmation',
+                 '/api/v1/evidence/route-24-duplicate','2026-03-16 18:30Z','Fictional');
+         INSERT INTO developments(story_id,revision,title,detail,status,new_value,evidence_id,occurred_at)
+         VALUES ('route-24',1,'Departure','Departure at 08:15','confirmed','08:15',
+                 'route-24-initial','2026-03-16 06:30Z');
+         INSERT INTO reads(reader_id,story_id,revision,read_at)
+         VALUES ('demo','route-24',1,'2026-03-16 07:00Z');",
+    ).execute(pool).await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "only run via tests/recovery.mjs in its disposable cluster"]
+async fn prepare_backup_snapshot() {
+    let value = std::env::var("DATABASE_URL").unwrap();
+    let url = reqwest::Url::parse(&value).unwrap();
+    assert!(
+        url.host_str() == Some("127.0.0.1")
+            && url.port() == Some(55440)
+            && url.path() == "/m1_rehearsal"
+            && url.query().is_none()
+    );
+    let pool = sqlx::PgPool::connect(&value).await.unwrap();
+    let empty: bool =
+        sqlx::query_scalar("SELECT NOT EXISTS(SELECT FROM pg_tables WHERE schemaname='public')")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(empty);
+    seed_first_milestone(&pool).await;
+    pool.close().await;
 }

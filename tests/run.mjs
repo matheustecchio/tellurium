@@ -22,6 +22,8 @@ const suffix = process.platform === 'win32' ? '.exe' : ''
 const binary = (name) => resolve(root, 'backend/target/debug', name + suffix)
 const env = {
   ...process.env,
+  AI_KEY_VERSION: '1',
+  AI_PREVIOUS_KEYS: '',
   AI_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   ALLOW_EXTERNAL_AI: 'false',
   ALLOW_LIVE_SOURCES: 'false',

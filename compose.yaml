@@ -47,6 +47,8 @@ services:
       <<: *runtime
       BIND_ADDR: 0.0.0.0:8080
       SESSION_SECURE: ${SESSION_SECURE:-false}
+      AI_KEY_VERSION: ${AI_KEY_VERSION:-1}
+      AI_PREVIOUS_KEYS: ${AI_PREVIOUS_KEYS:-}
       AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
       ALLOW_EXTERNAL_AI: ${ALLOW_EXTERNAL_AI:-false}
       AI_BASE_URL: ${AI_BASE_URL:-}

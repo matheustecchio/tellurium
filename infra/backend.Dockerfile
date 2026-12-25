@@ -5,7 +5,7 @@ COPY backend/ ./
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/src/target \
     cargo build --locked --release --bins && \
-    mkdir /out && cp target/release/api target/release/worker target/release/fixture target/release/admin /out/
+    mkdir /out && cp target/release/api target/release/worker target/release/fixture target/release/admin target/release/rotate_provider_keys /out/
 
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libssl3 \

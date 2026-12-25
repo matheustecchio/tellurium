@@ -8,6 +8,7 @@
     "tour": "node run.mjs --tour",
     "test:tour": "node run.mjs --tour-check",
     "test:compose": "node compose-smoke.mjs",
+    "test:recovery": "node recovery.mjs",
     "test:guard": "node --test private-postgres.test.mjs",
     "check:workflows": "node check-workflows.mjs"
   },

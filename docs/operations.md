@@ -108,7 +108,7 @@ In CI only, a separate check runs with 60-second fixture cycles. It creates a sy
 For a disposable smoke project only, remove its own containers and volume with
 `docker compose down --volumes --remove-orphans` in the same shell and checkout.
 For a persistent installation, use `docker compose down` without `--volumes` and
-take a database backup before upgrades. Preserve the matching [key versions](../backend/PROVIDERS.md#key-rotation) separately in protected storage. Losing
+follow the [backup and recovery runbook](recovery.md) before upgrades. Preserve the matching [key versions](../backend/PROVIDERS.md#key-rotation) separately in protected storage. Losing
 that key makes encrypted profiles and credentials unrecoverable. Restore into a separate private database and verify there before
 replacing a local installation. Forward migrations run on service startup. There
 is no automatic rollback. No public launch, DNS or deployment is part of this CI.

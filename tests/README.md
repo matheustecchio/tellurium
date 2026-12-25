@@ -64,3 +64,7 @@ A tour with `--skip-build` can read an existing production build while the previ
 `npm run test:guard` verifies refusal of an occupied port and cleanup when PostgreSQL tools are missing. Run it separately from any temporary database test.
 
 The runner shuts down its server and removes its own randomly named temporary directory on normal exit, including a failed assertion. An abrupt OS kill can interrupt this. Inspect the specific server data directory and confirm ownership before any manual cleanup. Never stop a database or remove directories by a shared prefix.
+
+## Recovery rehearsal
+
+Run `npm run test:recovery` from this directory after building the backend binaries. The [operator guide](../docs/recovery.md) covers PostgreSQL 18 clients, private ports, failure checks, the migration 1 snapshot and the independent follow-up run.

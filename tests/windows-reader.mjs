@@ -143,7 +143,28 @@ async function run() {
     await check('/saved')
     await expect(p.locator('[data-story-id="route-24"]')).toBeVisible()
     await check('/sources')
-    await expect(p.locator('[data-source-id="gdelt"]')).toBeVisible()
+    stage = 'native source policy'
+    const discovery = p.locator('[data-source-id="gdelt"]')
+    await expect(discovery).toBeVisible()
+    await expect(discovery.locator('.source-links a')).toHaveCount(0)
+    await expect(discovery.locator('.source-links')).toContainText('gdeltproject.org')
+    await expect(p.locator('[data-source-id="usgs"] .source-links a')).toHaveCount(2)
+    stage = 'native query validation'
+    assert.equal(
+      await p.evaluate(async () => {
+        try {
+          await window.__TAURI__.core.invoke('api_request', {
+            method: 'GET',
+            path: '/api/v1/session?lang=en',
+            body: null,
+          })
+          return false
+        } catch {
+          return true
+        }
+      }),
+      true,
+    )
     stage = 'privacy'
     assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0)
     assert.equal(
@@ -172,7 +193,7 @@ async function run() {
     assert.ok((await browserUser()).id)
     assert.deepEqual(network, [])
     console.log(
-      'Packaged reader passed. Six stories, login, follow, search, read, save, deterministic analysis, Portuguese dark theme, shared state with independent sessions, native cookie isolation and logout.',
+      'Packaged reader passed. Six stories, login, follow, search, read, save, deterministic analysis, Portuguese dark theme, shared state with independent sessions, source permissions, query validation, native cookie isolation and logout.',
     )
   } catch {
     throw Error('Windows reader assertion failed during ' + stage)

@@ -6,19 +6,77 @@ use aes_gcm::{
 use base64::{engine::general_purpose::STANDARD, Engine};
 use zeroize::Zeroizing;
 
+mod rotation;
+pub use rotation::{rotate, RotationCounts};
+
+type Secret = Zeroizing<Vec<u8>>;
+
+fn decode_key(encoded: &str) -> Result<Secret, ProviderError> {
+    let bytes = Zeroizing::new(
+        STANDARD
+            .decode(encoded)
+            .map_err(|_| ProviderError::Disabled)?,
+    );
+    if bytes.len() != 32 {
+        return Err(ProviderError::Disabled);
+    }
+    Ok(bytes)
+}
+
 pub(super) struct Config {
+    version: i32,
+    previous: std::collections::BTreeMap<i32, Secret>,
     pub key: Option<Zeroizing<Vec<u8>>>,
     pub endpoint: Option<String>,
     pub enabled: bool,
 }
 impl Config {
     pub fn load() -> Result<Self, ProviderError> {
+        let env = |name| match std::env::var(name) {
+            Ok(value) => Ok(value),
+            Err(std::env::VarError::NotPresent) => Ok(String::new()),
+            Err(_) => Err(ProviderError::Disabled),
+        };
         Self::parse(
-            std::env::var("AI_ENCRYPTION_KEY").ok(),
+            Some(env("AI_ENCRYPTION_KEY")?),
             std::env::var("AI_BASE_URL").ok(),
             std::env::var("ALLOW_EXTERNAL_AI").as_deref() == Ok("true"),
             &std::env::var("AI_ALLOWED_HOSTS").unwrap_or_default(),
+        )?
+        .with_versions(
+            &env("AI_KEY_VERSION")?,
+            &Zeroizing::new(env("AI_PREVIOUS_KEYS")?),
         )
+    }
+    fn with_versions(mut self, active: &str, previous: &str) -> Result<Self, ProviderError> {
+        self.version = if active.is_empty() {
+            1
+        } else {
+            active.parse().map_err(|_| ProviderError::Disabled)?
+        };
+        if self.version < 1 {
+            return Err(ProviderError::Disabled);
+        }
+        if previous.is_empty() {
+            return Ok(self);
+        }
+        let current = self.key.as_ref().ok_or(ProviderError::Disabled)?;
+        for entry in previous.split(',') {
+            let (id, value) = entry.split_once(':').ok_or(ProviderError::Disabled)?;
+            let id: i32 = id.parse().map_err(|_| ProviderError::Disabled)?;
+            if !(1..self.version).contains(&id)
+                || self.previous.len() >= 4
+                || self.previous.contains_key(&id)
+            {
+                return Err(ProviderError::Disabled);
+            }
+            let key = decode_key(value)?;
+            if current == &key || self.previous.values().any(|other| other == &key) {
+                return Err(ProviderError::Disabled);
+            }
+            self.previous.insert(id, key);
+        }
+        Ok(self)
     }
     fn parse(
         key: Option<String>,
@@ -30,15 +88,7 @@ impl Config {
             .filter(|value| !value.trim().is_empty())
             .map(|value| {
                 let value = Zeroizing::new(value);
-                let bytes = Zeroizing::new(
-                    STANDARD
-                        .decode(value.as_bytes())
-                        .map_err(|_| ProviderError::Disabled)?,
-                );
-                if bytes.len() != 32 {
-                    return Err(ProviderError::Disabled);
-                }
-                Ok(bytes)
+                decode_key(&value)
             })
             .transpose()?;
         let endpoint = endpoint
@@ -53,6 +103,8 @@ impl Config {
             endpoint.unwrap_or(None)
         };
         Ok(Self {
+            version: 1,
+            previous: Default::default(),
             key,
             endpoint,
             enabled,
@@ -93,12 +145,19 @@ pub(super) fn checked_endpoint(base: &str, allowed: &str) -> Result<String, Prov
 }
 #[derive(sqlx::FromRow)]
 struct Row {
+    reader_id: String,
+    key_version: i32,
     provider: String,
     model: String,
     key_ciphertext: Option<Vec<u8>>,
     context_ciphertext: Option<Vec<u8>>,
 }
-fn aad(reader: &str, field: &str, destination: &str) -> Vec<u8> {
+fn aad(version: i32, reader: &str, field: &str, destination: &str) -> Vec<u8> {
+    // Version 1 must match the bytes authenticated before migration 0007.
+    if version != 1 {
+        return serde_json::to_vec(&("tellurium-provider-v2", version, reader, field, destination))
+            .expect("string serialization");
+    }
     serde_json::to_vec(&["tellurium-provider-v1", reader, field, destination])
         .expect("string serialization")
 }
@@ -118,7 +177,7 @@ fn seal(
             &Nonce::from(nonce),
             Payload {
                 msg: value.as_bytes(),
-                aad: &aad(reader, field, destination),
+                aad: &aad(config.version, reader, field, destination),
             },
         )
         .map_err(|_| ProviderError::Unavailable)?;
@@ -129,6 +188,7 @@ fn seal(
 }
 fn open(
     config: &Config,
+    version: i32,
     reader: &str,
     field: &str,
     destination: &str,
@@ -137,7 +197,12 @@ fn open(
     if value.len() < 30 || value[0] != 1 {
         return Err(ProviderError::Conflict);
     }
-    let key = config.key.as_ref().ok_or(ProviderError::Disabled)?;
+    let key = if version == config.version {
+        config.key.as_ref()
+    } else {
+        config.previous.get(&version)
+    }
+    .ok_or(ProviderError::Disabled)?;
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| ProviderError::Disabled)?;
     let plain = Zeroizing::new(
         cipher
@@ -145,7 +210,7 @@ fn open(
                 &Nonce::try_from(&value[1..13]).map_err(|_| ProviderError::Conflict)?,
                 Payload {
                     msg: &value[13..],
-                    aad: &aad(reader, field, destination),
+                    aad: &aad(version, reader, field, destination),
                 },
             )
             .map_err(|_| ProviderError::Conflict)?,
@@ -172,19 +237,28 @@ pub(super) async fn settings(
     reader: &str,
     config: &Config,
 ) -> Result<ProviderSettings, ProviderError> {
-    let row: Option<Row> = sqlx::query_as("SELECT provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1").bind(reader).fetch_optional(pool).await?;
+    let row: Option<Row> = sqlx::query_as("SELECT reader_id, key_version, provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1").bind(reader).fetch_optional(pool).await?;
     let Some(row) = row else {
         return Ok(defaults(config));
     };
     let destination = config.destination(&row.provider, &row.model)?;
     // Authenticate even when only reporting has_key; reconfiguration must not retain usable credentials.
     if let Some(key) = &row.key_ciphertext {
-        open(config, reader, "key", &destination, key)?;
+        open(config, row.key_version, reader, "key", &destination, key)?;
     }
     let context = row
         .context_ciphertext
         .as_ref()
-        .map(|value| open(config, reader, "context", &destination, value))
+        .map(|value| {
+            open(
+                config,
+                row.key_version,
+                reader,
+                "context",
+                &destination,
+                value,
+            )
+        })
         .transpose()?
         .map(|s| s.to_string())
         .unwrap_or_default();
@@ -236,7 +310,7 @@ pub(super) async fn save(
     if account.is_none() {
         return Err(ProviderError::Invalid);
     }
-    let old: Option<Row> = sqlx::query_as("SELECT provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1 FOR UPDATE").bind(reader).fetch_optional(&mut *tx).await?;
+    let old: Option<Row> = sqlx::query_as("SELECT reader_id, key_version, provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1 FOR UPDATE").bind(reader).fetch_optional(&mut *tx).await?;
     let retained = |field: &str| -> Result<Option<Zeroizing<String>>, ProviderError> {
         let Some(row) = old.as_ref() else {
             return Ok(None);
@@ -251,6 +325,7 @@ pub(super) async fn save(
             .map(|v| {
                 open(
                     config,
+                    row.key_version,
                     reader,
                     field,
                     &config.destination(&row.provider, &row.model)?,
@@ -283,8 +358,8 @@ pub(super) async fn save(
         .filter(|s| !s.is_empty())
         .map(|s| seal(config, reader, "context", &destination, s))
         .transpose()?;
-    sqlx::query("INSERT INTO provider_settings (reader_id, provider, model, key_ciphertext, context_ciphertext) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (reader_id) DO UPDATE SET provider = EXCLUDED.provider, model = EXCLUDED.model, key_ciphertext = EXCLUDED.key_ciphertext, context_ciphertext = EXCLUDED.context_ciphertext, updated_at = now()")
-        .bind(reader).bind(&input.provider).bind(&input.model).bind(key_ciphertext).bind(context_ciphertext).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO provider_settings (reader_id, provider, model, key_ciphertext, context_ciphertext, key_version) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (reader_id) DO UPDATE SET key_version = EXCLUDED.key_version, provider = EXCLUDED.provider, model = EXCLUDED.model, key_ciphertext = EXCLUDED.key_ciphertext, context_ciphertext = EXCLUDED.context_ciphertext, updated_at = now()")
+        .bind(reader).bind(&input.provider).bind(&input.model).bind(key_ciphertext).bind(context_ciphertext).bind(config.version).execute(&mut *tx).await?;
     tx.commit().await?;
     settings(pool, reader, config).await
 }
@@ -294,12 +369,13 @@ pub(super) async fn key(
     model: &str,
     config: &Config,
 ) -> Result<Zeroizing<String>, ProviderError> {
-    let row: Row = sqlx::query_as("SELECT provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1").bind(reader).fetch_one(pool).await?;
+    let row: Row = sqlx::query_as("SELECT reader_id, key_version, provider, model, key_ciphertext, context_ciphertext FROM provider_settings WHERE reader_id = $1").bind(reader).fetch_one(pool).await?;
     if row.provider != "openai-compatible" || row.model != model {
         return Err(ProviderError::Conflict);
     }
     open(
         config,
+        row.key_version,
         reader,
         "key",
         &config.destination(&row.provider, &row.model)?,
@@ -363,11 +439,132 @@ mod tests {
     }
     fn config() -> Config {
         Config {
+            version: 1,
+            previous: Default::default(),
             key: Some(Zeroizing::new(vec![7; 32])),
             endpoint: Some("https://provider.example/v1".into()),
             enabled: true,
         }
     }
+    #[test]
+    fn ring_rejects_reuse_and_ambiguous_versions() {
+        let v = STANDARD.encode([1; 32]);
+        for old in [
+            format!("2:{v}"),
+            format!("1:{v},1:{v}"),
+            format!("1:{}", STANDARD.encode([7; 32])),
+            format!("0:{v}"),
+            "1:bad".into(),
+        ] {
+            assert!(config().with_versions("2", &old).is_err());
+        }
+        let many = (1..=5)
+            .map(|id| format!("{id}:{}", STANDARD.encode([id; 32])))
+            .collect::<Vec<_>>()
+            .join(",");
+        assert!(config().with_versions("6", &many).is_err());
+        assert!(config().with_versions("0", "").is_err());
+    }
+
+    #[tokio::test]
+    async fn restart_and_concurrent_changes_preserve_reader_intent() {
+        let db = crate::test_db::Database::new().await;
+        let pool = &db.pool;
+        let old = config();
+        let current = Config {
+            key: Some(Zeroizing::new(vec![8; 32])),
+            ..config()
+        }
+        .with_versions("2", &format!("1:{}", STANDARD.encode([7; 32])))
+        .unwrap();
+        for id in ["a", "b", "c"] {
+            sqlx::query("INSERT INTO accounts (id,email,password_hash,display_name) VALUES ($1,$2,'test-only','Test')").bind(id).bind(format!("{id}@fixture.invalid")).execute(pool).await.unwrap();
+            save(
+                pool,
+                id,
+                input("openai-compatible", Some("original"), Some("commute")),
+                &old,
+            )
+            .await
+            .unwrap();
+        }
+        // Fail the second update after the first row has already been processed.
+        sqlx::query(
+            "ALTER TABLE provider_settings ADD CONSTRAINT fail_second
+                     CHECK (reader_id <> 'b' OR key_version = 1)",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
+        let mut failed = RotationCounts::default();
+        assert!(rotation::batch(pool, &current, true, 2, None, &mut failed)
+            .await
+            .is_err());
+        let unchanged: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM provider_settings WHERE key_version = 1")
+                .fetch_one(pool)
+                .await
+                .unwrap();
+        assert_eq!(unchanged, 3);
+        sqlx::query("ALTER TABLE provider_settings DROP CONSTRAINT fail_second")
+            .execute(pool)
+            .await
+            .unwrap();
+
+        let mut counts = RotationCounts::default();
+        rotation::batch(pool, &current, true, 1, None, &mut counts)
+            .await
+            .unwrap();
+        assert_eq!(counts.rotated, 1);
+        assert!(settings(pool, "a", &old).await.is_err());
+        assert_eq!(
+            settings(pool, "a", &current).await.unwrap().context,
+            "commute"
+        );
+        assert!(key(pool, "a", "model", &current).await.unwrap().as_str() == "original");
+        // Discard the cursor as a process restart would. Either writer can win
+        // the row lock, but rotation must never undo a user operation.
+        let mut resumed = RotationCounts::default();
+        let (rotated, edited, removed) = tokio::join!(
+            rotation::batch(pool, &current, true, 10, None, &mut resumed),
+            save(
+                pool,
+                "b",
+                input("openai-compatible", Some("replacement"), Some("cycling")),
+                &current
+            ),
+            super::super::clear(pool, "c")
+        );
+        rotated.unwrap();
+        edited.unwrap();
+        removed.unwrap();
+        assert_eq!(resumed.unreadable, 0);
+        let only_active = Config {
+            key: Some(Zeroizing::new(vec![8; 32])),
+            ..config()
+        }
+        .with_versions("2", "")
+        .unwrap();
+        assert_eq!(
+            settings(pool, "b", &only_active).await.unwrap().context,
+            "cycling"
+        );
+        assert!(
+            key(pool, "b", "model", &only_active)
+                .await
+                .unwrap()
+                .as_str()
+                == "replacement"
+        );
+        assert!(!settings(pool, "c", &current).await.unwrap().has_key);
+        let mut rerun = RotationCounts::default();
+        rotation::batch(pool, &only_active, true, 10, None, &mut rerun)
+            .await
+            .unwrap();
+        assert_eq!((rerun.current, rerun.rotated, rerun.unreadable), (2, 0, 0));
+        db.close().await;
+    }
+
     #[test]
     fn authenticated_envelope_isolation() {
         let c = config();
@@ -376,7 +573,7 @@ mod tests {
         let b = seal(&c, "reader-a", "key", &dest, "fixture-secret").unwrap();
         assert_ne!(a, b);
         assert_eq!(
-            open(&c, "reader-a", "key", &dest, &a).unwrap().as_str(),
+            open(&c, 1, "reader-a", "key", &dest, &a).unwrap().as_str(),
             "fixture-secret"
         );
         for (reader, field, destination) in [
@@ -384,16 +581,16 @@ mod tests {
             ("reader-a", "context", dest.as_str()),
             ("reader-a", "key", "https://elsewhere.example/v1"),
         ] {
-            assert!(open(&c, reader, field, destination, &a).is_err());
+            assert!(open(&c, 1, reader, field, destination, &a).is_err());
         }
         let mut damaged = a.clone();
         damaged[15] ^= 1;
-        assert!(open(&c, "reader-a", "key", &dest, &damaged).is_err());
+        assert!(open(&c, 1, "reader-a", "key", &dest, &damaged).is_err());
         let wrong = Config {
             key: Some(Zeroizing::new(vec![8; 32])),
             ..config()
         };
-        assert!(open(&wrong, "reader-a", "key", &dest, &a).is_err());
+        assert!(open(&wrong, 1, "reader-a", "key", &dest, &a).is_err());
         assert!(!format!(
             "{:?}",
             ProviderInput {
@@ -510,8 +707,8 @@ mod tests {
         assert_ne!(before.0, after.0);
         assert_ne!(before.1, after.1);
         let old_destination = c.destination("openai-compatible", "model").unwrap();
-        assert!(open(&c, "reader-a", "key", &old_destination, &after.0).is_err());
-        assert!(open(&c, "reader-a", "context", &old_destination, &after.1).is_err());
+        assert!(open(&c, 1, "reader-a", "key", &old_destination, &after.0).is_err());
+        assert!(open(&c, 1, "reader-a", "context", &old_destination, &after.1).is_err());
         save(
             &pool,
             "reader-a",
@@ -598,7 +795,7 @@ mod tests {
             Err(ProviderError::Conflict)
         ));
         // Copying ciphertext between accounts does not make it usable by the other reader.
-        sqlx::query("INSERT INTO provider_settings SELECT 'reader-b',provider,model,key_ciphertext,context_ciphertext,updated_at FROM provider_settings WHERE reader_id='reader-a'").execute(&pool).await.unwrap();
+        sqlx::query("INSERT INTO provider_settings SELECT 'reader-b',provider,model,key_ciphertext,context_ciphertext,updated_at,key_version FROM provider_settings WHERE reader_id='reader-a'").execute(&pool).await.unwrap();
         assert!(settings(&pool, "reader-b", &c).await.is_err());
         super::super::clear(&pool, "reader-b").await.unwrap();
         super::super::clear(&pool, "reader-a").await.unwrap();

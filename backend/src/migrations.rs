@@ -27,6 +27,11 @@ pub fn migrator() -> Migrator {
             "evidence notes",
             include_str!("../migrations/0006_evidence_notes.sql"),
         ),
+        (
+            7,
+            "provider key version",
+            include_str!("../migrations/0007_provider_key_version.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

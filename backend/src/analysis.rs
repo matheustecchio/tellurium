@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 mod budget;
 mod credentials;
+pub use credentials::{rotate, RotationCounts};
 mod external;
 mod local;
 mod provider;

@@ -95,6 +95,7 @@ async function start() {
   const common = { ...publicEnv, DATABASE_URL: url, ALLOW_LIVE_SOURCES: 'false' }
   const apiEnv = {
     ...common, BIND_ADDR: '127.0.0.1:' + apiPort, SESSION_SECURE: 'false',
+    AI_KEY_VERSION: process.env.AI_KEY_VERSION || '1', AI_PREVIOUS_KEYS: process.env.AI_PREVIOUS_KEYS || '',
     AI_ENCRYPTION_KEY: process.env.AI_ENCRYPTION_KEY || '', ALLOW_EXTERNAL_AI: 'false',
   }
   const workerEnv = { ...common, INGESTION_MODE: 'fixtures', WORKER_INTERVAL_SECONDS: '900' }

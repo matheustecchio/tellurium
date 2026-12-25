@@ -67,6 +67,7 @@ npm.cmd test --prefix frontend
 npm.cmd run build --prefix frontend
 npm.cmd run test:browser --prefix frontend
 npm.cmd run check:workflows --prefix tests
+npm.cmd run test:guard --prefix tests
 npm.cmd run test:tour --prefix tests
 ```
 

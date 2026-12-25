@@ -55,7 +55,9 @@ The first pair of worktrees shared `94fdbff`. They proved [the timetable case](t
 | `feat-desktop/` | `feat/desktop` | `bd65073` |
 | `test-integration/` | `test/integration` | `9ae8fab` |
 
-The coordinator added the shared contracts, migrations, transport wiring, infrastructure and further regressions in the integrated checkout. Review these cumulative PRs in order. Each has the preceding branch as its base. Preserve commit ancestry and retarget each next PR to the default branch after its predecessor lands. Recheck the diff and CI after changing a base. Keep base branches until their dependent PRs have been retargeted.
+The coordinator added the shared contracts, migrations, transport wiring, infrastructure and further regressions in the integrated checkout. The table records the original dependency order. Each review started from the preceding branch. After a predecessor merged, the next PR targeted `main` and incorporated the verified fixes from the preceding review. Merge commits preserve that ancestry.
+
+For future stacks, inspect unresolved reviews and the new diff after every base change. Test the combined tree before merging through GitHub. Check that the result matches the tested tree and that the reviewed head is a parent of the merge. Run the [release checks](operations.md) on the final PR and on `main`. Keep each branch until all dependent reviews have a new base.
 
 | Review | Head | Focus |
 | --- | --- | --- |

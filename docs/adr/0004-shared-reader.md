@@ -8,7 +8,7 @@ The website and the installed app need the same language, accessibility, consent
 
 ## Decision
 
-Build one React distribution. Web requests use a same-origin path and HttpOnly cookie. The browser service worker caches static assets only. Desktop code detects the native host, disables service-worker registration and calls `api_request` or `open_external`. The Rust client owns the API origin and the in-memory cookie. It validates methods, resource paths, sizes and links. Failed native calls do not retry in the browser.
+Build one React distribution. Web requests use a same-origin path and HttpOnly cookie. The browser service worker caches static assets only. Desktop code detects the native host, disables service-worker registration and calls `api_request` or `open_external`. The Rust client owns the API origin and the in-memory cookie. It validates methods, resource paths, route-specific query parameters, sizes and links. Loading a new story or registry replaces external link approvals. Opening a citation retains the other current references. Session changes clear the approvals. Failed native calls do not retry in the browser.
 
 ## Consequences
 

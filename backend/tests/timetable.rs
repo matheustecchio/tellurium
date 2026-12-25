@@ -242,3 +242,68 @@ async fn postgres_timetable_and_http_contract() {
     );
     isolated.close().await;
 }
+
+/// Upgrade real version-one rows. The confirmation has no development, so its
+/// localized observation must come from the fixture-specific evidence backfill.
+#[tokio::test]
+async fn upgrade_keeps_legacy_cursor_and_nonmaterial_evidence() {
+    let isolated = support::Database::empty().await;
+    let pool = &isolated.pool;
+    let steps = migrations::migrator();
+    steps.run_to(1, pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO stories(id,topic,title,summary,context,event_at,updated_at,revision,current_value)
+         VALUES ('route-24','transport','Route 24','Departure at 08:15','Harbour service',
+                 '2026-03-17 08:15Z','2026-03-16 06:30Z',1,'08:15');
+         INSERT INTO evidence(id,story_id,source_id,publisher,title,url,published_at,attribution)
+         VALUES ('route-24-initial','route-24','harbour-transit','Harbour Transit','Initial',
+                 '/api/v1/evidence/route-24-initial','2026-03-16 06:30Z','Fictional'),
+                ('route-24-duplicate','route-24','northbank-bulletin','Northbank Bulletin','Confirmation',
+                 '/api/v1/evidence/route-24-duplicate','2026-03-16 18:30Z','Fictional');
+         INSERT INTO developments(story_id,revision,title,detail,status,new_value,evidence_id,occurred_at)
+         VALUES ('route-24',1,'Departure','Departure at 08:15','confirmed','08:15',
+                 'route-24-initial','2026-03-16 06:30Z');
+         INSERT INTO reads(reader_id,story_id,revision,read_at)
+         VALUES ('demo','route-24',1,'2026-03-16 07:00Z');",
+    ).execute(pool).await.unwrap();
+    steps.run(pool).await.unwrap();
+    steps.run(pool).await.unwrap();
+    let snapshot = db::story_for(pool, Some("demo"), "route-24", "pt-BR")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        snapshot.summary.read_at,
+        Some(time::macros::datetime!(2026-03-16 07:00 UTC))
+    );
+    assert_eq!(snapshot.summary.read_revision, Some(1));
+    assert_eq!(snapshot.summary.unread_count, 0);
+    assert_eq!(snapshot.timeline.len(), 1);
+    assert_eq!(snapshot.sources.len(), 2);
+    assert!(snapshot.sources.iter().all(|e| e
+        .observation
+        .as_deref()
+        .is_some_and(|s| s.contains("às 08:15"))));
+    for case in ["duplicate", "change", "change"] {
+        ingestion::ingest(pool, seed::bulletin(case).unwrap())
+            .await
+            .unwrap();
+    }
+    let upgraded = db::story_for(pool, Some("demo"), "route-24", "pt-BR")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(upgraded.summary.unread_count, 1);
+    assert_eq!(upgraded.sources.len(), 3);
+    assert_eq!(
+        upgraded.timeline[0].previous_value.as_deref(),
+        Some("08:15")
+    );
+    assert_eq!(upgraded.timeline[0].new_value, "08:35");
+    let guest = db::story_for(pool, None, "route-24", "en")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(guest.summary.read_revision, None);
+    isolated.close().await;
+}

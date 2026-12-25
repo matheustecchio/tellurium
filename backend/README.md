@@ -1,6 +1,6 @@
 # Backend core
 
-Rust stable API with PostgreSQL persistence, opaque cookie sessions, preferences and isolated reader state. Source ingestion and provider implementations remain independent modules owned by their respective workstreams. The shared OpenAPI contract and numbered migrations are lead-owned.
+Rust stable API with PostgreSQL persistence, opaque cookie sessions, preferences and isolated reader state. Ingestion and analysis share the persistence layer through distinct modules. The shared OpenAPI contract and numbered migrations are lead-owned.
 
 ## Local setup
 
@@ -36,9 +36,9 @@ The command refuses missing accounts and the `demo` account; it never creates an
 
 ## Discovery and reader state
 
-Guests can read public stories, topics, source registry status and standalone evidence, with null read cursors and no bookmark or follow state. Guests can request deterministic analysis with the write header. Personal writes and `following`, `bookmarks` and `history` views require a session. Reads, bookmarks and follows always use the server-resolved account, never a request-supplied reader id.
+Guests can read public stories, topics, source registry status and standalone evidence, with null read cursors and no bookmark or follow state. Guests can request deterministic analysis with the write header. Personal writes and `following`, `bookmarks`, `updates` and `history` views require a session. Reads, bookmarks and follows always use the server-resolved account, never a request-supplied reader id.
 
-`GET /api/v1/stories` supports `q` (up to 120 characters), `topic`, `view`, `limit` (1–100, default 30), `offset` (0–10,000, default 0) and `lang` (`en` or `pt-BR`). Search is literal case-insensitive substring matching over the English and Portuguese title and summary; wildcard characters and SQL fragments remain data. `home` ranks followed topics before change recency. `latest` sorts by change recency; `following` filters to followed topics. `history` sorts by last acknowledged read and `bookmarks` by save time, with stable id tie breaking after change recency. `PUT /topics/{id}/follow` and `PUT /stories/{id}/bookmark` accept `{ "enabled": true|false }`. Re-saving an existing bookmark preserves its save time.
+`GET /api/v1/stories` supports `q` (up to 120 characters), `topic`, `view`, `limit` (1–100, default 30), `offset` (0–10,000, default 0) and `lang` (`en` or `pt-BR`). Search is literal case-insensitive substring matching over the English and Portuguese title and summary; wildcard characters and SQL fragments remain data. `home` ranks followed topics first, then stories with unread developments and material recency. `updates` selects previously read stories with a higher revision. `latest` sorts by change recency; `following` filters to followed topics. `history` sorts by last acknowledged read and `bookmarks` by save time, with stable id tie breaking after change recency. `PUT /topics/{id}/follow` and `PUT /stories/{id}/bookmark` accept `{ "enabled": true|false }`. Re-saving an existing bookmark preserves its save time.
 
 Story and evidence requests support `lang`. Each localized story, timeline and evidence text field independently falls back to English; publisher names and evidence identities remain unchanged. Story details use one repeatable-read transaction for summary, timeline and evidence. All reporting, including saved views and standalone evidence, is gated by `visible_stories`. Pausing intake preserves reporting; withdrawal of a required display/storage policy hides the whole derived story and its evidence. Analysis respects the separate AI permission.
 

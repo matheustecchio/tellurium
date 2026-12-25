@@ -1,15 +1,47 @@
-# Architecture
+# Tellurium architecture
 
-Tellurium 0.1.0 uses a modular monolith with two independent processes. The Rust API serves versioned JSON through Axum. A separate Tokio worker polls permitted sources every 15 minutes by default. Both share PostgreSQL via SQLx. Neither depends on an open website or desktop session. The React app uses same-origin /api/v1 through a development or production proxy. Tauri 2 consumes the same web build.
+Tellurium 0.1.0 uses a modular Rust application with two long-lived processes. An Axum API serves readers. A Tokio worker polls approved sources on its own schedule. Both use SQLx and the same PostgreSQL database. The web and desktop readers can close without stopping ingestion.
 
-## Delivery sequence
+```mermaid
+flowchart LR
+    W[Browser / PWA] -->|same-origin /api/v1| N[Web proxy]
+    N --> A[Axum API]
+    D[Tauri reader] -->|two restricted commands| R[Native session client]
+    R --> A
+    A --> P[(PostgreSQL)]
+    F[Fictional sources] --> I[Ingestion worker]
+    S[Approved official datasets] -. operator and administrator opt-in .-> I
+    I --> P
+    A --> L[Deterministic interpretation]
+    A -. policy and consent .-> E[Allowed compatible endpoint]
+```
 
-1. Prove the [timetable case](timetable.md) against PostgreSQL, the REST API and a browser. Use a single development reader for this first slice.
-2. Integrate isolated accounts, follows and searches, bounded ingestion, source monitoring, explicit consent and server-side provider configuration. Preserve the same scenario.
-3. Verify the shared shell, installable PWA, security boundaries, migrations, production builds and CI. Track unresolved constraints in linked issues.
+The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Server code lives in [backend/src](../backend/src). Development, Compose and Windows all run the same reporting and analysis logic.
 
-## Boundaries
+## From observation to story
 
-The [HTTP contract](../contracts/openapi.yaml) and migrations are lead-owned. Store public facts independently of reader state. An event has one stable id, many evidence items and a sequence of material revisions. A source publication is evidence even when its factual payload duplicates an earlier report. A transaction serializes material changes per story. First visit is a baseline. Each reader acknowledges a specific revision monotonically. Acknowledging a stale view must never hide newer facts.
+1. A worker cycle claims an advisory transaction lock and checks due time, enablement, source kind, dated review, storage and display permission. Nonparticipating sources produce no requests. The [registry](sources.md) keeps model use a separate decision.
+2. Source-specific adapters normalize permitted fields into a bounded report. Exact provider identifiers group ongoing observations. The fictional wire adapter also normalizes district, entity and event type across different titles. A match needs a supported identity. General-purpose matching is tracked in [#20](https://github.com/matheustecchio/tellurium/issues/20).
+3. Reports are ordered by publication time with a deterministic tie breaker. One evidence identity belongs to one source and story. Replays are idempotent. A new source can confirm an earlier statement without changing the material state. A publication watermark prevents late coverage from reverting it.
+4. A changed value, certainty or event timestamp advances the story revision. The transaction records previous and new values, source evidence and the announcement time. The event date can be later. ECB date-only data stays date-only at display time.
+5. The worker records attempt outcomes, accepted evidence count and retry time. A savepoint isolates a rejected report. The worker defers later reports for that story from that source until retry. Other stories from the same feed and reports from independent sources can still commit. The transaction lock deliberately limits throughput. A stopped cycle can lose its in-flight attempt record. [#21](https://github.com/matheustecchio/tellurium/issues/21) tracks durable recovery.
 
-Synthetic evidence links point to local read-only records. External links must be reviewed HTTPS destinations. Preserve event and publication timestamps separately. Never let a model update facts or reader state. Design notes and tradeoffs live in [ADR 0001](adr/0001-story-revisions.md).
+## From story to reader
+
+`visible_stories` hides derived reporting if required storage or display rights are withdrawn. A source pause affects future intake. The view computes AI eligibility across the story's evidence. Detail reads use a repeatable-read snapshot. The feed orders followed topics first, then changed stories within those groups, then material recency and a stable identifier.
+
+An anonymous request has no cursor. First visits establish a baseline. The UI captures the incoming revision and prior read revision, renders the difference and acknowledges that exact revision. The backend serializes acknowledgements against material changes, rejects future revisions and never moves a cursor backward. `/updates` shows only already-read stories with a higher revision. An open page retains its change summary until the user leaves.
+
+## From reader to interpretation
+
+The [analysis module](../backend/PROVIDERS.md) returns a cited observation, interpretation, optional question and evidence identifiers. The server renders the observation from reporting. An adapter may interpret supported evidence, with no mechanism to update a fact or a read cursor. No ingestion path calls a model.
+
+The optional compatible adapter requires a signed-in reader, storage key, an approved operator endpoint, a saved credential, allowed evidence and explicit consent. The client sends the displayed story revision, provider, model and endpoint. The server compares them against current state, rechecks rights, reserves a bounded attempt and uses the configured destination. Saved context enters the editor only through an explicit reader action. No chat memory is assumed.
+
+## Process and persistence decisions
+
+- [ADR 0001](adr/0001-story-revisions.md) separates material changes from publications.
+- [ADR 0002](adr/0002-server-processes.md) defines process ownership and failure modes.
+- [ADR 0003](adr/0003-analysis-boundary.md) describes the analysis and consent boundary.
+- [ADR 0004](adr/0004-shared-reader.md) defines browser and native transport.
+- [Integration boundaries](integration.md) map the code, migrations and validation commands. [Operations](operations.md) covers the local deployment and test environments.

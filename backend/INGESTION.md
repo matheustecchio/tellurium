@@ -72,6 +72,9 @@ The corpus contains six original explicitly synthetic stories: Route 24 (transpo
 
 The [wire bulletins](fixtures/follow-ups.json) exercise classification by type and matching by normalized district and subject. Two reports with different titles confirm the same Northbank signal. Only the first new state advances the timeline. These controlled rules are deliberately limited to supported sources.
 
+The [offline event evaluation](../docs/event-matching.md) compares these
+identity rules with time-bounded bilingual candidates and a local review journal.
+
 The small official-shaped samples in `fixtures/` are synthetic test data, not downloaded feeds. Official adapter tests run without external HTTP calls. With the dedicated local PostgreSQL database configured and `CARGO_BUILD_JOBS=2`, run:
 
 ```powershell

@@ -11,6 +11,14 @@ pub const ECB_FEED: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-
 pub const ECB_PAGE: &str = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html";
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
 
+fn transport_error(error: reqwest::Error) -> &'static str {
+    if error.is_timeout() {
+        "source_timeout"
+    } else {
+        "source_unavailable"
+    }
+}
+
 pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
     let endpoint = match source {
         "usgs" => USGS_FEED,
@@ -26,11 +34,7 @@ pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|_| "transport_configuration")?;
-    let mut response = client
-        .get(endpoint)
-        .send()
-        .await
-        .map_err(|_| "source_unavailable")?;
+    let mut response = client.get(endpoint).send().await.map_err(transport_error)?;
     if !response.status().is_success() {
         return Err("source_http_status");
     }
@@ -58,7 +62,7 @@ pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
         return Err("source_body_limit");
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| "source_unavailable")? {
+    while let Some(chunk) = response.chunk().await.map_err(transport_error)? {
         if body.len() + chunk.len() > MAX_BYTES {
             return Err("source_body_limit");
         }

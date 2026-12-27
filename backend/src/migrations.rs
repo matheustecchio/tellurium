@@ -37,6 +37,11 @@ pub fn migrator() -> Migrator {
             "source rights",
             include_str!("../migrations/0008_source_rights.sql"),
         ),
+        (
+            9,
+            "ingestion leases",
+            include_str!("../migrations/0009_ingestion_leases.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

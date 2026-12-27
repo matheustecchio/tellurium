@@ -30,7 +30,10 @@ pub async fn sources(pool: &PgPool) -> Result<Vec<Source>, sqlx::Error> {
         SELECT s.id,name,kind,terms_url,license_url,attribution,review_status,reviewed_at,
                p.storage AS allow_storage,p.display AS allow_display,p.ai AS allow_ai,
                enabled AND p.display AS enabled,last_attempt_at,last_success_at,
-               CASE WHEN last_error IS NOT NULL THEN 'Source temporarily unavailable' END AS last_error,
+               CASE WHEN EXISTS (SELECT 1 FROM ingestion_runs r WHERE r.source_id=s.id AND
+                    r.status='running' AND r.lease_expires_at<=clock_timestamp())
+                    OR last_error='interrupted' THEN 'Source attempt interrupted'
+                    WHEN last_error IS NOT NULL THEN 'Source temporarily unavailable' END AS last_error,
                failure_count,next_attempt_at,items_processed
         FROM sources s JOIN source_permissions p ON p.id=s.id ORDER BY name,s.id").fetch_all(pool).await
 }

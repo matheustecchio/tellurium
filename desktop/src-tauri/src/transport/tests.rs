@@ -31,6 +31,15 @@ fn rejects_untrusted_inputs() {
     assert!(validate("GET", "/api/v1/stories?view=updates", None).is_ok());
     for (method, path) in [
         ("GET", "/api/v1/session"),
+        ("GET", "/api/v1/auth/options"),
+        ("POST", "/api/v1/auth/verify"),
+        ("POST", "/api/v1/auth/recover"),
+        ("POST", "/api/v1/auth/reset"),
+        ("GET", "/api/v1/account/sessions"),
+        ("POST", "/api/v1/account/sessions/revoke-others"),
+        ("POST", "/api/v1/account/password"),
+        ("POST", "/api/v1/account/export"),
+        ("DELETE", "/api/v1/account"),
         ("PUT", "/api/v1/account"),
         ("PUT", "/api/v1/topics/transport/follow"),
         ("PUT", "/api/v1/stories/route-24/read"),

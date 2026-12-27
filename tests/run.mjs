@@ -29,6 +29,8 @@ const env = {
   ALLOW_LIVE_SOURCES: 'false',
   INGESTION_MODE: 'fixtures',
   SESSION_SECURE: 'false',
+  ACCOUNT_REGISTRATION: 'local',
+  ACCOUNT_MAIL_SINK_PORT: '',
   BIND_ADDR: '127.0.0.1:18187',
   TELLURIUM_API_PORT: '18187',
   TEST_API_URL: 'http://127.0.0.1:18187/api/v1/',

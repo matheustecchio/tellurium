@@ -5,6 +5,8 @@ installation or an isolated verification environment.
 Use the reviewed source policies and fixture mode. Storage, display and AI
 permission are separate and must not be inferred from a reachable source URL.
 
+The [account security guide](account-security.md) covers verified signup, recovery, local mail and proxy settings.
+
 ## Native integrated checks
 
 Install Rust stable with rustfmt and Clippy, Node 24 LTS or later, npm, Chromium,

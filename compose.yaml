@@ -46,6 +46,8 @@ services:
     environment:
       <<: *runtime
       BIND_ADDR: 0.0.0.0:8080
+      ACCOUNT_REGISTRATION: ${ACCOUNT_REGISTRATION:-local}
+      ACCOUNT_MAIL_SINK_PORT: ${ACCOUNT_MAIL_SINK_PORT:-}
       SESSION_SECURE: ${SESSION_SECURE:-false}
       AI_KEY_VERSION: ${AI_KEY_VERSION:-1}
       AI_PREVIOUS_KEYS: ${AI_PREVIOUS_KEYS:-}

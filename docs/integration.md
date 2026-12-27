@@ -28,6 +28,7 @@ Apply forward-only SQL files. Add each new entry to `backend/src/migrations.rs`.
 | 0007 | Provider key version shared by both encrypted fields. Existing rows start at version 1. |
 | 0008 | Source review expiry, restrictions, audit decisions, retired story IDs and restoration quarantine |
 | 0009 | Durable worker attempts, exclusive source leases and policy version fencing |
+| 0010 | Verified contact timestamp, purpose-bound challenges and database account limits |
 
 ## HTTP and reader state
 

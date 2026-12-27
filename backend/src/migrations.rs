@@ -42,6 +42,11 @@ pub fn migrator() -> Migrator {
             "ingestion leases",
             include_str!("../migrations/0009_ingestion_leases.sql"),
         ),
+        (
+            10,
+            "account lifecycle",
+            include_str!("../migrations/0010_account_lifecycle.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

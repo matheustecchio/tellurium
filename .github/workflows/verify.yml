@@ -78,6 +78,7 @@ jobs:
           npm test -- --skip-build
           npm run test:tour -- --skip-build
           npm run test:tour -- --skip-build --pt-BR
+          npm run test:accounts
   compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30

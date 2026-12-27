@@ -73,6 +73,8 @@ export async function mockApi(
       });
     const empty = () =>
       route.fulfill({ status: 204, headers: { "Cache-Control": "no-store" } });
+    if (path === "/auth/options")
+      return respond({ registration: "local", recovery: false });
     if (path === "/session") return respond({ user });
     if (path === "/auth/register" || path === "/auth/login") {
       user = {

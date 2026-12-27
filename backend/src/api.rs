@@ -90,7 +90,8 @@ pub async fn session(
     let Some(hash) = accounts::token_hash(headers) else {
         return Ok(None);
     };
-    Ok(db::accounts::session(pool, &hash).await?)
+    let verified = accounts::lifecycle::mode()? == accounts::lifecycle::Mode::Verified;
+    Ok(db::accounts::session(pool, &hash, verified).await?)
 }
 pub async fn require_session(
     pool: &PgPool,
@@ -139,6 +140,10 @@ impl Language {
     }
 }
 
+pub fn validate_account_configuration() -> bool {
+    accounts::lifecycle::validate_configuration().is_ok()
+}
+
 pub fn router(pool: PgPool) -> Router {
     Router::new()
         .route("/api/v1/health", get(health))
@@ -158,7 +163,27 @@ pub fn router(pool: PgPool) -> Router {
         .route("/api/v1/auth/register", post(accounts::register))
         .route("/api/v1/auth/login", post(accounts::login))
         .route("/api/v1/auth/logout", post(accounts::logout))
-        .route("/api/v1/account", put(accounts::update))
+        .route("/api/v1/auth/options", get(accounts::lifecycle::options))
+        .route("/api/v1/auth/verify", post(accounts::lifecycle::verify))
+        .route("/api/v1/auth/recover", post(accounts::lifecycle::recover))
+        .route("/api/v1/auth/reset", post(accounts::lifecycle::reset))
+        .route(
+            "/api/v1/account",
+            put(accounts::update).delete(accounts::lifecycle::delete),
+        )
+        .route(
+            "/api/v1/account/password",
+            post(accounts::lifecycle::change),
+        )
+        .route(
+            "/api/v1/account/sessions",
+            get(accounts::lifecycle::sessions),
+        )
+        .route(
+            "/api/v1/account/sessions/revoke-others",
+            post(accounts::lifecycle::revoke),
+        )
+        .route("/api/v1/account/export", post(accounts::lifecycle::export))
         .route("/api/v1/topics", get(registry::topics))
         .route("/api/v1/topics/{id}/follow", put(registry::follow))
         .route("/api/v1/sources", get(registry::sources))

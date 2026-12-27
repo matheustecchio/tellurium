@@ -10,12 +10,10 @@ use axum::{
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use std::{
-    collections::HashMap,
-    sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
-};
 use zeroize::Zeroizing;
+pub(super) mod lifecycle;
+mod limits;
+use limits::throttle;
 
 pub(super) fn token_hash(headers: &HeaderMap) -> Option<Vec<u8>> {
     let mut token = None;
@@ -97,61 +95,6 @@ fn password_valid(password: &str) -> bool {
     (12..=128).contains(&password.chars().count()) && password.len() <= 512
 }
 
-struct Window {
-    start: Instant,
-    count: u32,
-}
-impl Window {
-    fn take(&mut self, now: Instant, period: Duration, max: u32) -> bool {
-        if now.duration_since(self.start) >= period {
-            self.start = now;
-            self.count = 0;
-        }
-        if self.count >= max {
-            return false;
-        }
-        self.count += 1;
-        true
-    }
-}
-struct Throttle {
-    global: Window,
-    identities: HashMap<[u8; 32], Window>,
-}
-fn throttle(email: &str) -> Result<(), Problem> {
-    static LIMIT: OnceLock<Mutex<Throttle>> = OnceLock::new();
-    let now = Instant::now();
-    let mut limit = LIMIT
-        .get_or_init(|| {
-            Mutex::new(Throttle {
-                global: Window {
-                    start: now,
-                    count: 0,
-                },
-                identities: HashMap::new(),
-            })
-        })
-        .lock()
-        .map_err(|_| Problem::unavailable())?;
-    if !limit.global.take(now, Duration::from_secs(60), 60) {
-        return Err(Problem::limited());
-    }
-    limit
-        .identities
-        .retain(|_, w| now.duration_since(w.start) < Duration::from_secs(600));
-    let key: [u8; 32] = Sha256::digest(email.as_bytes()).into();
-    if limit.identities.len() >= 1024 && !limit.identities.contains_key(&key) {
-        return Err(Problem::limited());
-    }
-    let window = limit.identities.entry(key).or_insert(Window {
-        start: now,
-        count: 0,
-    });
-    if !window.take(now, Duration::from_secs(600), 10) {
-        return Err(Problem::limited());
-    }
-    Ok(())
-}
 async fn password_work(
     password: String,
     existing: Option<String>,
@@ -187,7 +130,25 @@ pub(super) async fn register(
 ) -> Result<Response, Problem> {
     let input = payload(input)?;
     let email = normalized(&input.email)?;
-    throttle(&email)?;
+    throttle(&pool, "register", &email).await?;
+    match lifecycle::mode()? {
+        lifecycle::Mode::Closed => {
+            return Err(Problem::new(
+                StatusCode::FORBIDDEN,
+                "registration_closed",
+                "Registration is closed",
+            ))
+        }
+        lifecycle::Mode::Verified => {
+            lifecycle::send_code(&pool, &email, "verify", &input.preferences.locale).await?;
+            return Ok((
+                StatusCode::ACCEPTED,
+                Json(serde_json::json!({"verification_required":true})),
+            )
+                .into_response());
+        }
+        lifecycle::Mode::Local => {}
+    }
     if !input.preferences.valid() || !password_valid(&input.password) {
         return Err(Problem::invalid());
     }
@@ -226,30 +187,37 @@ pub(super) async fn login(
 ) -> Result<Response, Problem> {
     let input = payload(input)?;
     let email = normalized(&input.email)?;
-    throttle(&email)?;
+    throttle(&pool, "login", &email).await?;
     if !password_valid(&input.password) {
         return Err(Problem::invalid());
     }
-    let existing = accounts::password(&pool, &email).await?;
+    let verified = lifecycle::mode()? == lifecycle::Mode::Verified;
+    let existing = accounts::password(&pool, &email, verified).await?;
     // Unknown and demo identities still perform one normal Argon2id operation.
     let (_, valid) = password_work(
         input.password,
         existing.as_ref().map(|(_, hash)| hash.clone()),
     )
     .await?;
-    let Some((id, _)) = existing.filter(|_| valid) else {
-        return Err(Problem::new(
-            StatusCode::UNAUTHORIZED,
-            "invalid_credentials",
-            "Email or password is incorrect",
-        ));
+    let Some((id, expected)) = existing.filter(|_| valid) else {
+        return Err(invalid_credentials());
     };
     let token = Zeroizing::new(random()?);
     let hash = Sha256::digest(token.as_bytes());
     let old = token_hash(&headers);
-    let user = accounts::issue(&pool, &id, &hash, old.as_deref()).await?;
+    let user = accounts::issue(&pool, &id, &expected, verified, &hash, old.as_deref())
+        .await?
+        .ok_or_else(invalid_credentials)?;
     Ok((cookie(&token, false)?, Json(user)).into_response())
 }
+fn invalid_credentials() -> Problem {
+    Problem::new(
+        StatusCode::UNAUTHORIZED,
+        "invalid_credentials",
+        "Email or password is incorrect",
+    )
+}
+
 pub(super) async fn logout(
     State(pool): State<PgPool>,
     headers: HeaderMap,
@@ -302,16 +270,5 @@ mod tests {
         assert!(password_valid(&"x".repeat(12)));
         assert!(password_valid(&"x".repeat(128)));
         assert!(!password_valid(&"x".repeat(129)));
-    }
-    #[test]
-    fn windows_are_bounded_and_reset() {
-        let now = Instant::now();
-        let mut w = Window {
-            start: now,
-            count: 0,
-        };
-        assert!(w.take(now, Duration::from_secs(10), 1));
-        assert!(!w.take(now, Duration::from_secs(10), 1));
-        assert!(w.take(now + Duration::from_secs(10), Duration::from_secs(10), 1));
     }
 }

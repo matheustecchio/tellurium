@@ -110,7 +110,14 @@ async function main() {
     })
     const plain = tool(
       'pg_dump',
-      ['--format=custom', '--no-owner', '--no-acl', '--exclude-table-data=public.sessions'],
+      [
+        '--format=custom',
+        '--no-owner',
+        '--no-acl',
+        '--exclude-table-data=public.sessions',
+        '--exclude-table-data=public.account_challenges',
+        '--exclude-table-data=public.account_attempt_limits',
+      ],
       url,
     )
     check(plain.length <= limit)
@@ -137,8 +144,12 @@ async function main() {
     dump,
   )
   await database(url, async (client) => {
-    const { rows } = await client.query("SELECT to_regclass('public.sessions') AS sessions")
-    if (rows[0].sessions) await client.query('DELETE FROM public.sessions')
+    for (const table of ['sessions', 'account_challenges', 'account_attempt_limits']) {
+      const { rows } = await client.query('SELECT to_regclass($1) IS NOT NULL AS present', [
+        'public.' + table,
+      ])
+      if (rows[0].present) await client.query('DELETE FROM public.' + table)
+    }
   })
   return dump.length
 }

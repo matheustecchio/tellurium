@@ -99,7 +99,27 @@ export const api = {
   login: (input: Schema<"Credentials">) =>
     write<User>("/auth/login", "POST", input),
   register: (input: Schema<"Registration">) =>
-    write<User>("/auth/register", "POST", input),
+    write<User | Schema<"VerificationPending">>(
+      "/auth/register",
+      "POST",
+      input,
+    ),
+  accountOptions: () => webRequest<Schema<"AccountOptions">>("/auth/options"),
+  verifyContact: (input: Schema<"VerifyContact">) =>
+    write<User>("/auth/verify", "POST", input),
+  requestRecovery: (input: Schema<"RecoveryContact">) =>
+    write<void>("/auth/recover", "POST", input),
+  resetPassword: (input: Schema<"RecoverPassword">) =>
+    write<void>("/auth/reset", "POST", input),
+  changePassword: (input: Schema<"ChangePassword">) =>
+    write<void>("/account/password", "POST", input),
+  sessions: () => webRequest<Schema<"AccountSessions">>("/account/sessions"),
+  revokeOthers: (input: Schema<"PasswordProof">) =>
+    write<void>("/account/sessions/revoke-others", "POST", input),
+  exportAccount: (input: Schema<"PasswordProof">) =>
+    write<Schema<"AccountExport">>("/account/export", "POST", input),
+  deleteAccount: (input: Schema<"DeleteAccount">) =>
+    write<void>("/account", "DELETE", input),
   logout: () => write<void>("/auth/logout", "POST"),
   account: (input: Schema<"Preferences">) =>
     write<User>("/account", "PUT", input),

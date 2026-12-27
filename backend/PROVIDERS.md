@@ -57,6 +57,8 @@ Unit tests exercise all topic/language interpretation paths, M1 commuter/cyclist
 
 A loopback-only mock for the hosted adapter exists under `cfg(test)` and calls a private exchange helper. The production hosted client requires its HTTPS allowlist. Tests inspect authorization, the projected prompt and JSON schema, evaluate six bilingual topics and reject unsupported output, hostile citations, context or credential echoes and redirects. The separate runtime mock tests both languages, refused redirects, missing models, invalid output, stale consent and current rights in PostgreSQL. Chromium exercises the same runtime request through the production web and API builds. These fixtures measure the integration path independently of model loading or token generation. A CPU-only baseline with a reviewed installed model is a separate operator verification step. See [verification](../docs/review.md).
 
+On 2026-12-27 one cold synthetic structured request to the existing Qwen3 8B model on Ollama 0.40.26 exceeded the 20-second budget (20.019 seconds client elapsed, no complete response). The isolated Windows runtime used CPU inference, two logical processors, a 2,048-token context and about 6 GiB free memory. Cloud mode was disabled. This single trial establishes a cold timeout for that setup. Warm latency, memory peak and valid response rates remain unmeasured. Keep this model disabled pending the [CPU qualification](https://github.com/matheustecchio/tellurium/issues/48).
+
 See the [bilingual evaluation](../docs/analysis-evaluation.md) for frozen cases, observed filter limits and model release criteria.
 
 ## Key rotation

@@ -13,6 +13,7 @@ flowchart LR
     S[Approved official datasets] -. operator and administrator opt-in .-> I
     I --> P
     A --> L[Deterministic interpretation]
+  A -. policy and consent .-> R2[Model on API loopback]
     A -. policy and consent .-> E[Allowed compatible endpoint]
 ```
 
@@ -37,6 +38,8 @@ An anonymous request has no cursor. First visits establish a baseline. The UI ca
 The [analysis module](../backend/PROVIDERS.md) returns a cited observation, interpretation, optional question and evidence identifiers. The server renders the observation from reporting. An adapter may interpret supported evidence, with no mechanism to update a fact or a read cursor. No ingestion path calls a model.
 
 The optional compatible adapter requires a signed-in reader, storage key, an approved operator endpoint, a saved credential, allowed evidence and explicit consent. The client sends the displayed story revision, provider, model and endpoint. The server compares them against current state, rechecks rights, reserves a bounded attempt and uses the configured destination. The final permission check runs under a shared lock that a restrictive rights decision acquires exclusively. Saved context enters the editor only through an explicit reader action. No chat memory is assumed.
+
+The [optional local runtime](../backend/PROVIDERS.md#model-on-the-api-host) is a per-analysis choice. It uses the API process's loopback at an operator-configured port, with the same evidence, revision and consent gates. It does not open the hosted credential store or change the reader's saved provider.
 
 ## Process and persistence decisions
 

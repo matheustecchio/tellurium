@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
-import { api, ApiError, type Story, type Analysis, type Provider } from "./api";
+import { useEffect, useRef, useState } from "react";
+import {
+  api,
+  ApiError,
+  type Story,
+  type Analysis,
+  type Provider,
+  type Schema,
+} from "./api";
 import { useReader } from "./ReaderContext";
 import { externalHref } from "./external";
 import { Citation } from "./StoryReporting";
@@ -17,7 +24,10 @@ const samples: Readonly<Record<string, readonly [Message, Message][]>> = {
   culture: [["historian", "historianText"]],
 };
 
-const local: Provider = {
+type Choice = Pick<Provider, "model" | "endpoint" | "context"> & {
+  provider: NonNullable<Schema<"AnalysisRequest">["provider"]>;
+};
+const local = {
   provider: "deterministic",
   model: "local-v1",
   has_key: false,
@@ -25,18 +35,29 @@ const local: Provider = {
   endpoint: null,
   storage_available: false,
   external_enabled: false,
+} as const satisfies Provider;
+const runtimeErrors: Record<string, Message> = {
+  local_model_missing: "localModelMissing",
+  local_runtime_timeout: "localRuntimeTimeout",
+  provider_unavailable: "localRuntimeUnavailable",
+  invalid_provider_response: "localRuntimeFormat",
+  rate_limited: "localRuntimeBusy",
 };
 export function AnalysisPanel({ story }: { story: Story }) {
   const { user, locale, t } = useReader();
   const [config, setConfig] = useState<Provider | null>(user ? null : local);
   const [configError, setConfigError] = useState(false);
-  const [useLocal, setUseLocal] = useState(false);
+  const [choice, setChoice] = useState<
+    "configured" | "deterministic" | "runtime"
+  >("configured");
   const [context, setContext] = useState("");
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<Analysis>();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<Message>();
   const [stale, setStale] = useState(false);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -56,14 +77,21 @@ export function AnalysisPanel({ story }: { story: Story }) {
     setContext(value);
     setConsent(false);
     setResult(undefined);
-    setError(false);
+    setError(undefined);
   }
-  const selected = useLocal ? local : config;
+  const runtime = config?.local_runtime;
+  const selected: Choice | null =
+    choice === "runtime" && runtime
+      ? { provider: "local-runtime", ...runtime, context: "" }
+      : choice === "deterministic"
+        ? local
+        : config;
+  const useRuntime = selected?.provider === "local-runtime";
   const external = selected?.provider === "openai-compatible";
   const canChooseLocal =
-    configError || config?.provider === "openai-compatible";
-  function switchProvider(localChoice: boolean) {
-    setUseLocal(localChoice);
+    configError || config?.provider === "openai-compatible" || useRuntime;
+  function switchProvider(value: typeof choice) {
+    setChoice(value);
     edit("");
     setStale(false);
   }
@@ -71,18 +99,21 @@ export function AnalysisPanel({ story }: { story: Story }) {
     story.ai_allowed &&
     selected &&
     (!external ||
-      (selected.external_enabled &&
-        selected.has_key &&
+      (config?.external_enabled &&
+        config.has_key &&
         selected.endpoint &&
         externalHref(selected.endpoint)));
   async function analyze() {
-    if (!selected || !consent || !eligible || pending || stale) return;
+    if (!selected || !consent || !eligible || activeRequest.current || stale)
+      return;
     // Each authorization is good for one request, including a failed attempt.
     const approvedContext = context.trim();
+    const request = new AbortController();
+    activeRequest.current = request;
     setPending(true);
     setConsent(false);
     setContext("");
-    setError(false);
+    setError(undefined);
     setResult(undefined);
     try {
       const response = await api.analyze(
@@ -93,12 +124,14 @@ export function AnalysisPanel({ story }: { story: Story }) {
           revision: story.revision,
           provider: selected.provider,
           model: selected.model,
-          ...(external && selected.endpoint
+          ...((external || useRuntime) && selected.endpoint
             ? { endpoint: selected.endpoint }
             : {}),
         },
         locale,
+        request.signal,
       );
+      if (request.signal.aborted) return;
       const citations = response.evidence_ids;
       if (
         response.provider !== selected.provider ||
@@ -113,11 +146,25 @@ export function AnalysisPanel({ story }: { story: Story }) {
         throw new Error("Unusable interpretation");
       setResult(response);
     } catch (failure) {
-      setError(true);
+      if (request.signal.aborted) return;
+      setError(
+        useRuntime && failure instanceof ApiError
+          ? (runtimeErrors[failure.code] ?? "analysisError")
+          : "analysisError",
+      );
       if (failure instanceof ApiError && failure.status === 409) setStale(true);
     } finally {
-      setPending(false);
+      if (activeRequest.current === request) {
+        activeRequest.current = null;
+        setPending(false);
+      }
     }
+  }
+  function cancel() {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setPending(false);
+    setError("analysisCancelled");
   }
   return (
     <section className="analysis" aria-labelledby="analysis-title">
@@ -126,10 +173,13 @@ export function AnalysisPanel({ story }: { story: Story }) {
       <p>{t("analysisIntro")}</p>
       {!story.ai_allowed ? (
         <p className="notice-inline">{t("analysisBlocked")}</p>
-      ) : configError && !useLocal ? (
+      ) : configError && choice === "configured" ? (
         <>
           <p role="alert">{t("providerUnavailable")}</p>
-          <button className="text-button" onClick={() => switchProvider(true)}>
+          <button
+            className="text-button"
+            onClick={() => switchProvider("deterministic")}
+          >
             {t("chooseLocalAnalysis")}
           </button>
         </>
@@ -149,21 +199,40 @@ export function AnalysisPanel({ story }: { story: Story }) {
             <div>
               <dt>{t("destination")}</dt>
               <dd id="analysis-destination">
-                {external
+                {external || useRuntime
                   ? (selected.endpoint ?? t("destinationDisabled"))
                   : t("localDestination")}
               </dd>
             </div>
           </dl>
-          {canChooseLocal && (!useLocal || !configError) && (
+          {canChooseLocal && choice === "configured" && (
             <button
               className="text-button"
               disabled={pending}
-              onClick={() => switchProvider(!useLocal)}
+              onClick={() => switchProvider("deterministic")}
             >
-              {t(useLocal ? "chooseConfiguredAnalysis" : "chooseLocalAnalysis")}
+              {t("chooseLocalAnalysis")}
             </button>
           )}
+          {choice !== "configured" && config && (
+            <button
+              className="text-button"
+              disabled={pending}
+              onClick={() => switchProvider("configured")}
+            >
+              {t("chooseConfiguredAnalysis")}
+            </button>
+          )}
+          {runtime && !useRuntime && (
+            <button
+              className="text-button"
+              disabled={pending}
+              onClick={() => switchProvider("runtime")}
+            >
+              {t("chooseLocalRuntime")}
+            </button>
+          )}
+          {useRuntime && <p className="meta">{t("localRuntimeDisclosure")}</p>}
           {!eligible && <p role="alert">{t("destinationDisabled")}</p>}
           <label htmlFor="analysis-context">{t("optionalContext")}</label>
           <textarea
@@ -216,7 +285,13 @@ export function AnalysisPanel({ story }: { story: Story }) {
                 if (!event.target.checked) setContext("");
               }}
             />
-            {t(external ? "consent" : "localConsent")}
+            {t(
+              useRuntime
+                ? "runtimeConsent"
+                : external
+                  ? "consent"
+                  : "localConsent",
+            )}
           </label>
           <button
             className="primary"
@@ -227,9 +302,14 @@ export function AnalysisPanel({ story }: { story: Story }) {
           >
             {t(pending ? "preparing" : "requestAnalysis")}
           </button>
+          {pending && (
+            <button className="text-button" onClick={cancel}>
+              {t("cancelAnalysis")}
+            </button>
+          )}
           {error && (
             <p role="alert">
-              {t("analysisError")}{" "}
+              {t(error)}{" "}
               {stale && <a href={window.location.pathname}>{t("retry")}</a>}
             </p>
           )}

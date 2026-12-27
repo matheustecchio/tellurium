@@ -90,11 +90,17 @@ export const api = {
     id: string,
     input: Schema<"AnalysisRequest">,
     lang: Language = "en",
+    signal?: AbortSignal,
   ) =>
-    write<Analysis>(
+    webRequest<Analysis>(
       `/stories/${encodeURIComponent(id)}/analysis${query({ lang })}`,
-      "POST",
-      input,
+      {
+        method: "POST",
+        body: JSON.stringify(input),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(25000)])
+          : undefined,
+      },
     ),
   login: (input: Schema<"Credentials">) =>
     write<User>("/auth/login", "POST", input),

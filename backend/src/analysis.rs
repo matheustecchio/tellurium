@@ -7,6 +7,7 @@ pub use credentials::{rotate, RotationCounts};
 mod external;
 mod local;
 mod provider;
+mod runtime;
 use provider::{AnalysisProvider, Deterministic, OpenAiCompatible};
 #[cfg(test)]
 mod tests;
@@ -33,6 +34,8 @@ pub struct ProviderSettings {
     pub endpoint: Option<String>,
     pub storage_available: bool,
     pub external_enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub local_runtime: Option<runtime::Runtime>,
 }
 impl std::fmt::Debug for ProviderSettings {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -49,6 +52,8 @@ pub enum ProviderError {
     Limited,
     Unavailable,
     Response,
+    ModelMissing,
+    Timeout,
 }
 impl ProviderError {
     pub fn status(&self) -> u16 {
@@ -57,7 +62,7 @@ impl ProviderError {
             Self::Invalid | Self::Consent => 400,
             Self::Conflict => 409,
             Self::Disabled | Self::Policy => 403,
-            Self::Unavailable | Self::Response => 503,
+            Self::Unavailable | Self::Response | Self::ModelMissing | Self::Timeout => 503,
         }
     }
     pub fn code(&self) -> &'static str {
@@ -70,6 +75,8 @@ impl ProviderError {
             Self::Limited => "rate_limited",
             Self::Unavailable => "provider_unavailable",
             Self::Response => "invalid_provider_response",
+            Self::ModelMissing => "local_model_missing",
+            Self::Timeout => "local_runtime_timeout",
         }
     }
     pub fn message(&self) -> &'static str {
@@ -82,6 +89,8 @@ impl ProviderError {
             Self::Limited => "Too many analysis requests. Try again later.",
             Self::Unavailable => "Provider temporarily unavailable",
             Self::Response => "Provider returned an unsupported interpretation",
+            Self::ModelMissing => "Load the configured model on the API host",
+            Self::Timeout => "The local runtime exceeded its time limit",
         }
     }
 }
@@ -121,6 +130,10 @@ pub async fn analyze_for(
     request: &AnalysisRequest,
     lang: &str,
 ) -> Result<Analysis, ProviderError> {
+    if request.provider.as_deref() == Some("local-runtime") {
+        return runtime::analyze(pool, reader, story, request, lang, runtime::Runtime::load())
+            .await;
+    }
     if let Some(result) = explicit_local(story, request, lang).await {
         return result;
     }

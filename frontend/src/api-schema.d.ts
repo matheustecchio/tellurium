@@ -569,6 +569,12 @@ export interface components {
             endpoint: string | null;
             storage_available: boolean;
             external_enabled: boolean;
+            /** @description A per-request alternative available on the API host. The address refers to that host's loopback. */
+            local_runtime?: {
+                model: string;
+                /** Format: uri */
+                endpoint: string;
+            };
         };
         Problem: {
             code: string;
@@ -647,13 +653,14 @@ export interface components {
         AnalysisRequest: {
             context?: string;
             consent: boolean;
-            /** @description Rendered story revision. Required for external analysis. */
+            /** @description Rendered story revision. Required for runtime and external analysis. */
             revision?: number;
-            provider?: components["schemas"]["ProviderName"];
+            /** @enum {string} */
+            provider?: "deterministic" | "openai-compatible" | "local-runtime";
             model?: string;
             /**
              * Format: uri
-             * @description Required for external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations.
+             * @description Required for runtime and external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations.
              */
             endpoint?: string;
         };

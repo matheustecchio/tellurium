@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import net from 'node:net'
 import pg from 'pg'
 import { integrationUrl, privatePostgres } from './private-postgres.mjs'
+import { localRuntime } from './local-runtime.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const schema = 'integration_' + randomBytes(16).toString('hex')
@@ -18,6 +19,7 @@ const db = new pg.Client({ connectionString: url.href })
 const walkthrough = process.argv.includes('--tour') || process.argv.includes('--tour-check')
 const children = []
 let created = false
+let runtime
 const suffix = process.platform === 'win32' ? '.exe' : ''
 const binary = (name) => resolve(root, 'backend/target/debug', name + suffix)
 const env = {
@@ -26,6 +28,8 @@ const env = {
   AI_PREVIOUS_KEYS: '',
   AI_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
   ALLOW_EXTERNAL_AI: 'false',
+  AI_LOCAL_PORT: '',
+  AI_LOCAL_MODEL: '',
   ALLOW_LIVE_SOURCES: 'false',
   INGESTION_MODE: 'fixtures',
   SESSION_SECURE: 'false',
@@ -101,6 +105,11 @@ try {
     await run(process.execPath, ['node_modules/typescript/bin/tsc', '-b'], resolve(root, 'frontend'))
     await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], resolve(root, 'frontend'))
   }
+  if (!walkthrough) {
+    runtime = await localRuntime()
+    env.AI_LOCAL_PORT = String(runtime.port)
+    env.AI_LOCAL_MODEL = 'fixture-runtime'
+  }
   let api = start(binary('api'), [], root, true)
   await ready(env.TEST_API_URL + 'health', api)
   if (!walkthrough) {
@@ -163,6 +172,7 @@ try {
     console.error('Owned test resources could not be fully cleaned up; no shared schema was targeted.')
     process.exitCode = 1
   } finally {
+    await runtime?.close()
     await db.end().catch(() => {
       process.exitCode = 1
     })

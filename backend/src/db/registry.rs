@@ -27,11 +27,12 @@ pub struct Source {
 }
 pub async fn sources(pool: &PgPool) -> Result<Vec<Source>, sqlx::Error> {
     sqlx::query_as("
-        SELECT id,name,kind,terms_url,license_url,attribution,review_status,reviewed_at,
-               allow_storage,allow_display,allow_ai,enabled,last_attempt_at,last_success_at,
+        SELECT s.id,name,kind,terms_url,license_url,attribution,review_status,reviewed_at,
+               p.storage AS allow_storage,p.display AS allow_display,p.ai AS allow_ai,
+               enabled AND p.display AS enabled,last_attempt_at,last_success_at,
                CASE WHEN last_error IS NOT NULL THEN 'Source temporarily unavailable' END AS last_error,
                failure_count,next_attempt_at,items_processed
-        FROM sources ORDER BY name,id").fetch_all(pool).await
+        FROM sources s JOIN source_permissions p ON p.id=s.id ORDER BY name,s.id").fetch_all(pool).await
 }
 #[derive(Serialize, sqlx::FromRow)]
 pub struct Topic {
@@ -98,23 +99,17 @@ pub async fn enable(
     live_allowed: bool,
 ) -> Result<EnableResult, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let policy: Option<(String, String, bool, bool)> = sqlx::query_as(
+    let policy: Option<(String, bool)> = sqlx::query_as(
         "
-        SELECT kind,review_status,allow_storage,allow_display FROM sources WHERE id=$1 FOR UPDATE",
+        SELECT s.kind,p.display FROM sources s JOIN source_permissions p ON p.id=s.id WHERE s.id=$1 FOR UPDATE OF s",
     )
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?;
-    let Some((kind, review, storage, display)) = policy else {
+    let Some((kind, display)) = policy else {
         return Ok(EnableResult::Missing);
     };
-    if enabled
-        && (review != "approved"
-            || !storage
-            || !display
-            || kind == "discovery"
-            || (kind == "official" && !live_allowed))
-    {
+    if enabled && (!display || kind == "discovery" || (kind == "official" && !live_allowed)) {
         return Ok(EnableResult::Denied);
     }
     sqlx::query("UPDATE sources SET enabled=$2 WHERE id=$1")

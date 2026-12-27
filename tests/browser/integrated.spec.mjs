@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
+import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const origin = 'http://127.0.0.1:4187'
 const route = '/api/v1/stories/route-24'
@@ -253,6 +256,35 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
       return urls.filter(url => new URL(url).pathname.startsWith('/api/'))
     })
     expect(apiCache).toEqual([])
+    const decisionDir = mkdtempSync(join(tmpdir(), 'tellurium-rights-'))
+    const decisionFile = join(decisionDir, 'withdrawal.json')
+    try {
+      const decision = {
+        id: 'fixture-display-withdrawal', source_id: 'northbank-bulletin',
+        action: 'withdraw-display', reviewer: 'fixture-reviewer', policy_version: 'fixture-v1',
+        scope: 'Fictional corroborating timetable bulletins', terms_url: 'https://example.invalid/terms',
+        decided_at: '2026-03-16', next_review_at: '2027-03-16',
+      }
+      writeFileSync(decisionFile, JSON.stringify(decision), { flag: 'wx' })
+      command('SOURCE_RIGHTS', ['apply', decisionFile, '--confirm', decision.id])
+    } finally {
+      unlinkSync(decisionFile)
+      rmdirSync(decisionDir)
+    }
+    const readerEmail = email
+    await login(page, readerEmail)
+    for (const lang of ['en', 'pt-BR']) {
+      for (const path of [route, '/api/v1/evidence/route-24-initial', '/api/v1/evidence/route-24-duplicate']) {
+        expect((await page.request.get(origin + path + '?lang=' + lang)).status()).toBe(404)
+      }
+      for (const view of ['home', 'latest', 'history', 'bookmarks', 'updates', 'following']) {
+        const { stories } = await json(page.request, '/api/v1/stories?lang=' + lang + '&view=' + view)
+        expect(stories.some(story => story.id === 'route-24')).toBe(false)
+      }
+      const { stories } = await json(page.request, '/api/v1/stories?lang=' + lang + '&q=Route%2024')
+      expect(stories.some(story => story.id === 'route-24')).toBe(false)
+    }
+    expect(await page.evaluate(async () => Boolean(await caches.match('/api/v1/stories/route-24')))).toBe(false)
     await context.setOffline(true)
     await page.goto('/stories/route-24')
     await expect(page.locator('[role=alert]')).toBeVisible()

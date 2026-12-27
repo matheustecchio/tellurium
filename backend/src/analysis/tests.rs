@@ -91,3 +91,39 @@ fn consent_revision_and_grounding() {
     assert_eq!(validate(&s, &r, "en"), Err(ProviderError::Invalid));
     assert!(analyze(&s, &r).evidence_ids.is_empty());
 }
+
+#[tokio::test]
+async fn waiting_dispatch_rechecks_rights_after_the_operator_commits() {
+    use std::time::Duration;
+    let database = crate::test_db::Database::new().await;
+    let pool = &database.pool;
+    crate::ingestion::ingest(pool, crate::seed::bulletin("initial").unwrap())
+        .await
+        .unwrap();
+    let story = crate::db::story(pool, "route-24").await.unwrap().unwrap();
+    dispatch_guard(pool, &story)
+        .await
+        .unwrap()
+        .rollback()
+        .await
+        .unwrap();
+
+    let mut operator = pool.begin().await.unwrap();
+    sqlx::query("SELECT pg_advisory_xact_lock(24002)")
+        .execute(&mut *operator)
+        .await
+        .unwrap();
+    let mut waiting = Box::pin(dispatch_guard(pool, &story));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
+            .await
+            .is_err()
+    );
+    sqlx::query("UPDATE sources SET allow_ai=false WHERE id='harbour-transit'")
+        .execute(&mut *operator)
+        .await
+        .unwrap();
+    operator.commit().await.unwrap();
+    assert!(matches!(waiting.await, Err(ProviderError::Policy)));
+    database.close().await;
+}

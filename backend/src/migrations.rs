@@ -32,6 +32,11 @@ pub fn migrator() -> Migrator {
             "provider key version",
             include_str!("../migrations/0007_provider_key_version.sql"),
         ),
+        (
+            8,
+            "source rights",
+            include_str!("../migrations/0008_source_rights.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

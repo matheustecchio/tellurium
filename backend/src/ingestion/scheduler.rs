@@ -68,10 +68,9 @@ pub async fn cycle(pool: &PgPool, config: &WorkerConfig) -> Result<(), sqlx::Err
     let mut batch = Vec::new();
     for source in sources {
         let row: Option<(bool, OffsetDateTime, i32)> = sqlx::query_as(
-            "SELECT enabled AND review_status='approved' AND reviewed_at IS NOT NULL AND
-                license_url IS NOT NULL AND allow_storage AND allow_display AND
-                kind=$2,  COALESCE(next_attempt_at, 'epoch'::timestamptz),
-                failure_count FROM sources WHERE id=$1 FOR UPDATE",
+            "SELECT s.enabled AND p.display AND s.kind=$2,
+                COALESCE(s.next_attempt_at, 'epoch'::timestamptz), s.failure_count
+                FROM sources s JOIN source_permissions p ON p.id=s.id WHERE s.id=$1 FOR UPDATE OF s",
         )
         .bind(source)
         .bind(if config.live { "official" } else { "fixture" })

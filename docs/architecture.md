@@ -28,7 +28,7 @@ The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Ser
 
 ## From story to reader
 
-`visible_stories` hides derived reporting if required storage or display rights are withdrawn. A source pause affects future intake. The view computes AI eligibility across the story's evidence. Detail reads use a repeatable-read snapshot. The feed orders followed topics first, then changed stories within those groups, then material recency and a stable identifier.
+`visible_stories` hides derived reporting if required storage or display rights are withdrawn, expired or unknown. A restored database remains hidden during [rights reconciliation](recovery.md#restore-and-validation). A source pause affects future intake. The view computes AI eligibility across the story's evidence. Detail reads use a repeatable-read snapshot. The feed orders followed topics first, then changed stories within those groups, then material recency and a stable identifier.
 
 An anonymous request has no cursor. First visits establish a baseline. The UI captures the incoming revision and prior read revision, renders the difference and acknowledges that exact revision. The backend serializes acknowledgements against material changes, rejects future revisions and never moves a cursor backward. `/updates` shows only already-read stories with a higher revision. An open page retains its change summary until the user leaves.
 
@@ -36,7 +36,7 @@ An anonymous request has no cursor. First visits establish a baseline. The UI ca
 
 The [analysis module](../backend/PROVIDERS.md) returns a cited observation, interpretation, optional question and evidence identifiers. The server renders the observation from reporting. An adapter may interpret supported evidence, with no mechanism to update a fact or a read cursor. No ingestion path calls a model.
 
-The optional compatible adapter requires a signed-in reader, storage key, an approved operator endpoint, a saved credential, allowed evidence and explicit consent. The client sends the displayed story revision, provider, model and endpoint. The server compares them against current state, rechecks rights, reserves a bounded attempt and uses the configured destination. Saved context enters the editor only through an explicit reader action. No chat memory is assumed.
+The optional compatible adapter requires a signed-in reader, storage key, an approved operator endpoint, a saved credential, allowed evidence and explicit consent. The client sends the displayed story revision, provider, model and endpoint. The server compares them against current state, rechecks rights, reserves a bounded attempt and uses the configured destination. The final permission check runs under a shared lock that a restrictive rights decision acquires exclusively. Saved context enters the editor only through an explicit reader action. No chat memory is assumed.
 
 ## Process and persistence decisions
 

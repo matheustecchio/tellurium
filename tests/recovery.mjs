@@ -110,7 +110,8 @@ function reader() {
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
     })
-    check(res.status === status)
+    if (res.status !== status)
+      throw Error('Unexpected HTTP status ' + res.status + ' (expected ' + status + ')')
     if (res.headers.has('set-cookie')) cookie = res.headers.get('set-cookie').split(';')[0]
     return status === 204 ? null : res.json()
   }
@@ -219,15 +220,23 @@ async function rehearse(dir) {
   check((await scalar(target, last)) === (await scalar(source, last)))
   check((await scalar(target, 'SELECT count(*)::int FROM sessions')) === 0)
   check((await scalar(target, 'SELECT count(*)::int FROM evidence WHERE date_only')) === 1)
-  stage = 'replay and reader isolation'
+  stage = 'release of test quarantine'
+  check((await scalar(target, 'SELECT count(*)::int FROM visible_stories')) === 0)
+  check((await scalar(target, 'SELECT count(*)::int FROM source_permissions WHERE display')) === 0)
+  await query('postgres', "ALTER DATABASE restore_edition SET tellurium.rights_quarantine = 'off'")
+  check(await scalar(target, "SELECT display FROM source_permissions WHERE id='northbank-bulletin'"))
+  stage = 'idempotent fixture replay'
   exec(target, 'fixture', 'duplicate')
+  stage = 'restored API startup'
   await server(target, profileKey, async () => {
     for (const [client, topic, id] of [
       [first, 'transport', 'route-24'],
       [second, 'climate', 'tidal-garden'],
     ]) {
+      stage = 'session revocation'
       check(!(await client.send('session')).user)
       await client.login()
+      stage = 'private reading lists'
       for (const view of ['history', 'bookmarks']) {
         const { stories } = await client.send('stories?view=' + view)
         check(stories.length === 1 && stories[0].id === id)
@@ -235,7 +244,9 @@ async function rehearse(dir) {
       const { stories } = await client.send('stories?view=following')
       check(stories.length && stories.every((s) => s.topic === topic))
     }
+    stage = 'profile recovery'
     check((await first.send('provider')).context === profile)
+    stage = 'idempotent replay'
     const unchanged = await first.send(route)
     check(unchanged.revision === 1 && unchanged.unread_count === 0 && unchanged.timeline.length === 1)
     stage = 'one cited correction'
@@ -270,6 +281,34 @@ async function rehearse(dir) {
   check(
     (await snapshot(source)) === before && (await scalar(source, 'SELECT count(*)::int FROM sessions')) === 2,
   )
+  stage = 'reviewed withdrawal replay on a pre-withdrawal backup'
+  const retired = 'restore_retired'
+  backup('restore', retired)
+  exec(retired, 'migrate')
+  check((await scalar(retired, 'SELECT count(*)::int FROM visible_stories')) === 0)
+  const decisionFile = join(dir, 'storage-withdrawal.json')
+  const decision = {
+    id: 'fixture-storage-revocation',
+    source_id: 'harbour-transit',
+    action: 'revoke-storage',
+    reviewer: 'fixture-reviewer',
+    policy_version: 'fixture-v1',
+    scope: 'Synthetic timetable',
+    terms_url: 'https://example.invalid/terms',
+    decided_at: '2026-03-16',
+    next_review_at: '2027-03-16',
+  }
+  writeFileSync(decisionFile, JSON.stringify(decision), { mode: 0o600, flag: 'wx' })
+  for (let i = 0; i < 2; i++) {
+    exec(retired, 'source_rights', 'apply', decisionFile, '--confirm', decision.id)
+    exec(retired, 'source_rights', 'purge', decision.id, '--confirm', decision.id)
+  }
+  await query('postgres', "ALTER DATABASE restore_retired SET tellurium.rights_quarantine = 'off'")
+  exec(retired, 'fixture', 'duplicate')
+  check((await scalar(retired, "SELECT count(*)::int FROM visible_stories WHERE id='route-24'")) === 0)
+  check((await scalar(retired, "SELECT count(*)::int FROM evidence WHERE story_id='route-24'")) === 0)
+  check((await scalar(retired, "SELECT count(*)::int FROM visible_stories WHERE id='tidal-garden'")) === 1)
+  check((await snapshot(source)) === before)
   stage = 'first-milestone backup'
   await query(source, 'CREATE DATABASE m1_rehearsal TEMPLATE template0')
   command(
@@ -293,6 +332,8 @@ async function rehearse(dir) {
   backup('restore', 'restore_m1', legacy)
   stage = 'first-milestone upgrade'
   exec('restore_m1', 'migrate')
+  check((await scalar('restore_m1', 'SELECT count(*)::int FROM visible_stories')) === 0)
+  await query('postgres', "ALTER DATABASE restore_m1 SET tellurium.rights_quarantine = 'off'")
   exec('restore_m1', 'fixture', 'duplicate')
   check((await scalar('restore_m1', "SELECT revision FROM reads WHERE reader_id='demo'")) === 1)
   check((await scalar('restore_m1', 'SELECT count(*)::int FROM evidence')) === 2)
@@ -311,8 +352,12 @@ async function rehearse(dir) {
 const dir = mkdtempSync(join(tmpdir(), 'tellurium-restore-'))
 try {
   await rehearse(dir)
-} catch {
-  console.error('Rehearsal failed during ' + stage)
+} catch (error) {
+  const diagnostic =
+    error instanceof Error && /^Unexpected HTTP status [0-9]+ \(expected [0-9]+\)$/.test(error.message)
+      ? ' (' + error.message + ')'
+      : ''
+  console.error('Rehearsal failed during ' + stage + diagnostic)
   process.exitCode = 1
 } finally {
   rmSync(dir, { recursive: true, force: true })

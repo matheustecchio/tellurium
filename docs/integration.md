@@ -26,6 +26,7 @@ Apply forward-only SQL files. Add each new entry to `backend/src/migrations.rs`.
 | 0005 | Per-reader external attempt budget |
 | 0006 | Cited observations, fixture backfill and date-only source metadata |
 | 0007 | Provider key version shared by both encrypted fields. Existing rows start at version 1. |
+| 0008 | Source review expiry, restrictions, audit decisions, retired story IDs and restoration quarantine |
 
 ## HTTP and reader state
 

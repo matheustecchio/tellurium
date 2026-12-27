@@ -35,6 +35,7 @@ const env = {
   FIXTURE_BIN: binary('fixture'),
   WORKER_BIN: binary('worker'),
   ADMIN_BIN: binary('admin'),
+  SOURCE_RIGHTS_BIN: binary('source_rights'),
 }
 function start(command, args, cwd = root, quiet = false) {
   // No shell interpolation and no inherited application logs containing private state.

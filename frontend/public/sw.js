@@ -36,21 +36,29 @@ self.addEventListener("fetch", (event) => {
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
+    url.pathname === "/api" ||
     url.pathname.startsWith("/api/")
   )
     return;
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(
-        async () =>
-          (await caches.match("/index.html")) ||
-          (await caches.match("/offline.html")),
-      ),
+      fetch(request).catch(async () => {
+        const cache = await caches.open(CACHE);
+        return (
+          (await cache.match("/index.html")) ||
+          (await cache.match("/offline.html")) ||
+          Response.error()
+        );
+      }),
     );
     return;
   }
   if (SHELL.includes(url.pathname))
     event.respondWith(
-      caches.match(url.pathname).then((hit) => hit || fetch(request)),
+      caches
+        .open(CACHE)
+        .then(
+          async (cache) => (await cache.match(url.pathname)) || fetch(request),
+        ),
     );
 });

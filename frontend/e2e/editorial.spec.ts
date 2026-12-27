@@ -307,7 +307,19 @@ test("installable offline shell caches assets and never caches API responses", a
   ).toBeVisible();
   await page.evaluate(() => navigator.serviceWorker.ready);
   const manifest = await page.request.get("/manifest.webmanifest");
-  expect((await manifest.json()).display).toBe("standalone");
+  expect(await manifest.json()).toMatchObject({
+    id: "/",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    icons: expect.arrayContaining([
+      expect.objectContaining({ sizes: "192x192" }),
+      expect.objectContaining({
+        sizes: "512x512",
+        purpose: expect.stringContaining("maskable"),
+      }),
+    ]),
+  });
   const urls = await page.evaluate(async () => {
     const keys = await caches.keys();
     return (

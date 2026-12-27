@@ -198,10 +198,21 @@ async fn apply(
         .bind(&r.story)
         .fetch_optional(&mut **tx)
         .await?;
-        let next_event = r.event_timing.canonical(
-            existing.as_ref().and_then(|current| current.event_at),
-            r.event,
-        );
+        let previous_event = existing.as_ref().and_then(|current| current.event_at);
+        let next_event = r.event_timing.canonical(previous_event, r.event);
+        let current_report = existing
+            .as_ref()
+            .is_none_or(|current| r.published > watermark.unwrap_or(current.updated_at));
+        // USGS "reviewed" supplies a usable time. It corrects the story clock
+        // only when this observation changes an established time.
+        let evidence_timing = if r.source == "usgs"
+            && r.event_timing == EventTiming::Corrected
+            && (!current_report || previous_event.is_none() || previous_event == next_event)
+        {
+            EventTiming::Observed
+        } else {
+            r.event_timing
+        };
         if existing.is_none() {
             sqlx::query(
                 "INSERT INTO stories(id, topic, title, title_pt, summary, summary_pt, context,
@@ -281,7 +292,7 @@ async fn apply(
         .bind(&detail)
         .bind(&detail_pt)
         .bind(r.event)
-        .bind(r.event_timing.label())
+        .bind(evidence_timing.label())
         .execute(&mut **tx)
         .await?
         .rows_affected();
@@ -295,10 +306,11 @@ async fn apply(
             material_value(&r.source, &current.current_value) != material_value(&r.source, &r.value)
                 || current.status != r.status
         });
-        if existing.as_ref().is_none_or(|current| {
-            (fact_or_status_changed || current.event_at != next_event)
-                && r.published > watermark.unwrap_or(current.updated_at)
-        }) {
+        if current_report
+            && existing
+                .as_ref()
+                .is_none_or(|current| fact_or_status_changed || current.event_at != next_event)
+        {
             let revision = existing.as_ref().map_or(1, |current| current.revision + 1);
             let time_only = existing.is_some() && !fact_or_status_changed;
             let (previous, previous_pt, value, value_pt) = if time_only {

@@ -70,18 +70,27 @@ const posts = () =>
 describe("public reporting and reader isolation", () => {
   it("keeps date-only source reports free of invented local times", async () => {
     guest = true;
+    const sources = storyFixture.sources.map((source) => ({
+      ...source,
+      date_only: true,
+      reported_event_at: "2026-03-17T00:00:00Z",
+      event_timing: "date-only" as const,
+    }));
     vi.spyOn(api, "story").mockResolvedValue({
       ...storyFixture,
       updated_at: "2026-03-16T00:00:00Z",
       event_at: "2026-03-17T00:00:00Z",
       date_only: true,
-      sources: storyFixture.sources.map((source) => ({
-        ...source,
-        date_only: true,
-      })),
+      sources,
     });
+    vi.spyOn(api, "evidence").mockResolvedValue(sources[0]);
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: storyFixture.title });
+    const sidebar = screen.getByRole("complementary");
+    await userEvent.click(
+      within(sidebar).getAllByRole("button", { name: sources[0].publisher })[0],
+    );
+    await within(sidebar).findByText(/Date reported by the source/);
     const dates = container.querySelectorAll<HTMLTimeElement>("article time");
     expect(dates.length).toBeGreaterThan(2);
     for (const date of dates) {

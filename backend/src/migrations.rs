@@ -52,6 +52,11 @@ pub fn migrator() -> Migrator {
             "temporal evidence",
             include_str!("../migrations/0011_temporal_evidence.sql"),
         ),
+        (
+            12,
+            "usgs reviewed time",
+            include_str!("../migrations/0012_usgs_reviewed_time.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

@@ -109,13 +109,15 @@ export function Citation({ id, label }: { id: string; label?: string }) {
               {source.reported_event_at && (
                 <p className="meta">
                   {t(
-                    source.event_timing === "estimated"
-                      ? "estimatedEventTime"
-                      : source.event_timing === "corrected"
-                        ? "correctedEventTime"
-                        : source.event_timing === "scheduled"
-                          ? "scheduledEventTime"
-                          : "reportedEventTime",
+                    source.event_timing === "date-only"
+                      ? "reportedEventDate"
+                      : source.event_timing === "estimated"
+                        ? "estimatedEventTime"
+                        : source.event_timing === "corrected"
+                          ? "correctedEventTime"
+                          : source.event_timing === "scheduled"
+                            ? "scheduledEventTime"
+                            : "reportedEventTime",
                   )}{" "}
                   <Timestamp
                     value={source.reported_event_at}

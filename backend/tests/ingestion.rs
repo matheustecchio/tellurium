@@ -74,6 +74,78 @@ fn narrow_official_normalization_and_hostile_inputs() {
 }
 
 #[tokio::test]
+async fn usgs_reviewed_time_is_corrected_only_after_a_real_clock_change() {
+    let isolated = support::Database::empty().await;
+    let pool = &isolated.pool;
+    let steps = migrations::migrator();
+    steps.run_to(11, pool).await.unwrap();
+    sqlx::query("UPDATE sources SET enabled=true WHERE id='usgs'")
+        .execute(pool)
+        .await
+        .unwrap();
+    let mut feed: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../fixtures/usgs.json")).unwrap();
+    feed["features"][0]["properties"]["status"] = "reviewed".into();
+    let initial = ingestion::parse_usgs(&serde_json::to_vec(&feed).unwrap())
+        .unwrap()
+        .remove(0);
+    let at = initial.event.unwrap();
+    let observation = |id: &str, minute, event| {
+        let mut report = initial.clone();
+        report.id = id.into();
+        report.published += time::Duration::minutes(minute);
+        report.event = Some(event);
+        report
+    };
+    let corrected = at + time::Duration::seconds(1);
+    ingestion::ingest_reports(
+        pool,
+        vec![
+            initial.clone(),
+            observation("usgs-unchanged", 2, at),
+            observation("usgs-correction", 4, corrected),
+        ],
+        true,
+    )
+    .await
+    .unwrap();
+    ingestion::ingest_reports(
+        pool,
+        vec![observation(
+            "usgs-stale",
+            3,
+            at + time::Duration::seconds(2),
+        )],
+        true,
+    )
+    .await
+    .unwrap();
+    let verify = async || {
+        let story = db::story(pool, &initial.story).await.unwrap().unwrap();
+        assert_eq!(story.summary.event_at, Some(corrected));
+        assert_eq!(story.summary.revision, 2);
+        assert!(story.timeline[0].time_only);
+        for source in story.sources {
+            let timing = if source.id == "usgs-correction" {
+                "corrected"
+            } else {
+                "observed"
+            };
+            assert_eq!(source.event_timing, timing, "{}", source.id);
+        }
+    };
+    verify().await;
+    // Recreate legacy evidence labels, then upgrade without touching revisions.
+    sqlx::query("UPDATE evidence SET event_timing='corrected' WHERE source_id='usgs'")
+        .execute(pool)
+        .await
+        .unwrap();
+    steps.run(pool).await.unwrap();
+    verify().await;
+    isolated.close().await;
+}
+
+#[tokio::test]
 async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     let isolated = support::Database::new().await;
     let pool = isolated.pool.clone();

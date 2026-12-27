@@ -159,7 +159,7 @@ const en = {
     "Optional interpretation, separate from reporting. Your context changes the analysis, never the facts.",
   optionalContext: "Your context (optional)",
   contextHint:
-    "Up to 2,000 characters. Sending clears this field and resets consent. Do not include sensitive information.",
+    "This field previews the exact context sent to the Tellurium API when you request analysis. Sending clears it and resets consent.",
   sample: "Try a sample",
   teacher: "Teacher",
   teacherText:
@@ -184,6 +184,17 @@ const en = {
   chooseLocalAnalysis: "Use analysis on this server",
   chooseConfiguredAnalysis: "Use configured provider",
   chooseLocalRuntime: "Use model on the API host",
+  chooseExcerpt: "Choose an excerpt from a file",
+  noteSelection: "Note text on this device",
+  noteSelectionHint:
+    "Select only the text you want to use, then copy the selection into your context. The file stays in this viewer.",
+  useExcerptSelection: "Use selected text",
+  cancelExcerpt: "Close note without using it",
+  excerptFileLarge: "Choose a note no larger than 64 KiB.",
+  excerptFileFormat:
+    "Choose a UTF-8 Markdown or plain text note with readable content.",
+  excerptSelection: "Select between 1 and 2,000 characters in the note.",
+  excerptCharacters: "characters",
   localRuntimeDisclosure:
     "This address belongs to the Tellurium API host. The analysis uses its CPU or GPU and memory. If the API runs on another machine, the selected inputs leave this device.",
   runtimeConsent:
@@ -491,7 +502,7 @@ const pt: Record<keyof typeof en, string> = {
     "Interpretação opcional, separada da reportagem. Seu contexto muda a análise, nunca os fatos.",
   optionalContext: "Seu contexto (opcional)",
   contextHint:
-    "Até 2.000 caracteres. Após o envio, o campo é limpo e cada novo pedido exige sua autorização. Não inclua informações sensíveis.",
+    "Este campo mostra o contexto exato que será enviado à API do Tellurium quando você solicitar a análise. O envio limpa o campo e exige novo consentimento.",
   sample: "Experimente um exemplo",
   teacher: "Docente",
   teacherText:
@@ -516,6 +527,17 @@ const pt: Record<keyof typeof en, string> = {
   chooseLocalAnalysis: "Usar análise neste servidor",
   chooseConfiguredAnalysis: "Usar provedor configurado",
   chooseLocalRuntime: "Usar modelo na máquina da API",
+  chooseExcerpt: "Selecionar trecho de um arquivo",
+  noteSelection: "Texto da nota neste dispositivo",
+  noteSelectionHint:
+    "Selecione apenas o texto que quer usar e copie a seleção para o seu contexto. O arquivo fica neste leitor.",
+  useExcerptSelection: "Usar texto selecionado",
+  cancelExcerpt: "Fechar nota sem usar o texto",
+  excerptFileLarge: "Escolha uma nota de até 64 KiB.",
+  excerptFileFormat:
+    "Escolha uma nota Markdown ou de texto simples em UTF-8 com conteúdo legível.",
+  excerptSelection: "Selecione de 1 a 2.000 caracteres na nota.",
+  excerptCharacters: "caracteres",
   localRuntimeDisclosure:
     "Este endereço pertence à máquina da API do Tellurium. A análise usa a CPU ou GPU e a memória dessa máquina. Se a API estiver em outra máquina, os dados selecionados saem deste dispositivo.",
   runtimeConsent:

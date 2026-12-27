@@ -35,6 +35,11 @@ switching, EN/pt-BR, 320px layout, axe, source administrator controls and denied
 writes, and offline shell/API-cache isolation. Stable data attributes and semantic
 controls identify elements; factual 08:15/08:35 values are intentional assertions.
 
+The analysis portion also uses a loopback-only model mock and fictional note text
+to exercise file limits, hidden metadata, keyboard selection, edits that invalidate
+consent, unrelated links, an embedded instruction, timeout and isolation across
+browser contexts. The mock accepts only the expected approved context.
+
 The runner refuses occupied ports and never reuses or stops existing services.
 Application logs, screenshots, videos and traces are disabled. Passwords and
 profiles are synthetic; the server encryption key is random and memory-only.

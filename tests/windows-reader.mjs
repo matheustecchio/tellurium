@@ -125,8 +125,19 @@ async function run() {
     assert.equal(report.read_revision, report.revision)
     stage = 'analysis'
     await btn('Commuter').click()
-    await p.getByRole('checkbox').check()
-    await btn('Request analysis').click()
+    const requestWithKeyboard = async (label, ready) => {
+      const consent = p.locator('.analysis input[type=checkbox]')
+      await consent.focus()
+      await p.keyboard.press('Space')
+      await expect(consent).toBeChecked()
+      await p.keyboard.press('Tab')
+      await expect(btn(label)).toBeFocused()
+      await p.keyboard.press('Enter')
+      await expect(p.locator('.analysis > [role=status]')).toHaveText(ready)
+      await expect(btn(label)).toBeFocused()
+      await expect(btn(label)).toBeDisabled()
+    }
+    await requestWithKeyboard('Request analysis', 'Interpretation ready. Sending again requires new consent.')
     await expect(p.locator('.analysis-result')).toContainText('20 minutes')
     await expect(p.locator('.analysis-result')).toContainText('Generated interpretation')
     await p.locator('.analysis-result').getByRole('button', { name: 'Analysis evidence' }).first().click()
@@ -148,11 +159,20 @@ async function run() {
     await expect(p.locator('[data-story-id="route-24"]')).toBeVisible()
     stage = 'Portuguese interpretation and evidence'
     await check('/stories/route-24')
-    await p.getByRole('checkbox').check()
-    await btn('Solicitar análise').click()
+    await requestWithKeyboard('Solicitar análise', 'Interpretação pronta. Um novo envio exige nova autorização.')
     await expect(p.locator('.analysis-result')).toContainText('Interpretação gerada')
     await p.locator('.analysis-result').getByRole('button', { name: 'Evidências da análise' }).first().click()
     await expect(p.locator('.analysis-result .source-detail')).toContainText('Harbour Transit')
+    stage = 'disputed reporting and source keyboard order'
+    await check('/stories/river-archive')
+    await expect(p.locator('.timeline li').first()).toContainText('Contestado')
+    const citations = p.locator('.story-aside .citation button')
+    await expect(citations.nth(1)).toBeVisible()
+    await citations.first().focus()
+    await p.keyboard.press('Enter')
+    await expect(citations.first()).toHaveAttribute('aria-expanded', 'true')
+    await expect(p.locator('.story-aside .citation [role=status]').first()).toContainText('Detalhes da fonte')
+    await expect(citations.first()).toBeFocused()
     stage = 'native session review'
     await check('/settings/security')
     await expect(p.getByRole('heading', { name: 'Segurança da conta' })).toBeVisible()
@@ -203,8 +223,13 @@ async function run() {
       }),
       true,
     )
+    await check('/stories/route-24')
+    await p.locator('#analysis-context').fill('Synthetic context for logout')
     await btn('Sair').click()
     await expect(p.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+    await check('/stories/route-24')
+    await expect(p.locator('#analysis-context')).toHaveValue('')
+    await expect(p.locator('.analysis-result')).toHaveCount(0)
     assert.ok((await browserUser()).id)
     assert.deepEqual(network, [])
     console.log(

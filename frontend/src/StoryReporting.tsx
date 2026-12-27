@@ -68,45 +68,82 @@ export function Citation({ id, label }: { id: string; label?: string }) {
         aria-controls={region}
         onClick={() => (open ? setOpen(false) : void load())}
       >
-        {label ?? t("viewSource")} {open ? "−" : "↗"}
+        {label ?? t("viewSource")}{" "}
+        <span aria-hidden="true">{open ? "−" : "↗"}</span>
       </button>
-      {open && (
-        <div className="source-detail" id={region}>
-          {pending ? (
-            <p role="status">{t("loading")}</p>
-          ) : error ? (
-            <p role="alert">
-              {t("sourceError")}{" "}
-              <button onClick={() => void load()}>{t("retry")}</button>
-            </p>
-          ) : (
-            source && (
-              <>
-                <h3>{source.publisher}</h3>
-                <p>{source.title}</p>
-                {source.observation && <p>{source.observation}</p>}
-                <p>{source.attribution}</p>
-                <small>
-                  {t("published")}{" "}
-                  <Timestamp
-                    value={source.published_at}
-                    dateOnly={source.date_only}
-                  />
-                </small>
-                <p className="meta">
-                  {t("localEvidence")} · {source.id}
-                </p>
-                {!source.url.startsWith("/api/v1/evidence/") && (
-                  <ExternalLink url={source.url}>
-                    {t("openOriginal")}
-                  </ExternalLink>
-                )}
-              </>
-            )
-          )}
-        </div>
-      )}
+      <p className="sr-only" role="status">
+        {open &&
+          (pending
+            ? t("loading")
+            : source && !error
+              ? t("sourceReady", { publisher: source.publisher })
+              : "")}
+      </p>
+      <div
+        className={open ? "source-detail" : undefined}
+        id={region}
+        hidden={!open}
+      >
+        {pending ? (
+          <p aria-hidden="true">{t("loading")}</p>
+        ) : error ? (
+          <p role="alert">
+            {t("sourceError")}{" "}
+            <button onClick={() => void load()}>{t("retry")}</button>
+          </p>
+        ) : (
+          source && (
+            <>
+              <h3>{source.publisher}</h3>
+              <p>{source.title}</p>
+              {source.observation && <p>{source.observation}</p>}
+              <p>{source.attribution}</p>
+              <small>
+                {t("published")}{" "}
+                <Timestamp
+                  value={source.published_at}
+                  dateOnly={source.date_only}
+                />
+              </small>
+              <p className="meta">
+                {t("localEvidence")} · {source.id}
+              </p>
+              {!source.url.startsWith("/api/v1/evidence/") && (
+                <ExternalLink url={source.url}>
+                  {t("openOriginal")}
+                </ExternalLink>
+              )}
+            </>
+          )
+        )}
+      </div>
     </div>
+  );
+}
+export function ValueChange({
+  previous,
+  value,
+}: {
+  previous: string | null;
+  value: string;
+}) {
+  const { t } = useReader();
+  return (
+    <p className="value-change">
+      <span className="sr-only">
+        {previous === null
+          ? t("reportedValue", { value })
+          : t("beforeAfterValues", { previous, value })}
+      </span>
+      <span aria-hidden="true">
+        {previous !== null && (
+          <>
+            <span className="old-value">{previous}</span> →{" "}
+          </>
+        )}
+        <strong>{value}</strong>
+      </span>
+    </p>
   );
 }
 export function Timeline({ story }: { story: Story }) {
@@ -133,15 +170,10 @@ export function Timeline({ story }: { story: Story }) {
             </div>
             <h3>{item.title}</h3>
             <p>{item.detail}</p>
-            <p className="value-change">
-              {item.previous_value !== null && (
-                <>
-                  <span className="old-value">{item.previous_value}</span>
-                  <span aria-label={t("changeTo")}> → </span>
-                </>
-              )}
-              <strong>{item.new_value}</strong>
-            </p>
+            <ValueChange
+              previous={item.previous_value}
+              value={item.new_value}
+            />
             <Citation
               id={item.evidence_id}
               label={

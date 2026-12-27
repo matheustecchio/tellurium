@@ -83,6 +83,7 @@ for (const locale of ["en", "pt-BR"] as const) {
         ]);
       });
     await expect(page.getByText(endpoint, { exact: true })).toBeVisible();
+    await expect(consent).toHaveAccessibleDescription(endpoint);
     await expect(page.locator(".read-status")).toBeVisible();
     await expect
       .poll(() => state.reads.get("route-24"))
@@ -92,10 +93,22 @@ for (const locale of ["en", "pt-BR"] as const) {
       await context.fill(example.context);
       await expect(button).toBeDisabled();
       await consent.check();
-      await button.click();
+      await consent.focus();
+      await page.keyboard.press("Tab");
+      await expect(button).toBeFocused();
+      await page.keyboard.press("Enter");
     };
     await submit();
     await expect(result).toContainText(example.relevance);
+    await expect(button).toBeFocused();
+    await expect(button).toBeDisabled();
+    await expect(page.locator(".analysis > [role=status]")).toHaveText(
+      pt
+        ? "Interpretação pronta. Um novo envio exige nova autorização."
+        : "Interpretation ready. Sending again requires new consent.",
+    );
+    await page.keyboard.press("Enter");
+    expect(requests).toBe(1);
     await expect(result).toContainText(
       pt ? "Interpretação gerada" : "Generated interpretation",
     );

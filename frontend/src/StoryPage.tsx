@@ -3,7 +3,7 @@ import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
 import { Timestamp } from "./Timestamp";
 import { EditorialArt } from "./EditorialArt";
-import { ReadNotice, Citation, Timeline } from "./StoryReporting";
+import { ReadNotice, Citation, Timeline, ValueChange } from "./StoryReporting";
 import { AnalysisPanel } from "./AnalysisPanel";
 import { Bookmark, TopicName, StateLabel, Loading, Failure } from "./UI";
 export function StoryContent({ story }: { story: Story }) {
@@ -77,10 +77,10 @@ export function StoryContent({ story }: { story: Story }) {
               {unread.map((item) => (
                 <div key={item.revision}>
                   <h3>{item.title}</h3>
-                  <p className="value-change">
-                    {item.previous_value ?? t("notEstablished")} →{" "}
-                    <strong>{item.new_value}</strong>
-                  </p>
+                  <ValueChange
+                    previous={item.previous_value ?? t("notEstablished")}
+                    value={item.new_value}
+                  />
                   <Citation id={item.evidence_id} />
                 </div>
               ))}

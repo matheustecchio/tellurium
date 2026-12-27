@@ -170,6 +170,12 @@ async fn analyze_with(
     .interpret(story, request, lang)
     .await;
     gate.rollback().await?;
+    if matches!(
+        result,
+        Err(ProviderError::Unavailable | ProviderError::Response)
+    ) {
+        crate::ops::provider_failure();
+    }
     result
 }
 

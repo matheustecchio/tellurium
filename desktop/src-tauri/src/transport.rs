@@ -18,6 +18,14 @@ pub struct Response {
     pub status: u16,
     pub body: String,
 }
+fn client_builder() -> reqwest::ClientBuilder {
+    Client::builder()
+        .no_proxy()
+        .min_tls_version(reqwest::tls::Version::TLS_1_2)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(30))
+}
+
 impl Transport {
     pub fn new(origin: &str) -> Result<Self, &'static str> {
         let origin = Url::parse(origin).map_err(|_| ERROR)?;
@@ -34,13 +42,7 @@ impl Transport {
         {
             return Err(ERROR);
         }
-        let client = Client::builder()
-            .no_proxy()
-            .min_tls_version(reqwest::tls::Version::TLS_1_2)
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(30))
-            .build()
-            .map_err(|_| ERROR)?;
+        let client = client_builder().build().map_err(|_| ERROR)?;
         Ok(Self {
             client,
             origin,

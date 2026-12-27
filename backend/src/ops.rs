@@ -60,7 +60,7 @@ async fn status(State(pool): State<PgPool>) -> impl IntoResponse {
     let capacity = crate::db::MAX_CONNECTIONS;
     let size = pool.size();
     let idle = pool.num_idle();
-    let jobs = tokio::time::timeout(Duration::from_millis(800),sqlx::query_as::<_,Ingestion>(
+    let query = sqlx::query_as::<_, Ingestion>(
         "SELECT
           (SELECT count(*) FROM sources s JOIN source_permissions p ON p.id=s.id
              WHERE p.display AND s.enabled AND (s.last_success_at IS NULL
@@ -72,7 +72,8 @@ async fn status(State(pool): State<PgPool>) -> impl IntoResponse {
           max(finished_at) FILTER(WHERE status='success') AS last_success,
           max(finished_at) FILTER(WHERE items_processed>0) AS last_useful
          FROM ingestion_runs",
-     ).fetch_one(&pool)).await;
+    );
+    let jobs = tokio::time::timeout(Duration::from_millis(800), query.fetch_one(&pool)).await;
     let time = |value: Option<OffsetDateTime>| {
         value.and_then(|ts| {
             ts.format(&time::format_description::well_known::Rfc3339)

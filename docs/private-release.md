@@ -121,8 +121,12 @@ npm run test:private --prefix tests
 The suite checks the certificate and wrong-host rejection, port inventory, PWA
 cache isolation, Secure sessions, worker and source signals, provider failure,
 database recovery, failure of a corrupted migration checksum, and a separate
-quarantined restore. Review [the Windows reader check](../tests/README.md#windows-application)
-for the packaged transport and install checks.
+quarantined restore. On Windows, `node tests/desktop-https.mjs` uses the native
+transport with a separate loopback TLS fixture. Its test process trusts only
+the fixture certificate in addition to the system store and checks rejected
+redirects, incorrect names and untrusted certificates. Review
+[the Windows reader check](../tests/README.md#windows-application) for the
+separate packaged application journey.
 
 For each release candidate, record its commit and image digests, lockfile and
 dependency audit results, base image review, migration compatibility, backup

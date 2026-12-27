@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      repeat_private_pwa:
+        description: Run four additional isolated private HTTPS PWA rehearsals
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -76,6 +81,7 @@ jobs:
       - name: Real HTTP contracts then independent integrated Chromium
         working-directory: tests
         run: |
+          node --test private-pwa.test.mjs
           npm test -- --skip-build
           npm run test:tour -- --skip-build
           npm run test:tour -- --skip-build --pt-BR
@@ -114,7 +120,17 @@ jobs:
           cd tests
           npx playwright install --with-deps chromium
       - name: Private HTTPS, fault injection and quarantined restore
-        run: npm run test:private --prefix tests
+        run: |
+          printf 'Runner %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          node tests/node_modules/@playwright/test/cli.js --version
+          npm run test:private --prefix tests
+      - name: Repeat private HTTPS PWA on fresh projects
+        if: inputs.repeat_private_pwa
+        run: |
+          for n in 2 3 4 5; do
+            echo "Private PWA rehearsal $n of 5"
+            npm run test:private --prefix tests -- --pwa-only
+          done
       - name: Remove only this disposable Compose project
         if: always()
         run: docker compose down --volumes --remove-orphans

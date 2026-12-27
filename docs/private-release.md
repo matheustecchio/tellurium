@@ -118,6 +118,22 @@ npm ci --prefix tests
 npm run test:private --prefix tests
 ```
 
+The HTTPS browser probe logs a fixed `pwa.*` stage on failure. Fixture
+publication, the secure document, story rendering, worker registration,
+activation, controller acquisition, cache isolation, offline navigation and
+same-origin traffic have separate stages. The test waits for resolved
+registration and activation predicates, then observes the controller on the
+original document. The offline deep link must return a document from the
+service worker and render the application’s offline state.
+
+Run `node --test tests/private-pwa.test.mjs` for the loopback TLS regression with
+Chromium and OpenSSL. Its synthetic faults verify that a missing precache asset
+fails at activation and that a cached API response fails at cache isolation.
+In **Verify local release**, the manual `repeat_private_pwa` input runs the
+full rehearsal followed by four PWA-only rehearsals. Each run creates a fresh
+Compose project and browser context and verifies teardown. The job records the
+runner image and Playwright version.
+
 The suite checks the certificate and wrong-host rejection, port inventory, PWA
 cache isolation, Secure sessions, worker and source signals, provider failure,
 database recovery, failure of a corrupted migration checksum, and a separate

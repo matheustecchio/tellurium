@@ -14,6 +14,9 @@ for (const job of Object.values(workflow.jobs)) {
 }
 assert.equal(workflow.jobs.compose.env.WORKER_INTERVAL_SECONDS, '60')
 assert.ok(workflow.jobs.compose.steps.some(step => step.run?.includes('tests/compose-restart.mjs')))
+assert.equal(workflow.on.workflow_dispatch.inputs.repeat_private_pwa.default, false)
+const repeat = workflow.jobs.compose.steps.find(step => step.if === 'inputs.repeat_private_pwa')
+assert.match(repeat?.run ?? '', /test:private --prefix tests -- --pwa-only/)
 assert.equal(workflow.jobs.desktop['runs-on'], 'windows-latest')
 assert.equal(workflow.jobs.desktop.if, undefined)
 assert.ok(workflow.jobs.desktop.steps.some(step => step.run?.includes('build --bundles nsis -- --locked')))

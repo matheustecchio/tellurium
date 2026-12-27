@@ -47,6 +47,10 @@ Reuse [shared controls](frontend/src/UI.tsx), [icons](frontend/src/Icon.tsx), [t
 
 ## Artwork and review
 
+Use the [symbol comparison](docs/brand-review.md) to review the satellite and
+telescope candidates. The working satellite is a replaceable asset pending the
+maintainer decision in [#13](https://github.com/matheustecchio/tellurium/issues/13).
+
 The replaceable mark lives in [Illustrations.tsx](frontend/src/Illustrations.tsx). Update the PWA icons and [desktop resources](desktop/README.md) together if it changes. The front page uses original, topic-specific vector illustrations through [EditorialArt.tsx](frontend/src/EditorialArt.tsx) and the Route 24 illustration. Illustrations convey subject matter. They are never documentary evidence. Credit and evaluate the rights to any future third-party media separately.
 
 Compare the [desktop edition](docs/proof/front-page.png), [narrow edition](docs/proof/edition-mobile.png) and [changed departure](docs/proof/material-change.png) when reviewing hierarchy. The final mark is tracked in [#13](https://github.com/matheustecchio/tellurium/issues/13).

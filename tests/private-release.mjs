@@ -17,7 +17,10 @@ import { basename, dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from '@playwright/test'
+import { verifyPrivatePwa } from './private-pwa.mjs'
+
+const pwaOnly = process.argv[2] === '--pwa-only'
+if (process.argv.length !== (pwaOnly ? 3 : 2)) throw Error('Expected only --pwa-only')
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const parent = realpathSync(tmpdir())
@@ -105,7 +108,8 @@ const sql = (database, query) =>
   ).trim()
 const ops = () => JSON.parse(docker('exec', '-T', 'api', 'curl', '-fsS', 'http://127.0.0.1:8081/status'))
 async function poll(fn, seconds = 25) {
-  for (let i = 0; i < seconds * 2; i++) {
+  const deadline = performance.now() + seconds * 1000
+  while (performance.now() < deadline) {
     try {
       const value = await fn()
       if (value) return value
@@ -159,49 +163,6 @@ async function api(path, expected, method = 'GET', value) {
     if (session.split('=')[1]) markers.push(session.split('=')[1])
   }
   return response.status === 204 ? null : JSON.parse(response.body)
-}
-
-async function browserBoundary(pin) {
-  const browser = await chromium.launch({
-    args: [
-      '--no-proxy-server',
-      '--host-resolver-rules=MAP ' + host + ' 127.0.0.1',
-      '--ignore-certificate-errors-spki-list=' + pin,
-    ],
-  })
-  const context = await browser.newContext()
-  try {
-    const page = await context.newPage()
-    const offOrigin = []
-    page.on('request', (req) => {
-      const target = new URL(req.url())
-      if (target.protocol === 'http:' || (target.protocol === 'https:' && target.origin !== origin))
-        offOrigin.push(true)
-    })
-    await page.goto(origin + '/stories/route-24')
-    await page.locator('.story-header').waitFor()
-    check(await page.evaluate(() => window.isSecureContext))
-    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active))
-    await page.reload()
-    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
-    check(
-      await page.evaluate(async () => {
-        const keys = await caches.keys()
-        for (const name of keys)
-          for (const req of await (await caches.open(name)).keys()) {
-            if (new URL(req.url).pathname.startsWith('/api/')) return false
-          }
-        return keys.length > 0
-      }),
-    )
-    check(offOrigin.length === 0)
-    await context.setOffline(true)
-    await page.goto(origin + '/stories/route-24')
-    check((await page.title()).startsWith('Tellurium'))
-  } finally {
-    await context.close()
-    await browser.close()
-  }
 }
 
 async function rehearsal() {
@@ -315,9 +276,12 @@ async function rehearsal() {
     value: { oversized: 'x'.repeat(17000) },
   })
   check(oversized.status === 413)
-  stage = 'PWA over HTTPS'
-  await poll(async () => (await exchange('/api/v1/stories/route-24')).status === 200)
-  await browserBoundary(pin)
+  stage = 'pwa.fixture-readiness'
+  // The Compose health probe can succeed before the worker publishes a story.
+  await poll(async () => (await exchange('/api/v1/stories/route-24')).status === 200, 70)
+  await verifyPrivatePwa({ origin, pin, stage: (value) => { stage = value } })
+  console.log('Private HTTPS PWA passed through pwa.same-origin.')
+  if (pwaOnly) return
 
   stage = 'synthetic session and bounded traffic'
   await api('auth/register', 201, 'POST', {

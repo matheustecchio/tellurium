@@ -72,6 +72,17 @@ async function stop(child) {
   child.kill()
   await exited
 }
+async function resetApi(previous) {
+  await stop(previous)
+  await db.query(`DROP SCHEMA "${schema}" CASCADE`)
+  created = false
+  await db.query(`CREATE SCHEMA "${schema}"`)
+  created = true
+  const fresh = start(binary('api'), [], root, true)
+  await ready(env.TEST_API_URL + 'health', fresh)
+  return fresh
+}
+
 try {
   await free(18187)
   await free(4187)
@@ -88,18 +99,14 @@ try {
     await run(process.execPath, ['node_modules/typescript/bin/tsc', '-b'], resolve(root, 'frontend'))
     await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], resolve(root, 'frontend'))
   }
-  const api = start(binary('api'), [], root, true)
+  let api = start(binary('api'), [], root, true)
   await ready(env.TEST_API_URL + 'health', api)
   if (!walkthrough) {
     // Timetable requires an empty schema; reader then proves worker replay in the same schema.
     await run(process.execPath, ['contracts/timetable.mjs'])
     await run(process.execPath, ['contracts/reader.mjs'])
     // Browser sequence needs its own initial route, independent of HTTP regressions.
-    await stop(api)
-    await db.query(`DROP SCHEMA "${schema}" CASCADE`)
-    await db.query(`CREATE SCHEMA "${schema}"`)
-    const browserApi = start(binary('api'), [], root, true)
-    await ready(env.TEST_API_URL + 'health', browserApi)
+    api = await resetApi(api)
   }
   await run(binary('fixture'), ['initial'])
   const web = start(
@@ -133,6 +140,10 @@ try {
     await run(process.execPath, ['node_modules/@playwright/test/cli.js', 'test'], resolve(root, 'tests'))
   }
   if (process.argv.includes('--desktop')) {
+    // The browser suite can withdraw fixture rights. Keep that state out of
+    // the packaged-reader journey and seed a complete edition independently.
+    await resetApi(api)
+    await run(binary('worker'), ['--once'])
     env.TELLURIUM_TEST_DESKTOP = '1'
     await run(process.execPath, ['tests/windows-reader.mjs'])
   }

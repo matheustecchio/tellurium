@@ -86,7 +86,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match. */
+        /** @description Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match. An explicit deterministic/local-v1 selection with the exact revision and fresh consent runs on the Tellurium server without using or modifying saved provider settings. Omit endpoint for this selection. */
         post: operations["analyzeStory"];
         delete?: never;
         options?: never;

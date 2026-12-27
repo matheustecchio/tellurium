@@ -152,11 +152,15 @@ const en = {
   cyclistText: "I cycle to work instead of taking Route 24.",
   useProfile: "Use saved context as an editable suggestion",
   destination: "Destination",
+  chooseLocalAnalysis: "Use analysis on this server",
+  chooseConfiguredAnalysis: "Use configured provider",
   localDestination: "Local server · no external provider",
   provider: "Provider",
   model: "Model",
   consent:
     "I agree to send this story and the context above to the displayed provider for this analysis.",
+  localConsent:
+    "I agree to use this story and the context above on the Tellurium server for this analysis.",
   requestAnalysis: "Request analysis",
   preparing: "Preparing interpretation…",
   analysisError:
@@ -422,11 +426,15 @@ const pt: Record<keyof typeof en, string> = {
   cyclistText: "Vou de bicicleta ao trabalho em vez de usar a linha 24.",
   useProfile: "Usar o contexto salvo como sugestão editável",
   destination: "Destino",
+  chooseLocalAnalysis: "Usar análise neste servidor",
+  chooseConfiguredAnalysis: "Usar provedor configurado",
   localDestination: "Servidor local · sem provedor externo",
   provider: "Provedor",
   model: "Modelo",
   consent:
     "Concordo em enviar esta história e o contexto acima ao provedor exibido para esta análise.",
+  localConsent:
+    "Concordo em usar esta história e o contexto acima no servidor do Tellurium para esta análise.",
   requestAnalysis: "Solicitar análise",
   preparing: "Preparando a interpretação…",
   analysisError:

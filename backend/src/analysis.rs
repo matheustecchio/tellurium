@@ -121,6 +121,9 @@ pub async fn analyze_for(
     request: &AnalysisRequest,
     lang: &str,
 ) -> Result<Analysis, ProviderError> {
+    if let Some(result) = explicit_local(story, request, lang).await {
+        return result;
+    }
     analyze_with(
         pool,
         reader,
@@ -158,6 +161,55 @@ async fn analyze_with(
     if settings.provider == "deterministic" {
         return Deterministic.interpret(story, request, lang).await;
     }
+    let (key, gate) = authorize_external(pool, reader, story, request, &settings, config).await?;
+    let result = OpenAiCompatible {
+        config,
+        model: &settings.model,
+        key: &key,
+    }
+    .interpret(story, request, lang)
+    .await;
+    gate.rollback().await?;
+    result
+}
+
+// An explicit per-request local choice never reads saved external settings or
+// sends context anywhere. Keep the same consent and story-revision checks.
+async fn explicit_local(
+    story: &Story,
+    request: &AnalysisRequest,
+    lang: &str,
+) -> Option<Result<Analysis, ProviderError>> {
+    if request.provider.as_deref() != Some("deterministic")
+        || request.model.as_deref() != Some("local-v1")
+        || request.endpoint.is_some()
+        || request.revision.is_none()
+    {
+        return None;
+    }
+    if !request.consent {
+        return Some(Err(ProviderError::Consent));
+    }
+    if let Err(error) = validate(story, request, lang) {
+        return Some(Err(error));
+    }
+    Some(Deterministic.interpret(story, request, lang).await)
+}
+
+async fn authorize_external<'a>(
+    pool: &'a PgPool,
+    reader: Option<&str>,
+    story: &Story,
+    request: &AnalysisRequest,
+    settings: &ProviderSettings,
+    config: &credentials::Config,
+) -> Result<
+    (
+        zeroize::Zeroizing<String>,
+        sqlx::Transaction<'a, sqlx::Postgres>,
+    ),
+    ProviderError,
+> {
     if settings.provider != "openai-compatible" {
         return Err(ProviderError::Disabled);
     }
@@ -173,7 +225,7 @@ async fn analyze_with(
     {
         return Err(ProviderError::Conflict);
     }
-    if !config.enabled || reader.is_none() {
+    if !config.allows_model(&settings.model) || reader.is_none() {
         return Err(ProviderError::Disabled);
     }
     // Recheck the authoritative policy and revision immediately before sending data.
@@ -196,15 +248,7 @@ async fn analyze_with(
     .await?;
     budget::reserve_external(pool, reader.ok_or(ProviderError::Disabled)?).await?;
     let gate = dispatch_guard(pool, story).await?;
-    let result = OpenAiCompatible {
-        config,
-        model: &settings.model,
-        key: &key,
-    }
-    .interpret(story, request, lang)
-    .await;
-    gate.rollback().await?;
-    result
+    Ok((key, gate))
 }
 
 async fn dispatch_guard<'a>(

@@ -29,6 +29,7 @@ pub(super) struct Config {
     pub key: Option<Zeroizing<Vec<u8>>>,
     pub endpoint: Option<String>,
     pub enabled: bool,
+    reviewed_models: Vec<String>,
 }
 impl Config {
     pub fn load() -> Result<Self, ProviderError> {
@@ -46,7 +47,30 @@ impl Config {
         .with_versions(
             &env("AI_KEY_VERSION")?,
             &Zeroizing::new(env("AI_PREVIOUS_KEYS")?),
-        )
+        )?
+        .with_reviewed_models(&env("AI_REVIEWED_MODELS")?)
+    }
+    pub(super) fn with_reviewed_models(mut self, setting: &str) -> Result<Self, ProviderError> {
+        if setting.is_empty() || !self.enabled {
+            return Ok(self);
+        }
+        for name in setting.split(',').map(str::trim) {
+            if !valid_model(name)
+                || self.reviewed_models.len() >= 16
+                || self.reviewed_models.iter().any(|existing| existing == name)
+            {
+                return Err(ProviderError::Disabled);
+            }
+            self.reviewed_models.push(name.to_owned());
+        }
+        Ok(self)
+    }
+    pub(super) fn allows_model(&self, model: &str) -> bool {
+        self.enabled
+            && self
+                .reviewed_models
+                .iter()
+                .any(|approved| approved == model)
     }
     fn with_versions(mut self, active: &str, previous: &str) -> Result<Self, ProviderError> {
         self.version = if active.is_empty() {
@@ -78,7 +102,7 @@ impl Config {
         }
         Ok(self)
     }
-    fn parse(
+    pub(super) fn parse(
         key: Option<String>,
         endpoint: Option<String>,
         enabled: bool,
@@ -108,6 +132,7 @@ impl Config {
             key,
             endpoint,
             enabled,
+            reviewed_models: Vec::new(),
         })
     }
     fn destination(&self, provider: &str, model: &str) -> Result<String, ProviderError> {
@@ -229,7 +254,10 @@ pub(super) fn defaults(config: &Config) -> ProviderSettings {
         context: String::new(),
         endpoint: config.endpoint.clone(),
         storage_available: config.key.is_some(),
-        external_enabled: config.enabled && config.endpoint.is_some() && config.key.is_some(),
+        external_enabled: config.enabled
+            && config.endpoint.is_some()
+            && config.key.is_some()
+            && !config.reviewed_models.is_empty(),
     }
 }
 pub(super) async fn settings(
@@ -262,14 +290,26 @@ pub(super) async fn settings(
         .transpose()?
         .map(|s| s.to_string())
         .unwrap_or_default();
+    let mut defaults = defaults(config);
+    if row.provider == "openai-compatible" {
+        defaults.external_enabled &= config.allows_model(&row.model);
+    }
     Ok(ProviderSettings {
         provider: row.provider,
         model: row.model,
         has_key: row.key_ciphertext.is_some(),
         context,
-        ..defaults(config)
+        ..defaults
     })
 }
+fn valid_model(model: &str) -> bool {
+    !model.is_empty()
+        && model.len() <= 120
+        && model
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-._:/".contains(&b))
+}
+
 pub(super) async fn save(
     pool: &PgPool,
     reader: &str,
@@ -278,12 +318,7 @@ pub(super) async fn save(
 ) -> Result<ProviderSettings, ProviderError> {
     let api_key = input.api_key.map(Zeroizing::new);
     let context = input.context.map(Zeroizing::new);
-    if input.model.is_empty()
-        || input.model.len() > 120
-        || !input
-            .model
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b"-._:/".contains(&b))
+    if !valid_model(&input.model)
         || context
             .as_ref()
             .is_some_and(|s| s.chars().count() > 2000 || s.len() > 8000)
@@ -297,7 +332,7 @@ pub(super) async fn save(
         return Err(ProviderError::Disabled);
     }
     let destination = config.destination(&input.provider, &input.model)?;
-    if input.provider == "openai-compatible" && !config.enabled {
+    if input.provider == "openai-compatible" && !config.allows_model(&input.model) {
         return Err(ProviderError::Disabled);
     }
     let mut tx = pool.begin().await?;
@@ -444,6 +479,7 @@ mod tests {
             key: Some(Zeroizing::new(vec![7; 32])),
             endpoint: Some("https://provider.example/v1".into()),
             enabled: true,
+            reviewed_models: vec!["model".into(), "replacement-model".into()],
         }
     }
     #[test]

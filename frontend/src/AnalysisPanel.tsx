@@ -30,6 +30,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
   const { user, locale, t } = useReader();
   const [config, setConfig] = useState<Provider | null>(user ? null : local);
   const [configError, setConfigError] = useState(false);
+  const [useLocal, setUseLocal] = useState(false);
   const [context, setContext] = useState("");
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<Analysis>();
@@ -57,17 +58,25 @@ export function AnalysisPanel({ story }: { story: Story }) {
     setResult(undefined);
     setError(false);
   }
-  const external = config?.provider === "openai-compatible";
+  const selected = useLocal ? local : config;
+  const external = selected?.provider === "openai-compatible";
+  const canChooseLocal =
+    configError || config?.provider === "openai-compatible";
+  function switchProvider(localChoice: boolean) {
+    setUseLocal(localChoice);
+    edit("");
+    setStale(false);
+  }
   const eligible =
     story.ai_allowed &&
-    config &&
+    selected &&
     (!external ||
-      (config.external_enabled &&
-        config.has_key &&
-        config.endpoint &&
-        externalHref(config.endpoint)));
+      (selected.external_enabled &&
+        selected.has_key &&
+        selected.endpoint &&
+        externalHref(selected.endpoint)));
   async function analyze() {
-    if (!config || !consent || !eligible || pending) return;
+    if (!selected || !consent || !eligible || pending) return;
     // Each authorization is good for one request, including a failed attempt.
     const approvedContext = context.trim();
     setPending(true);
@@ -76,22 +85,33 @@ export function AnalysisPanel({ story }: { story: Story }) {
     setError(false);
     setResult(undefined);
     try {
-      setResult(
-        await api.analyze(
-          story.id,
-          {
-            context: approvedContext,
-            consent: true,
-            revision: story.revision,
-            provider: config.provider,
-            model: config.model,
-            ...(external && config.endpoint
-              ? { endpoint: config.endpoint }
-              : {}),
-          },
-          locale,
-        ),
+      const response = await api.analyze(
+        story.id,
+        {
+          context: approvedContext,
+          consent: true,
+          revision: story.revision,
+          provider: selected.provider,
+          model: selected.model,
+          ...(external && selected.endpoint
+            ? { endpoint: selected.endpoint }
+            : {}),
+        },
+        locale,
       );
+      const citations = response.evidence_ids;
+      if (
+        response.provider !== selected.provider ||
+        response.model !== selected.model ||
+        !Array.isArray(citations) ||
+        citations.length === 0 ||
+        new Set(citations).size !== citations.length ||
+        citations.some(
+          (id) => !story.sources.some((source) => source.id === id),
+        )
+      )
+        throw new Error("Unusable interpretation");
+      setResult(response);
     } catch (failure) {
       setError(true);
       if (failure instanceof ApiError && failure.status === 409) setStale(true);
@@ -106,30 +126,44 @@ export function AnalysisPanel({ story }: { story: Story }) {
       <p>{t("analysisIntro")}</p>
       {!story.ai_allowed ? (
         <p className="notice-inline">{t("analysisBlocked")}</p>
-      ) : configError ? (
-        <p role="alert">{t("providerUnavailable")}</p>
-      ) : !config ? (
+      ) : configError && !useLocal ? (
+        <>
+          <p role="alert">{t("providerUnavailable")}</p>
+          <button className="text-button" onClick={() => switchProvider(true)}>
+            {t("chooseLocalAnalysis")}
+          </button>
+        </>
+      ) : !selected ? (
         <p role="status">{t("loading")}</p>
       ) : (
         <>
           <dl className="provider-disclosure">
             <div>
               <dt>{t("provider")}</dt>
-              <dd>{config.provider}</dd>
+              <dd>{selected.provider}</dd>
             </div>
             <div>
               <dt>{t("model")}</dt>
-              <dd>{config.model}</dd>
+              <dd>{selected.model}</dd>
             </div>
             <div>
               <dt>{t("destination")}</dt>
               <dd>
                 {external
-                  ? (config.endpoint ?? t("destinationDisabled"))
+                  ? (selected.endpoint ?? t("destinationDisabled"))
                   : t("localDestination")}
               </dd>
             </div>
           </dl>
+          {canChooseLocal && (!useLocal || !configError) && (
+            <button
+              className="text-button"
+              disabled={pending}
+              onClick={() => switchProvider(!useLocal)}
+            >
+              {t(useLocal ? "chooseConfiguredAnalysis" : "chooseLocalAnalysis")}
+            </button>
+          )}
           {!eligible && <p role="alert">{t("destinationDisabled")}</p>}
           <label htmlFor="analysis-context">{t("optionalContext")}</label>
           <textarea
@@ -146,11 +180,11 @@ export function AnalysisPanel({ story }: { story: Story }) {
           <p className="meta" id="context-hint">
             {t("contextHint")}
           </p>
-          {config.context && (
+          {selected.context && (
             <button
               className="text-button"
               disabled={pending}
-              onClick={() => edit(config.context)}
+              onClick={() => edit(selected.context)}
             >
               {t("useProfile")}
             </button>
@@ -181,7 +215,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
                 if (!event.target.checked) setContext("");
               }}
             />
-            {t("consent")}
+            {t(external ? "consent" : "localConsent")}
           </label>
           <button
             className="primary"

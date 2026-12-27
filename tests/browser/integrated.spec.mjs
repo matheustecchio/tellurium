@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtempSync, writeFileSync, unlinkSync, rmdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import corpus from '../../backend/fixtures/analysis-evaluation-v1.json' with { type: 'json' }
 
 const origin = 'http://127.0.0.1:4187'
 const route = '/api/v1/stories/route-24'
@@ -111,7 +112,9 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     expect(current.timeline[0]).toMatchObject({ previous_value: '08:15', new_value: '08:35' })
 
     const results = []
-    for (const contextText of ['', 'I commute on Route 24 and need to arrive by 09:00.', 'I cycle to work.']) {
+    const example = corpus.topics.find(topic => topic.topic === 'transport').en
+    const beforeAnalysis = JSON.stringify(current)
+    for (const contextText of ['', example.context, corpus.paired.en.context]) {
       await page.locator('#analysis-context').fill(contextText)
       await expect(page.locator('.analysis button.primary')).toBeDisabled()
       await page.locator('.analysis input[type=checkbox]').check()
@@ -122,6 +125,10 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
       results.push(await result.json())
       await expect(page.locator('.analysis-result')).toBeVisible()
       expect(await page.locator('.timeline').innerText()).toBe(reporting)
+      expect(JSON.stringify(await json(page.request, route))).toBe(beforeAnalysis)
+      await expect(page.locator('.analysis-result')).toContainText('Generated interpretation')
+      await page.locator('.analysis-result').getByRole('button', { name: 'Analysis evidence' }).first().click()
+      await expect(page.locator('.analysis-result .source-detail')).toContainText('Harbour Transit')
       await expect(page.locator('.analysis input[type=checkbox]')).not.toBeChecked()
       await expect(page.locator('.analysis button.primary')).toBeDisabled()
       await expect(page.locator('#analysis-context')).toHaveValue('')
@@ -141,6 +148,7 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     expect((await page.request.post(origin + route + '/analysis', {
       headers, data: { consent: true, revision: 1, provider: 'deterministic', model: 'local-v1' },
     })).status()).toBe(409)
+    expect(JSON.stringify(await json(page.request, route))).toBe(beforeAnalysis)
     await page.reload()
     await expect(page.locator('.changes .value-change')).toHaveCount(0)
     await expect(page.locator('.timeline li')).toHaveCount(2)

@@ -36,16 +36,20 @@ beforeEach(() => {
     if (url.pathname.endsWith("/topics"))
       return json({ topics: topicFixtures() });
     if (init?.method === "PUT") return new Response(null, { status: 204 });
-    if (init?.method === "POST")
+    if (url.pathname.endsWith("/auth/logout"))
+      return new Response(null, { status: 204 });
+    if (init?.method === "POST" && url.pathname.endsWith("/analysis")) {
+      const { provider, model } = JSON.parse(String(init.body));
       return json({
-        provider: "deterministic",
-        model: "local-v1",
+        provider,
+        model,
         text: "Consider checking the timetable; arrival time is unknown.",
         reporting: "Reported · Departure change · 08:15 → 08:35",
         question: null,
         evidence_ids: ["change"],
         used_context: true,
       });
+    }
     if (url.pathname.includes("/evidence/"))
       return json(
         storyFixture.sources.find((source) => url.pathname.endsWith(source.id)),

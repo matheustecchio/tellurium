@@ -22,9 +22,9 @@ function noteText(text: string): string {
     .filter((line) => !/^\s*\[[^\]]+\]:/.test(line))
     .map((line) =>
       line
-        .replace(/!?\[\[[^\]]*\]\]/g, "")
-        .replace(/!?\[[^\]]*\]\(.*\)/g, "")
-        .replace(/!?\[[^\]]*\]\[[^\]]*\]/g, ""),
+        .replace(/!?\[\[[^[\]]*\]\]/g, "")
+        .replace(/!?\[[^[\]]*\]\([^()[\]]*\)/g, "")
+        .replace(/!?\[[^[\]]*\]\[[^[\]]*\]/g, ""),
     )
     .join("\n")
     .trim();

@@ -8,20 +8,28 @@ import net from 'node:net'
 import pg from 'pg'
 import { integrationUrl, privatePostgres } from './private-postgres.mjs'
 import { localRuntime } from './local-runtime.mjs'
+import { qualificationTarget, qualifyLocalModel } from './local-model-qualification.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+const walkthrough = process.argv.includes('--tour') || process.argv.includes('--tour-check')
+const qualification = process.argv.includes('--qualify-local-model')
+  ? qualificationTarget(process.env)
+  : null
+if (qualification && (walkthrough || process.argv.includes('--desktop'))) {
+  throw Error('Run local model qualification separately from browser tours and desktop tests.')
+}
 const schema = 'integration_' + randomBytes(16).toString('hex')
 const privateDatabase = process.argv.includes('--local-db')
 if (privateDatabase) await free(55440)
 const database = privateDatabase ? await privatePostgres(root) : process.env.DATABASE_URL
 const url = integrationUrl(database)
 const db = new pg.Client({ connectionString: url.href })
-const walkthrough = process.argv.includes('--tour') || process.argv.includes('--tour-check')
 const children = []
 let created = false
 let runtime
+let qualificationStage = 'startup'
 const suffix = process.platform === 'win32' ? '.exe' : ''
-const binary = (name) => resolve(root, 'backend/target/debug', name + suffix)
+const binary = (name) => resolve(root, 'backend', process.env.CARGO_TARGET_DIR || 'target', 'debug', name + suffix)
 const env = {
   ...process.env,
   AI_KEY_VERSION: '1',
@@ -89,29 +97,7 @@ async function resetApi(previous) {
   return fresh
 }
 
-try {
-  await free(18187)
-  await free(4187)
-  await db.connect()
-  await db.query(`CREATE SCHEMA "${schema}"`)
-  created = true
-  console.log('Disposable integration schema: ' + schema)
-  // SQLx and node-postgres both honor options; exclude public from lookup entirely.
-  url.searchParams.set('options', `-csearch_path=${schema}`)
-  env.DATABASE_URL = url.href
-  const skipBuild = process.argv.includes('--skip-build')
-  if (!skipBuild) {
-    await run('cargo', ['build', '--locked', '--bins'], resolve(root, 'backend'))
-    await run(process.execPath, ['node_modules/typescript/bin/tsc', '-b'], resolve(root, 'frontend'))
-    await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], resolve(root, 'frontend'))
-  }
-  if (!walkthrough) {
-    runtime = await localRuntime()
-    env.AI_LOCAL_PORT = String(runtime.port)
-    env.AI_LOCAL_MODEL = 'fixture-runtime'
-  }
-  let api = start(binary('api'), [], root, true)
-  await ready(env.TEST_API_URL + 'health', api)
+async function browserJourney(api, skipBuild) {
   if (!walkthrough) {
     // Timetable requires an empty schema; reader then proves worker replay in the same schema.
     await run(process.execPath, ['contracts/timetable.mjs'])
@@ -158,10 +144,61 @@ try {
     env.TELLURIUM_TEST_DESKTOP = '1'
     await run(process.execPath, ['tests/windows-reader.mjs'])
   }
+}
+
+try {
+  await free(18187)
+  if (!qualification) await free(4187)
+  await db.connect()
+  await db.query(`CREATE SCHEMA "${schema}"`)
+  created = true
+  console.log('Disposable integration schema: ' + schema)
+  // SQLx and node-postgres both honor options; exclude public from lookup entirely.
+  url.searchParams.set('options', `-csearch_path=${schema}`)
+  env.DATABASE_URL = url.href
+  const skipBuild = process.argv.includes('--skip-build')
+  if (!skipBuild) {
+    await run('cargo', ['build', '--locked', '--bins'], resolve(root, 'backend'))
+    if (!qualification) {
+      await run(process.execPath, ['node_modules/typescript/bin/tsc', '-b'], resolve(root, 'frontend'))
+      await run(process.execPath, ['node_modules/vite/bin/vite.js', 'build'], resolve(root, 'frontend'))
+    }
+  }
+  if (qualification) {
+    env.AI_LOCAL_PORT = qualification.port
+    env.AI_LOCAL_MODEL = qualification.model
+  } else if (!walkthrough) {
+    runtime = await localRuntime()
+    env.AI_LOCAL_PORT = String(runtime.port)
+    env.AI_LOCAL_MODEL = 'fixture-runtime'
+  }
+  const api = start(binary('api'), [], root, true)
+  await ready(env.TEST_API_URL + 'health', api)
+  if (qualification) {
+    // Both clients must use the disposable schema for the rights probe.
+    await db.query(`SET search_path TO "${schema}"`)
+    await run(binary('worker'), ['--once'])
+    const passed = await qualifyLocalModel({
+      target: qualification, db,
+      stage: value => { qualificationStage = value },
+      async disable() {
+        await stop(api)
+        env.AI_LOCAL_PORT = ''
+        env.AI_LOCAL_MODEL = ''
+        const disabled = start(binary('api'), [], root, true)
+        await ready(env.TEST_API_URL + 'health', disabled)
+      },
+    })
+    if (!passed) process.exitCode = 1
+  } else {
+    await browserJourney(api, skipBuild)
+  }
 } catch {
   // Never serialize errors that might include a connection URL, credentials or response body.
   console.error(
-    'Integrated verification failed; inspect the named test assertion, service readiness or local configuration.',
+    qualification
+      ? 'Local model qualification failed during ' + qualificationStage + '.'
+      : 'Integrated verification failed; inspect the named test assertion, service readiness or local configuration.',
   )
   process.exitCode = 1
 } finally {

@@ -396,11 +396,15 @@ test("login, write-only external credentials and exact disclosed consent boundar
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  // Signing out changes the header before the browser finishes navigating.
+  await Promise.all([
+    page.waitForURL("/", { waitUntil: "load" }),
+    page.getByRole("button", { name: "Sign out", exact: true }).click(),
+  ]);
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();
-  await page.goBack();
+  await Promise.all([page.waitForURL("/stories/route-24"), page.goBack()]);
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();

@@ -37,20 +37,31 @@ pub struct Registration {
     #[serde(flatten)]
     pub preferences: Preferences,
 }
-pub async fn session(pool: &PgPool, hash: &[u8]) -> Result<Option<User>, sqlx::Error> {
+pub async fn session(
+    pool: &PgPool,
+    hash: &[u8],
+    verified: bool,
+) -> Result<Option<User>, sqlx::Error> {
     sqlx::query_as(
         "
         SELECT a.id,a.email,a.display_name,a.locale,a.theme,a.is_admin
         FROM sessions s JOIN accounts a ON a.id=s.reader_id
-        WHERE s.token_hash=$1 AND s.expires_at>now() AND a.id<>'demo'",
+        WHERE s.token_hash=$1 AND s.expires_at>now() AND a.id<>'demo'
+            AND (NOT $2 OR a.contact_verified_at IS NOT NULL)",
     )
     .bind(hash)
+    .bind(verified)
     .fetch_optional(pool)
     .await
 }
-pub async fn password(pool: &PgPool, email: &str) -> Result<Option<(String, String)>, sqlx::Error> {
-    sqlx::query_as("SELECT id,password_hash FROM accounts WHERE email=$1 AND id<>'demo'")
+pub async fn password(
+    pool: &PgPool,
+    email: &str,
+    verified: bool,
+) -> Result<Option<(String, String)>, sqlx::Error> {
+    sqlx::query_as("SELECT id,password_hash FROM accounts WHERE email=$1 AND id<>'demo' AND (NOT $2 OR contact_verified_at IS NOT NULL)")
         .bind(email)
+        .bind(verified)
         .fetch_optional(pool)
         .await
 }
@@ -89,17 +100,23 @@ pub async fn create(
 pub async fn issue(
     pool: &PgPool,
     id: &str,
+    expected_password: &str,
+    verified: bool,
     hash: &[u8],
     old: Option<&[u8]>,
-) -> Result<User, sqlx::Error> {
+) -> Result<Option<User>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     // Account row serializes the session cap for simultaneous logins.
     let user = sqlx::query_as(
-        "SELECT id,email,display_name,locale,theme,is_admin FROM accounts WHERE id=$1 FOR UPDATE",
+        "SELECT id,email,display_name,locale,theme,is_admin FROM accounts WHERE id=$1
+            AND password_hash=$2 AND (NOT $3 OR contact_verified_at IS NOT NULL) FOR UPDATE",
     )
     .bind(id)
-    .fetch_one(&mut *tx)
+    .bind(expected_password)
+    .bind(verified)
+    .fetch_optional(&mut *tx)
     .await?;
+    let Some(user) = user else { return Ok(None) };
     sqlx::query("DELETE FROM sessions WHERE reader_id=$1 AND (expires_at<=now() OR token_hash=$2)")
         .bind(id)
         .bind(old)
@@ -121,7 +138,7 @@ pub async fn issue(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(user)
+    Ok(Some(user))
 }
 pub async fn logout(pool: &PgPool, hash: &[u8]) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM sessions WHERE token_hash=$1")

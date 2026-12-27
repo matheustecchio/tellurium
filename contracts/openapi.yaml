@@ -124,7 +124,7 @@ paths:
     post:
       operationId: register
       parameters: [{ $ref: '#/components/parameters/Client' }]
-      description: Create an ordinary reader account and set a new HttpOnly session cookie.
+      description: Create a reader session in local mode or request contact verification in verified mode. The verification form chooses the actual password.
       requestBody:
         required: true
         content:
@@ -136,6 +136,11 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        '202':
+          description: Verification requested. The response is also used for existing addresses.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerificationPending' }
         default: { $ref: '#/components/responses/Error' }
   /auth/login:
     post:
@@ -176,6 +181,136 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deleteAccount
+      description: Require the current password and explicit confirmation. Delete the reader account and its private state.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteAccount' }
+      responses:
+        '204':
+          description: Request completed.
+        default: { $ref: '#/components/responses/Error' }
+  /auth/options:
+    get:
+      operationId: accountOptions
+      description: Return the registration policy and whether the local recovery channel is configured.
+      responses:
+        '200':
+          description: Request completed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountOptions' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/verify:
+    post:
+      operationId: verifyContact
+      description: Create a verified account using the single-use code and the password chosen by the contact owner.
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyContact' }
+      responses:
+        '201':
+          description: Request completed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
+  /auth/recover:
+    post:
+      operationId: requestRecovery
+      description: Return the same response for every valid recipient. Deliver a code only for eligible verified accounts.
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoveryContact' }
+      responses:
+        '204':
+          description: Request completed.
+        default: { $ref: '#/components/responses/Error' }
+  /auth/reset:
+    post:
+      operationId: resetPassword
+      description: Consume a recovery code. Replace the password and revoke every existing session.
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RecoverPassword' }
+      responses:
+        '204':
+          description: Request completed.
+        default: { $ref: '#/components/responses/Error' }
+  /account/password:
+    post:
+      operationId: changePassword
+      description: Require the current password and rotate the session after replacing the password.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePassword' }
+      responses:
+        '204':
+          description: Request completed.
+        default: { $ref: '#/components/responses/Error' }
+  /account/sessions:
+    get:
+      operationId: listSessions
+      description: List the signed-in reader sessions without cookie identifiers.
+      security: [{ session: [] }]
+      responses:
+        '200':
+          description: Request completed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountSessions' }
+        default: { $ref: '#/components/responses/Error' }
+  /account/sessions/revoke-others:
+    post:
+      operationId: revokeOtherSessions
+      description: Require the current password and revoke all sessions except this one.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordProof' }
+      responses:
+        '204':
+          description: Request completed.
+        default: { $ref: '#/components/responses/Error' }
+  /account/export:
+    post:
+      operationId: exportAccount
+      description: Require the current password. Export the signed-in reader data without credentials or token hashes.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordProof' }
+      responses:
+        '200':
+          description: Request completed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountExport' }
         default: { $ref: '#/components/responses/Error' }
   /topics:
     get:
@@ -315,6 +450,77 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    AccountOptions:
+      type: object
+      required: [registration, recovery]
+      properties:
+        registration: { type: string, enum: [local, verified, closed] }
+        recovery: { type: boolean }
+    VerificationPending:
+      type: object
+      required: [verification_required]
+      properties:
+        verification_required: { type: boolean, enum: [true] }
+    RecoveryContact:
+      type: object
+      required: [email, locale]
+      properties:
+        email: { type: string, maxLength: 254 }
+        locale: { type: string, enum: [en, pt-BR] }
+    RecoverPassword:
+      type: object
+      required: [email, code, password]
+      properties:
+        email: { type: string, maxLength: 254 }
+        code: { type: string, minLength: 43, maxLength: 43, writeOnly: true }
+        password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
+    VerifyContact:
+      allOf:
+        - { $ref: '#/components/schemas/RecoverPassword' }
+        - type: object
+          required: [preferences]
+          properties:
+            preferences: { $ref: '#/components/schemas/Preferences' }
+    PasswordProof:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
+    ChangePassword:
+      allOf:
+        - { $ref: '#/components/schemas/PasswordProof' }
+        - type: object
+          required: [new_password]
+          properties:
+            new_password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
+    DeleteAccount:
+      allOf:
+        - { $ref: '#/components/schemas/PasswordProof' }
+        - type: object
+          required: [confirmation]
+          properties:
+            confirmation: { type: string, enum: [DELETE] }
+    AccountSessions:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            type: object
+            required: [created_at, expires_at, current]
+            properties:
+              created_at: { type: string, format: date-time }
+              expires_at: { type: string, format: date-time }
+              current: { type: boolean }
+    AccountExport:
+      type: object
+      required: [account, reading, sessions, provider]
+      properties:
+        account: { $ref: '#/components/schemas/User' }
+        reading: { type: object, additionalProperties: true }
+        sessions: { type: array, items: { type: object, additionalProperties: true } }
+        provider: { type: object, nullable: true, additionalProperties: true }
     Credentials:
       type: object
       required: [email, password]

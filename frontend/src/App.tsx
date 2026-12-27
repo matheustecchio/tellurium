@@ -1,3 +1,4 @@
+import { ContactPage, SecurityPage } from "./AccountSecurity";
 import { useState } from "react";
 import { ReaderProvider, useReader } from "./ReaderContext";
 import { api } from "./api";
@@ -71,6 +72,16 @@ function Page() {
       return <SourcesPage />;
     case "/settings":
       return <SettingsPage />;
+    case "/settings/security":
+      return (
+        <PrivateGate>
+          <SecurityPage />
+        </PrivateGate>
+      );
+    case "/recover":
+      return <ContactPage />;
+    case "/verify-contact":
+      return <ContactPage verify />;
     case "/settings/analysis":
       return (
         <PrivateGate>

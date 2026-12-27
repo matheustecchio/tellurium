@@ -130,7 +130,11 @@ impl Transport {
             }
             self.cookie = cookie;
         }
-        if path == "/api/v1/auth/logout" && (200..300).contains(&status) {
+        if (path == "/api/v1/auth/logout"
+            || path == "/api/v1/auth/reset"
+            || (path == "/api/v1/account" && method == "DELETE"))
+            && (200..300).contains(&status)
+        {
             self.cookie = None;
             self.links.clear();
         }
@@ -261,13 +265,23 @@ fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static
             "GET",
             ["health" | "stories" | "session" | "topics" | "sources" | "provider"]
         ) | ("GET", ["stories" | "evidence", _])
-            | ("POST", ["auth", "register" | "login" | "logout"])
+            | ("GET", ["auth", "options"])
+            | ("GET", ["account", "sessions"])
+            | (
+                "POST",
+                [
+                    "auth",
+                    "register" | "login" | "logout" | "verify" | "recover" | "reset"
+                ]
+            )
+            | ("POST", ["account", "password" | "export"])
+            | ("POST", ["account", "sessions", "revoke-others"])
             | ("POST", ["stories", _, "analysis"])
             | ("PUT", ["account" | "provider"])
             | ("PUT", ["stories", _, "read" | "bookmark"])
             | ("PUT", ["topics", _, "follow"])
             | ("PUT", ["sources", _])
-            | ("DELETE", ["provider"])
+            | ("DELETE", ["provider" | "account"])
     );
     if !allowed || !valid_query(&parts, query) || (method == "GET" && body.is_some()) {
         return Err(ERROR);

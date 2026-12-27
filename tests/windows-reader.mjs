@@ -153,6 +153,10 @@ async function run() {
     await expect(p.locator('.analysis-result')).toContainText('Interpretação gerada')
     await p.locator('.analysis-result').getByRole('button', { name: 'Evidências da análise' }).first().click()
     await expect(p.locator('.analysis-result .source-detail')).toContainText('Harbour Transit')
+    stage = 'native session review'
+    await check('/settings/security')
+    await expect(p.getByRole('heading', { name: 'Segurança da conta' })).toBeVisible()
+    await expect(p.getByText('Esta sessão', { exact: false })).toBeVisible()
     await check('/sources')
     stage = 'native source policy'
     const discovery = p.locator('[data-source-id="gdelt"]')

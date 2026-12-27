@@ -18,6 +18,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             _ => {}
         }
     }
+    if !api::validate_account_configuration() {
+        return Err("invalid account configuration".into());
+    }
     let pool = db::connect(&std::env::var("DATABASE_URL")?).await?;
     let listener = tokio::net::TcpListener::bind(
         std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()),

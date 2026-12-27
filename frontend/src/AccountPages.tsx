@@ -8,6 +8,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [verification, setVerification] = useState(false);
+  const options = useResource(
+    () => (register ? api.accountOptions() : Promise.resolve(null)),
+    [register],
+  );
+  const mode = options.data?.registration;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   async function submit(event: FormEvent) {
@@ -21,6 +27,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       const next = register
         ? await api.register({ ...input, display_name: name, locale, theme })
         : await api.login(input);
+      if ("verification_required" in next) {
+        setVerification(true);
+        setPassword("");
+        setPending(false);
+        return;
+      }
       identity(next);
       location.assign("/");
     } catch {
@@ -28,64 +40,92 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       setPending(false);
     }
   }
+  if (register && options.loading) return <Loading />;
+  if (register && options.error) return <Failure retry={options.retry} />;
   return (
     <div className="account-paper">
       <p className="eyebrow">Tellurium / {t("account")}</p>
       <h1>{t(register ? "signup" : "signin")}</h1>
       <p className="deck">{t("authIntro")}</p>
-      <form onSubmit={(event) => void submit(event)}>
-        {register && (
-          <>
-            <label htmlFor="display-name">{t("displayName")}</label>
-            <input
-              id="display-name"
-              name="display_name"
-              autoComplete="nickname"
-              minLength={1}
-              maxLength={80}
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </>
-        )}
-        <label htmlFor="email">{t("email")}</label>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          maxLength={254}
-          required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <label htmlFor="password">{t("password")}</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete={register ? "new-password" : "current-password"}
-          minLength={12}
-          maxLength={128}
-          required
-          value={password}
-          aria-describedby="password-hint"
-          onChange={(event) => setPassword(event.target.value)}
-        />
-        <p className="meta" id="password-hint">
-          {t("passwordHint")}
-        </p>
-        {error && <p role="alert">{t("authError")}</p>}
-        <button className="primary" disabled={pending}>
-          {t(pending ? "busy" : register ? "signup" : "signin")}
-        </button>
-      </form>
+      {mode === "closed" ? (
+        <p>{t("registrationClosed")}</p>
+      ) : verification ? (
+        <div role="status">
+          <p>{t("codeIfEligible")}</p>
+          <a href="/verify-contact">{t("verifyContact")}</a>
+        </div>
+      ) : (
+        <form onSubmit={(event) => void submit(event)}>
+          {register && mode !== "verified" && (
+            <>
+              <label htmlFor="display-name">{t("displayName")}</label>
+              <input
+                id="display-name"
+                name="display_name"
+                autoComplete="nickname"
+                minLength={1}
+                maxLength={80}
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </>
+          )}
+          <label htmlFor="email">{t("email")}</label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          {mode !== "verified" && (
+            <>
+              <label htmlFor="password">{t("password")}</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                minLength={12}
+                maxLength={128}
+                required
+                value={password}
+                aria-describedby="password-hint"
+                onChange={(event) => setPassword(event.target.value)}
+              />
+              <p className="meta" id="password-hint">
+                {t("passwordHint")}
+              </p>
+            </>
+          )}
+          {error && <p role="alert">{t("authError")}</p>}
+          <button className="primary" disabled={pending}>
+            {t(
+              pending
+                ? "busy"
+                : mode === "verified"
+                  ? "sendCode"
+                  : register
+                    ? "signup"
+                    : "signin",
+            )}
+          </button>
+        </form>
+      )}
       <p>
         <a className="text-button" href={register ? "/login" : "/signup"}>
           {t(register ? "signin" : "signup")} →
         </a>
       </p>
+      {!register && (
+        <p>
+          <a href="/recover">{t("recoverAccess")}</a>
+        </p>
+      )}
       <p className="meta">{t("accountDescription")}</p>
     </div>
   );
@@ -196,6 +236,7 @@ export function SettingsPage() {
         <p className="eyebrow">Tellurium / {t("account")}</p>
         <h1>{t("preferences")}</h1>
         <p className="deck">{t("preferencesIntro")}</p>
+        {user && <a href="/settings/security">{t("accountSecurity")}</a>}
       </header>
       <form onSubmit={(event) => void save(event)}>
         {user && (

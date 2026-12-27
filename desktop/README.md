@@ -4,6 +4,9 @@ Tauri 2 packages the existing bilingual React reader from `frontend/dist`; there
 
 ## Windows prerequisites and build
 
+See the [disposable distribution rehearsal](../docs/desktop-distribution.md)
+for current-user installation, upgrade and removal checks and the signing gate.
+
 Use Windows 10/11, current stable Rust MSVC, Visual Studio C++ Build Tools with Windows SDK, Node 24 LTS or newer, npm, and Microsoft Edge WebView2 Runtime. No global Tauri CLI is needed. The NSIS bundler downloads its build tools on first use; it does not install the application. Use the standalone release executable for a local smoke test. No database or backend is needed to compile or run the isolated native tests.
 
 From the repository root:

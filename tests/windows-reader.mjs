@@ -20,8 +20,22 @@ if (
   !process.env.TELLURIUM_TEST_DESKTOP
 )
   throw Error('Run npm test -- --desktop on the Windows integration checkout')
+function executable() {
+  const override = process.env.TELLURIUM_TEST_INSTALLED_EXE
+  if (!override) return resolve(root, 'desktop/src-tauri/target/release/tellurium-desktop.exe')
+  assert.equal(process.env.GITHUB_ACTIONS, 'true')
+  assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted')
+  const app = realpathSync(override)
+  const installation = dirname(app)
+  const rehearsal = dirname(installation)
+  assert.equal(dirname(rehearsal), realpathSync(process.env.RUNNER_TEMP))
+  assert.match(basename(rehearsal), /^tellurium-nsis-[a-f0-9]{32}$/)
+  assert.equal(basename(installation), 'application')
+  assert.equal(basename(app), 'tellurium-desktop.exe')
+  return app
+}
 async function run() {
-  const app = resolve(root, 'desktop/src-tauri/target/release/tellurium-desktop.exe')
+  const app = executable()
   const user = {
     display_name: 'Test Reader',
     email: randomUUID() + '@example.test',
@@ -38,10 +52,6 @@ async function run() {
   assert.equal(register.status(), 201)
   const browserUser = async () => (await (await web.get('/api/v1/session')).json()).user
   assert.ok((await browserUser()).id)
-  const socket = createServer().listen(0, '127.0.0.1')
-  await once(socket, 'listening')
-  const port = socket.address().port
-  await new Promise((resolve) => socket.close(resolve))
   const work = join(root, '.local')
   mkdirSync(work, { recursive: true })
   const profile = mkdtempSync(join(work, 'webview-'))
@@ -55,18 +65,23 @@ async function run() {
   Object.assign(env, {
     TELLURIUM_API_ORIGIN: api,
     WEBVIEW2_USER_DATA_FOLDER: profile,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
-      '--remote-debugging-address=127.0.0.1 --remote-debugging-port=' +
-      port +
-      ' --disable-background-networking --disable-sync --no-first-run',
   })
-  const proc = spawn(app, [], { cwd: root, env, windowsHide: true, stdio: 'ignore' })
-  proc.on('error', () => {})
-  const addr = 'http://127.0.0.1:' + port
-  let browser,
+  let proc,
+    browser,
     p,
     stage = 'startup'
-  try {
+  async function launch() {
+    const socket = createServer().listen(0, '127.0.0.1')
+    await once(socket, 'listening')
+    const port = socket.address().port
+    await new Promise((resolve) => socket.close(resolve))
+    const addr = 'http://127.0.0.1:' + port
+    env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS =
+      '--remote-debugging-address=127.0.0.1 --remote-debugging-port=' +
+      port +
+      ' --disable-background-networking --disable-sync --no-first-run'
+    proc = spawn(app, [], { cwd: root, env, windowsHide: true, stdio: 'ignore' })
+    proc.on('error', () => {})
     for (let i = 0; i < 140; i++) {
       if (!proc.pid || proc.exitCode != null) throw Error('App exited ' + proc.exitCode)
       try {
@@ -83,12 +98,32 @@ async function run() {
       if (!p) await delay(200)
     }
     if (!p) throw Error('Packaged page did not start')
+    p.setDefaultTimeout(12000)
+  }
+  async function closeWindow() {
+    await browser?.close().catch(() => {})
+    browser = undefined
+    p = undefined
+    if (proc?.pid && proc.exitCode === null) {
+      const exited = once(proc, 'exit')
+      // The WebView2 process owns the profile lock until the entire test window closes.
+      const terminate = spawn('taskkill.exe', ['/T', '/F', '/PID', String(proc.pid)], {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      if ((await once(terminate, 'exit').catch(() => [1]))[0] !== 0 && proc.exitCode === null) {
+        proc.kill()
+      }
+      await exited
+    }
+  }
+  try {
+    await launch()
     const network = []
     p.on('request', (req) => {
       if (/^https?:/.test(req.url()) && !/^http:\/\/(tauri|ipc)\.localhost\//.test(req.url()))
         network.push('unexpected request')
     })
-    p.setDefaultTimeout(12000)
     const check = async (path) => {
       await p.goto('http://tauri.localhost' + path)
       await p.locator('main').waitFor()
@@ -232,19 +267,28 @@ async function run() {
     await expect(p.locator('.analysis-result')).toHaveCount(0)
     assert.ok((await browserUser()).id)
     assert.deepEqual(network, [])
+    stage = 'sign in again before restart'
+    await p.getByRole('link', { name: 'Sign in', exact: true }).click()
+    await p.locator('#email').fill(user.email)
+    await p.locator('#password').fill(user.password)
+    await p.locator('form button.primary').click()
+    await expect(btn('Sair')).toBeVisible()
+    stage = 'close signed-in process'
+    await closeWindow()
+    stage = 'launch new process with the same profile'
+    await launch()
+    stage = 'verify guest after restart'
+    await expect(p.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
+    await expect(btn('Sign out')).toHaveCount(0)
+    assert.ok((await browserUser()).id)
     console.log(
-      'Packaged reader passed. Six stories, login, follow, search, read, save, deterministic analysis, Portuguese dark theme, shared state with independent sessions, source permissions, query validation, native cookie isolation and logout.',
+      'Packaged reader passed. Reader state, consent, localized reporting, source permissions, logout and session clearance on restart.',
     )
   } catch {
     throw Error('Windows reader assertion failed during ' + stage)
   } finally {
     await web.dispose()
-    await browser?.close().catch(() => {})
-    if (proc.pid && proc.exitCode === null) {
-      const exited = once(proc, 'exit')
-      proc.kill()
-      await exited
-    }
+    await closeWindow()
     const target = realpathSync(profile)
     if (dirname(target) !== realpathSync(work) || !/^webview-[a-zA-Z0-9]+$/.test(basename(target)))
       throw Error('Unexpected test profile path')

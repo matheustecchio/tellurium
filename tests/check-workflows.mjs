@@ -17,4 +17,6 @@ assert.ok(workflow.jobs.compose.steps.some(step => step.run?.includes('tests/com
 assert.equal(workflow.jobs.desktop['runs-on'], 'windows-latest')
 assert.equal(workflow.jobs.desktop.if, undefined)
 assert.ok(workflow.jobs.desktop.steps.some(step => step.run?.includes('build --bundles nsis -- --locked')))
+const installer = workflow.jobs.desktop.steps.find(step => step.run === './tests/rehearse-windows-installer.ps1')
+assert.equal(installer?.if, "github.event_name == 'workflow_dispatch' && runner.environment == 'github-hosted'")
 console.log('Workflow YAML, event, permission, runner, action pin and desktop package checks passed.')

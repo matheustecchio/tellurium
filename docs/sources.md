@@ -7,7 +7,7 @@ Reviewed on 2026-12-23. The executable registry starts in [migration 0003](../ba
 | Harbour Transit, Northbank Bulletin, Northbank Civic Desk | Original fictional records under the [project license](../LICENSE) | Name the fictional publisher and label the material as synthetic | Yes | Yes | Yes | Approved, enabled for fixtures |
 | [USGS GeoJSON](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) | USGS-origin network `us` only. Event id, numeric observations, status, times and original event URL. See [copyrights and credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) and [event fields](https://earthquake.usgs.gov/data/comcat/data-eventterms.php). | U.S. Geological Survey. Identify preliminary observations and link to the event | Limited | Limited | No | Approved, disabled |
 | [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Unmodified EUR reference values with source dates from the official daily XML. See [ECB terms](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html). No named-author publications | European Central Bank, with a link and free availability notice. Information only | Limited | Limited | No | Approved, disabled |
-| [GDELT](https://www.gdeltproject.org/data.html) | Candidate discovery signal for event identifiers, topics and links. Downstream publisher permissions are unverified | Review required before use | No | No | No | Pending, disabled |
+| [GDELT](https://www.gdeltproject.org/data.html) | Event metadata considered for discovery. The [focused review](#gdelt-discovery-decision) keeps intake closed. | Dataset attribution would be required for a later approved trial | No | No | No | Pending, disabled |
 
 USGS aggregates observations from multiple networks. Do not ingest partner narrative, imagery, media, brand marks, or other publishers' articles. Keep event time separate from the feed observation or publication timestamp. Treat preliminary reports as subject to change. This product is not an emergency notification service. Preserve exact ECB values. Display them with the relevant date and link to the full source page. Disclose any future transformations and revisit the ECB terms before charging for access.
 
@@ -18,6 +18,68 @@ USGS aggregates observations from multiple networks. Do not ingest partner narra
 3. Save only an identifier, authorized facts, dates, source attribution and an evidence link. Group reports using stable event identities. Changes in article count or publication time alone do not generate developments.
 4. Recheck permissions on retrieval and before model use. Pausing an adapter stops intake. A rights withdrawal must also hide derived reporting, review retention and purge any affected data as required.
 5. Re-review scope before adding providers, enabling another publisher, monetizing or expanding deployment. GDELT could reduce discovery latency, but clustering and publication rights must still be established independently. No GDELT fetch or publisher fetch is enabled.
+
+## GDELT discovery decision
+
+Reviewed on 2026-12-27 for [#16](https://github.com/matheustecchio/tellurium/issues/16).
+The GDELT Project permits reuse of its released datasets and requires a
+citation to the project with a website link. Its Event Database records
+machine-extracted event associations, and the Mentions table records coverage
+of those associations. The program documents a 15-minute update cadence for
+GDELT 2.0. Material controlled by the linked publishers requires separate
+authorization. [GDELT terms](https://www.gdeltproject.org/about.html) · [Data products](https://www.gdeltproject.org/data.html) · [Event codebook](https://data.gdeltproject.org/documentation/GDELT-Event_Codebook-V2.0.pdf)
+
+The candidate projection is limited to the Events export fields
+`GlobalEventID`, `SQLDATE`, `DATEADDED`, `EventRootCode` and
+`ActionGeo_CountryCode`. Treat the event ID as lead provenance, the event day
+as a coarse date and the added date as the index time. Keep `SOURCEURL` and
+document identifiers out of the projection. Article text, titles, images,
+extracted snippets, personal details and analysis inputs need their own rights
+assessment. The DOC API, GKG, visual collections and linked publisher pages
+are outside this experiment. [Field definitions](https://data.gdeltproject.org/documentation/GDELT-Event_Codebook-V2.0.pdf)
+
+**Decision. Keep GDELT disabled for live intake.** There is no live retention,
+display or provider processing permission in Tellurium. The replay uses
+invented events and metadata fields in memory. It performs no requests or
+publisher storage. The existing official sources directly report the measured
+earthquake observations and published daily reference rates within their
+reviewed scopes. The simulated discovery metadata expands the range of
+events available for editorial review.
+The [source registry](#source-policy-and-review-record) documents the authorized
+official terms separately.
+
+Run the [offline fixture](../backend/fixtures/discovery-replay-v1.json) with:
+
+```sh
+npm run test:discovery --prefix tests
+```
+
+| Synthetic measure | Official fixtures | Candidate discovery |
+| --- | ---: | ---: |
+| Distinct events covered | 2 of 8 | 3 of 8 |
+| English events covered | 2 of 4 | 1 of 4 |
+| Brazilian Portuguese events covered | 0 of 4 | 2 of 4 |
+| Median time from labeled event to first signal | 40 min | 10 min |
+
+Combining the simulated signals covers four events. The one paired event has
+a discovery lead 12 minutes before its official fixture. The replay encounters
+one duplicate record ID, one repeated valid association, one false association,
+two uncertain or unassociated leads and one policy rejection. Discovery covers
+one of two northern fixtures and two of two southern fixtures. The official
+fixture also covers the single central reference-rate event. Both leave the
+two eastern research events and the island event uncovered. All coverage and
+latency measurements come from eight invented events.
+
+Re-review requires a dated field-level permission record, explicit GDELT
+attribution and a small permitted benchmark with independent event labels.
+Require zero automatic false joins before considering an operator-only trial.
+Any approved trial should use an independent queue with a 24-hour expiry,
+namespaced lead IDs, fixed HTTPS endpoints under
+`https://data.gdeltproject.org/gdeltv2/`, bounded batches and a 15-minute
+minimum interval. Use separate review gates for fetching, storing, displaying
+or sending any publisher material to a provider. The publisher review must
+remain current at the action time. A discovery hint alone cannot create a
+visible story.
 
 ## Restriction and retirement
 

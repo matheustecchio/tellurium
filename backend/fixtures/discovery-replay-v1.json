@@ -1,0 +1,35 @@
+{
+  "version": "tellurium-discovery-replay-v1",
+  "evaluated_at": "2026-03-19T18:00:00Z",
+  "review": {
+    "approved": { "state": "approved", "reviewed_at": "2026-03-18T00:00:00Z", "expires_at": "2026-03-20T00:00:00Z", "metadata": true },
+    "denied": { "state": "denied", "reviewed_at": "2026-03-18T00:00:00Z", "expires_at": "2026-03-20T00:00:00Z", "metadata": false },
+    "expired": { "state": "approved", "reviewed_at": "2026-03-18T00:00:00Z", "expires_at": "2026-03-19T18:00:00Z", "metadata": true },
+    "withdrawn": { "state": "withdrawn", "reviewed_at": "2026-03-18T00:00:00Z", "expires_at": "2026-03-20T00:00:00Z", "metadata": true }
+  },
+  "events": [
+    { "id": "coast", "language": "en", "region": "fixture-north", "category": "seismic", "event_at": "2026-03-19T09:00:00Z" },
+    { "id": "inland", "language": "pt-BR", "region": "fixture-south", "category": "seismic", "event_at": "2026-03-19T08:40:00Z" },
+    { "id": "civic", "language": "pt-BR", "region": "fixture-south", "category": "meeting", "event_at": "2026-03-19T10:00:00Z" },
+    { "id": "river", "language": "en", "region": "fixture-north", "category": "meeting", "event_at": "2026-03-19T11:00:00Z" },
+    { "id": "rate", "language": "en", "region": "fixture-central", "category": "reference-rate", "event_at": "2026-03-19T16:00:00Z" },
+    { "id": "water", "language": "pt-BR", "region": "fixture-island", "category": "water", "event_at": "2026-03-19T07:10:00Z" },
+    { "id": "signal-east", "language": "en", "region": "fixture-east", "category": "research", "event_at": "2026-03-19T15:00:00Z" },
+    { "id": "signal-west", "language": "pt-BR", "region": "fixture-east", "category": "research", "event_at": "2026-03-19T16:15:00Z" }
+  ],
+  "official": [
+    { "source": "usgs", "event": "coast", "available_at": "2026-03-19T09:20:00Z" },
+    { "source": "ecb", "event": "rate", "available_at": "2026-03-19T17:00:00Z" }
+  ],
+  "discovery": [
+    { "id": "coast-first", "region": "fixture-north", "category": "seismic", "event_day": "2026-03-19", "added_at": "2026-03-19T09:08:00Z", "truth": "coast", "policy": "approved" },
+    { "id": "coast-first", "region": "fixture-north", "category": "seismic", "event_day": "2026-03-19", "added_at": "2026-03-19T09:08:00Z", "truth": "coast", "policy": "approved" },
+    { "id": "coast-repeat", "region": "fixture-north", "category": "seismic", "event_day": "2026-03-19", "added_at": "2026-03-19T09:13:00Z", "truth": "coast", "policy": "approved" },
+    { "id": "inland-first", "region": "fixture-south", "category": "seismic", "event_day": "2026-03-19", "added_at": "2026-03-19T09:15:00Z", "truth": "inland", "policy": "approved" },
+    { "id": "civic-first", "region": "fixture-south", "category": "meeting", "event_day": "2026-03-19", "added_at": "2026-03-19T10:10:00Z", "truth": "civic", "policy": "approved" },
+    { "id": "mislocated-meeting", "region": "fixture-south", "category": "meeting", "event_day": "2026-03-19", "added_at": "2026-03-19T11:16:00Z", "truth": "river", "policy": "approved" },
+    { "id": "ambiguous-research", "region": "fixture-east", "category": "research", "event_day": "2026-03-19", "added_at": "2026-03-19T16:30:00Z", "truth": "signal-east", "policy": "approved" },
+    { "id": "unassociated", "region": "fixture-unlisted", "category": "water", "event_day": "2026-03-19", "added_at": "2026-03-19T17:05:00Z", "truth": null, "policy": "approved" },
+    { "id": "denied-water", "region": "fixture-island", "category": "water", "event_day": "2026-03-19", "added_at": "2026-03-19T08:10:00Z", "truth": "water", "policy": "denied" }
+  ]
+}

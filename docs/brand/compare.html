@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tellurium symbol comparison</title>
+    <style>
+      @font-face {
+        font-family: Manrope;
+        src: url("../../frontend/node_modules/@fontsource/manrope/files/manrope-latin-800-normal.woff2") format("woff2");
+        font-weight: 800;
+        font-display: swap;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f4f5f6; color: #171a1c; font: 1rem/1.5 "Segoe UI", system-ui, sans-serif; }
+      main { max-width: 90rem; margin: auto; padding: 2rem clamp(1rem, 3.5vw, 3rem) 3rem; }
+      header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid #aeb8b3; padding-bottom: 1.3rem; }
+      h1, h2 { font-family: Manrope, "Segoe UI", system-ui, sans-serif; letter-spacing: -0.035em; }
+      h1 { margin: 0; font-size: clamp(2.4rem, 5vw, 3.65rem); line-height: 1; }
+      h2 { font-size: 1.65rem; margin: 0 0 .45rem; line-height: 1.15; }
+      p { margin: .25rem 0 0; }
+      .tagline { color: #4b5853; margin-top: .55rem; }
+      .size-control { display: flex; align-items: center; gap: .55rem; font-weight: 600; }
+      select { font: inherit; background: #fff; color: #171a1c; border: 1px solid #66706c; padding: .5rem; }
+      :focus-visible { outline: 3px solid #0f766e; outline-offset: 4px; }
+      .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.35rem; margin-top: 1.4rem; }
+      .option { background: #fff; padding: clamp(1rem, 2.2vw, 1.6rem); border: 1px solid #d5dad8; min-width: 0; }
+      .description { color: #4b5853; }
+      .previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .85rem; margin-top: 1.15rem; }
+      figure { margin: 0; min-width: 0; }
+      figcaption { color: #4b5853; font-size: .85rem; margin-top: .25rem; }
+      .panel { display: grid; align-items: center; justify-items: safe center; min-height: 8.5rem; overflow: auto; border: 1px solid #d5dad8; }
+      .panel > svg { display: block; min-width: var(--review-size); min-height: var(--review-size); }
+      .light { --ink: #171a1c; --paper: #fff; --solar: #66706c; --grid: #fff; --lens: #0d9488; --glint: #5eead4; background: #fff; }
+      .dark { --ink: #fff; --paper: #171a1c; --solar: #66706c; --grid: #fff; --lens: #0d9488; --glint: #5eead4; background: #171a1c; }
+      .mono { --ink: #171a1c; --paper: #fff; --solar: #171a1c; --grid: #fff; --lens: #171a1c; --glint: #fff; background: #fff; }
+      .contrast { --ink: #fff; --paper: #000; --solar: #fff; --grid: #000; --lens: #fff; --glint: #000; background: #000; }
+      .small { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: 1.1rem; border-top: 1px solid #d5dad8; padding-top: .7rem; }
+      .sample { display: flex; align-items: center; gap: .35rem; padding: .2rem .3rem; }
+      .sample span { font-size: .75rem; }
+      .sample.dark { color: #fff; }
+      .lockup { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin-top: 1rem; }
+      .lockup strong { display: block; font: 800 1.65rem/1.1 Manrope, "Segoe UI", system-ui, sans-serif; letter-spacing: -.06em; }
+      .lockup small { font-size: .75rem; }
+      .mask { background: #f4f5f6; }
+      .mask-row { display: grid; grid-template-columns: minmax(0, 1fr) 1fr; align-items: center; gap: .85rem; margin-top: 1.15rem; }
+      .mask-row p { font-size: .875rem; color: #4b5853; }
+      .definitions { position: absolute; width: 0; height: 0; overflow: hidden; }
+      @media (max-width: 52rem) { .compare { grid-template-columns: minmax(0, 1fr); } }
+      @media (forced-colors: active) { :focus-visible { outline-color: Highlight; } }
+    </style>
+  </head>
+  <body style="--review-size: 192px">
+    <svg xmlns="http://www.w3.org/2000/svg" class="definitions" aria-hidden="true">
+      <defs>
+        <symbol id="satellite" viewBox="0 0 100 100">
+          <g transform="translate(0 12) rotate(-25 50 38)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round">
+            <path d="M8 25h23v27H8zM69 25h23v27H69z" fill="var(--solar)" />
+            <path d="M16 25v27m8-27v27m-16-18h23m38 0h23m-23 9h23m-15-18v27m8-27v27" stroke="var(--grid)" stroke-width="1" />
+            <path d="M31 38h38" />
+            <rect x="37" y="23" width="26" height="32" rx="5" fill="var(--ink)" />
+            <path d="M42 24V14h16v10" fill="var(--lens)" />
+            <ellipse cx="50" cy="14" rx="8" ry="4" fill="var(--glint)" />
+            <circle cx="50" cy="40" r="8" fill="var(--lens)" />
+            <circle cx="50" cy="40" r="4" fill="var(--paper)" stroke="none" />
+            <path d="M50 55v8m-6 4 6-4 6 4" fill="none" />
+          </g>
+        </symbol>
+        <symbol id="telescope" viewBox="0 0 100 100">
+          <g transform="rotate(-27 53 44)" stroke-linejoin="round">
+            <rect x="10" y="37" width="11" height="16" rx="3" fill="var(--ink)" />
+            <path d="M20 41h14v8H20z" fill="var(--ink)" />
+            <rect x="29" y="31" width="41" height="28" rx="8" fill="var(--ink)" />
+            <rect x="63" y="27" width="22" height="36" rx="10" fill="var(--lens)" />
+            <ellipse cx="78" cy="45" rx="5" ry="12" fill="var(--glint)" />
+          </g>
+          <path d="M40 60h24m-12 0L37 84m15-24v25m0-25 16 24" fill="none" stroke="var(--ink)" stroke-width="6" stroke-linecap="round" />
+          <circle cx="52" cy="53" r="7" fill="var(--paper)" stroke="var(--ink)" stroke-width="4" />
+        </symbol>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <div>
+          <h1>Tellurium</h1>
+          <p class="tagline">Beyond the headlines.</p>
+        </div>
+        <label class="size-control">Comparison size
+          <select id="size">
+            <option value="16">16 px</option><option value="32">32 px</option><option value="48">48 px</option>
+            <option value="192" selected>192 px</option><option value="512">512 px</option><option value="1024">1024 px</option>
+          </select>
+        </label>
+      </header>
+      <div class="compare" id="compare"></div>
+    </main>
+    <script>
+      const concepts = [
+        ["satellite", "Earth-observation satellite", "Solar arrays frame an optical instrument in Earth orbit."],
+        ["telescope", "Ground telescope", "A raised optical tube and tripod suggest focused observation."],
+      ];
+      const surfaces = [
+        ["light", "Cool white"], ["dark", "Graphite"],
+        ["mono", "Monochrome"], ["contrast", "High contrast"],
+      ];
+      const draw = (id, size, mask = false) => `<svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+        ${mask ? '<rect width="100" height="100" rx="22" fill="#171a1c"/>' : ""}
+        <use href="#${id}" ${mask ? 'x="10" y="10" width="80" height="80"' : 'width="100" height="100"'} />
+        ${mask ? '<circle cx="50" cy="50" r="40" fill="none" stroke="#99a9a4" stroke-dasharray="2 2"/>' : ""}
+      </svg>`;
+      const smallSamples = (id) => [16, 32, 48].flatMap((size) =>
+        surfaces.slice(0, 2).map(([theme, title]) =>
+          `<div class="sample ${theme}" aria-label="${size} pixels on ${title}">${draw(id, size)}<span>${size}</span></div>`
+        )
+      ).join("");
+      const size = document.querySelector("#size");
+      const compare = document.querySelector("#compare");
+      function render() {
+        const pixels = Number(size.value);
+        document.body.style.setProperty("--review-size", pixels + "px");
+        compare.innerHTML = concepts.map(([id, title, description]) => `<section class="option" aria-labelledby="${id}-heading">
+          <h2 id="${id}-heading">${title}</h2><p class="description">${description}</p>
+          <div class="lockup light">${draw(id, 64)}<div><strong>Tellurium</strong><small>Beyond the headlines.</small></div></div>
+          <div class="previews">${surfaces.map(([theme, name]) =>
+            `<figure><div class="panel ${theme}">${draw(id, pixels)}</div><figcaption>${name}</figcaption></figure>`
+          ).join("")}</div>
+          <div class="small" aria-label="Small icon sizes">${smallSamples(id)}</div>
+          <div class="mask-row">
+            <figure><div class="panel mask dark">${draw(id, pixels, true)}</div><figcaption>Maskable candidate</figcaption></figure>
+            <p>The dashed circle shows the 40% safe-zone radius.</p>
+          </div>
+        </section>`).join("");
+      }
+      size.addEventListener("change", render);
+      render();
+    </script>
+  </body>
+</html>

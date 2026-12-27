@@ -285,6 +285,10 @@ const en = {
   reportedValue: "Reported value {value}.",
   sourceReady: "Source details from {publisher} are available.",
   analysisReady: "Interpretation ready. Sending again requires new consent.",
+  shellUpdateReady: "An updated edition is available.",
+  shellUpdating: "Opening the updated edition…",
+  shellUpdateFailed: "The updated edition could not be opened. Try again.",
+  shellOpenEdition: "Open updated edition",
   accountDescription:
     "Your account uses a secure session cookie. Account information is never stored in browser storage.",
   anonymousPrefs:
@@ -592,6 +596,11 @@ const pt: Record<keyof typeof en, string> = {
   reportedValue: "Valor informado {value}.",
   sourceReady: "Detalhes da fonte {publisher} disponíveis.",
   analysisReady: "Interpretação pronta. Um novo envio exige nova autorização.",
+  shellUpdateReady: "Uma edição atualizada está disponível.",
+  shellUpdating: "Abrindo a edição atualizada…",
+  shellUpdateFailed:
+    "Não foi possível abrir a edição atualizada. Tente novamente.",
+  shellOpenEdition: "Abrir edição atualizada",
   accountDescription:
     "Sua conta usa um cookie de sessão seguro. Os dados da conta nunca são salvos no armazenamento do navegador.",
   anonymousPrefs:

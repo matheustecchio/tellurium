@@ -1,6 +1,7 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 const apiPort = process.env.TELLURIUM_API_PORT || "8080";
 if (
@@ -19,9 +20,9 @@ export default defineConfig({
       apply: "build",
       closeBundle() {
         const root = resolve("dist");
-        const assets = readdirSync(resolve(root, "assets")).map(
-          (file) => `/assets/${file}`,
-        );
+        const assets = readdirSync(resolve(root, "assets"))
+          .sort()
+          .map((file) => `/assets/${file}`);
         const files = [
           "/",
           "/index.html",
@@ -32,10 +33,18 @@ export default defineConfig({
           ...assets,
         ];
         const template = readFileSync(resolve("public/sw.js"), "utf8");
+        const fingerprint = createHash("sha256").update(template);
+        for (const url of files.slice(1)) {
+          const bytes = readFileSync(resolve(root, "." + url));
+          fingerprint.update(JSON.stringify([url, bytes.length])).update(bytes);
+        }
         writeFileSync(
           resolve(root, "sw.js"),
           template
-            .replace("__BUILD_VERSION__", String(Date.now()))
+            .replace(
+              "__BUILD_VERSION__",
+              fingerprint.digest("hex").slice(0, 20),
+            )
             .replace(
               /\/\*__PRECACHE__\*\/\s*\[[^\]]*\]/,
               JSON.stringify(files),

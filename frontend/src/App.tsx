@@ -5,6 +5,7 @@ import { api } from "./api";
 import { Satellite } from "./Illustrations";
 import { Home } from "./Home";
 import { StoryPage } from "./StoryPage";
+import { ShellUpdate } from "./ShellUpdate";
 import {
   AuthPage,
   TopicsPage,
@@ -239,6 +240,7 @@ function Shell() {
           </p>
         )}
         {(choiceError || error) && <p role="alert">{t("saveError")}</p>}
+        <ShellUpdate />
         <main id="main" tabIndex={-1} key={`${user?.id ?? "guest"}:${locale}`}>
           {!ready ? (
             <Loading />

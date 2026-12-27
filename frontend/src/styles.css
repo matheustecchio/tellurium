@@ -1395,3 +1395,9 @@ main:focus-visible {
     width: 100%;
   }
 }
+.shell-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}

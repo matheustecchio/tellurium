@@ -1,10 +1,10 @@
 # Independent integrated verification
 
 This separate npm package exercises the real PostgreSQL database, API binaries,
-fixture ingestion worker and production frontend. It imports no frontend fixtures
-or mock server. The browser guard rejects off-origin requests; same-origin requests
-continue to the real services. Only synthetic reporting and deterministic analysis
-are used. No upstream API or paid provider is contacted.
+fixture ingestion worker and production frontend. The browser guard rejects
+off-origin requests. Same-origin requests reach the real services. The default
+run uses synthetic reporting, deterministic analysis and a loopback model mock.
+The optional qualification run connects to an explicitly chosen loopback runtime.
 
 Follow [operations](../docs/operations.md) for setup and commands and
 [review](../docs/review.md) for the observed results and unverified environments.
@@ -22,6 +22,42 @@ packages and Rust stable. It builds binaries and the production web, starts fres
 listeners on 18187/4187, executes timetable then reader HTTP contracts, replaces
 only its own random schema with an empty one, then runs the integrated Chromium
 journey. `npm test -- --skip-build` requires already built binaries and frontend.
+
+## Local model qualification
+
+Start the reviewed, already installed model in a dedicated CPU-only runtime.
+Record the model digest and license, runtime version, processor allocation,
+OS memory cap and non-loopback egress restriction. Verify that only the local
+model can run and unload it before beginning. Configure it to stay resident
+during the replay. Use synthetic data throughout.
+
+```sh
+AI_LOCAL_PORT=11435 AI_LOCAL_MODEL=reviewed-model npm test --prefix tests -- --local-db --qualify-local-model
+```
+
+The runner starts an independent loopback API on port 18187 and seeds a
+disposable schema. It checks refusal after consent, revision, destination or
+rights changes. It measures the first request separately, then replays six
+topics in both languages through the real API. Each successful request must
+return supported citations within 20 seconds and leave reporting unchanged.
+The run stops model dispatch at the first rejection or missed deadline and
+verifies that removing the connector from the API environment leaves
+deterministic analysis available. The JSON report records attempted sample
+counts, statuses and nearest-rank p50 and p95 in milliseconds. One first
+sample cannot characterize tail latency, and replay latency depends on the
+runtime retaining its model between calls.
+
+Measure peak resident memory for the isolated runtime, including its inference
+children, with the host's process monitor. Record that measurement, CPU limit,
+runtime egress evidence and the JSON report in the private qualification
+record. Review semantic relevance with fictional material and rerun after
+separate cold starts before approving a model. A structured pass measures
+the application boundary. Model approval also needs those operator checks.
+The rehearsal leaves the reader's existing preview configuration alone.
+
+`node --test tests/local-model-qualification.test.mjs` validates the harness
+with a loopback mock. It proves success and a foreign-citation failure without
+providing evidence of actual inference performance.
 Do not invoke Playwright directly against a shared API: its test commands mutate
 the isolated fixtures and promote a synthetic administrator.
 

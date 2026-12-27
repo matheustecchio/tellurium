@@ -59,6 +59,8 @@ A loopback-only mock for the hosted adapter exists under `cfg(test)` and calls a
 
 On 2026-12-27 one cold synthetic structured request to the existing Qwen3 8B model on Ollama 0.40.26 exceeded the 20-second budget (20.019 seconds client elapsed, no complete response). The isolated Windows runtime used CPU inference, two logical processors, a 2,048-token context and about 6 GiB free memory. Cloud mode was disabled. This single trial establishes a cold timeout for that setup. Warm latency, memory peak and valid response rates remain unmeasured. Keep this model disabled pending the [CPU qualification](https://github.com/matheustecchio/tellurium/issues/48).
 
+Use the [local qualification runner](../tests/README.md#local-model-qualification) with a reviewed installed model and a dedicated runtime. It measures the bilingual replay through the real API and verifies the disable procedure in its own fixture database.
+
 See the [bilingual evaluation](../docs/analysis-evaluation.md) for frozen cases, observed filter limits and model release criteria.
 
 ## Key rotation

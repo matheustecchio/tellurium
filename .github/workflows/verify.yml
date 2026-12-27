@@ -82,6 +82,7 @@ jobs:
         working-directory: tests
         run: |
           node --test private-pwa.test.mjs
+          node --test local-model-qualification.test.mjs
           npm test -- --skip-build
           npm run test:tour -- --skip-build
           npm run test:tour -- --skip-build --pt-BR

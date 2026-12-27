@@ -26,7 +26,11 @@ struct PairMetrics {
 impl Counts<'_> {
     fn metrics(self) -> PairMetrics {
         let fraction = |denominator: usize| {
-            (denominator > 0).then(|| self.correct_pairs as f64 / denominator as f64)
+            if denominator == 0 {
+                None
+            } else {
+                Some(self.correct_pairs as f64 / denominator as f64)
+            }
         };
         PairMetrics {
             precision: fraction(self.correct_pairs + self.false_pairs),

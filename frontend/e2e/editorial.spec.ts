@@ -559,6 +559,39 @@ test("a science reader can edit a topic-specific suggestion without sending it",
   expect(state.analysis).toHaveLength(0);
 });
 
+test("the keyboard can choose, preview and withdraw a note excerpt", async ({
+  page,
+}) => {
+  const state = await mockApi(page);
+  await page.goto("/stories/route-24");
+  const choose = page.getByRole("button", {
+    name: "Choose an excerpt from a file",
+  });
+  const [dialog] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    choose.press("Enter"),
+  ]);
+  await dialog.setFiles({
+    name: "synthetic.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("First note line\nUnselected second line"),
+  });
+  const note = page.getByRole("textbox", { name: "Note text on this device" });
+  await note.press("Control+Home");
+  await note.press("Shift+End");
+  await page.getByRole("button", { name: "Use selected text" }).press("Enter");
+  const editor = page.getByRole("textbox", { name: "Your context (optional)" });
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveValue("First note line");
+  await expect(page.locator("#context-count")).toHaveText(
+    "15 / 2000 characters",
+  );
+  await page.getByRole("checkbox").press("Space");
+  await page.getByRole("checkbox").press("Space");
+  await expect(editor).toHaveValue("");
+  expect(state.analysis).toHaveLength(0);
+});
+
 test("lost settings can be revoked explicitly even when decryption fails", async ({
   page,
 }) => {

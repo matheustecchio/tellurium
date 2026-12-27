@@ -121,6 +121,12 @@ analysis. If encrypted settings cannot be opened, a separate confirmation enable
 appear only for an admin, with approval/storage/display guards; official intake
 still requires server operator opt-in. No UI can promote an administrator.
 
+### Selected note excerpts
+
+The story analysis panel accepts pasted text or an excerpt from one explicitly chosen Markdown or plain text file. The file picker reads a UTF-8 file of up to 64 KiB in the viewer. The temporary selector hides leading YAML or TOML front matter and common Markdown link targets, embeds and reference definitions. Select text with a mouse, touch or the keyboard, then choose **Use selected text** to copy it into the editable context preview. Edits to the selector never write back to the file. The preview shows its character count alongside the model and destination disclosure. The viewer omits the file name, path metadata and unselected text. The request includes the editable preview as shown after fresh consent for that story revision.
+
+The viewer holds the file text and excerpt in memory. Closing the selector discards the file text. Sending, withdrawing consent, switching providers, changing stories or signing out clears private draft state. The file picker never looks up links, browses a vault, writes a setting or requests broader desktop filesystem capabilities. Saving a reusable profile is a separate action in analysis settings. The existing model projection treats selected text as untrusted context.
+
 ## Design and language
 
 The paper uses white/graphite surfaces, fine rules, teal changes and generous
@@ -178,6 +184,7 @@ Prefer accessible names in the chosen language; stable integration selectors are
 | Changes / timeline / local source | `.changes`, `.timeline`, `.source-detail`                        |
 | Reading result                    | `.read-status[role="status"]`                                    |
 | Analysis context / consent        | `#analysis-context`, `.analysis input[type="checkbox"]`          |
+| Note file and excerpt selector    | `#analysis-note-file`, `#analysis-note-selection`                |
 | Disclosed configuration / request | `.provider-disclosure`, `.analysis button.primary`               |
 | Topic follow / source intake row  | `[data-topic-id]`, `[data-source-id]`                            |
 | Locale / account preferences      | `#header-lang`, `#name`, `#locale`, `#theme`                     |

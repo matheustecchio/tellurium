@@ -10,6 +10,7 @@ import {
 import { useReader } from "./ReaderContext";
 import { externalHref } from "./external";
 import { Citation } from "./StoryReporting";
+import { NoteExcerpt, maxContext } from "./NoteExcerpt";
 import type { Message } from "./i18n";
 
 const samples: Readonly<Record<string, readonly [Message, Message][]>> = {
@@ -57,6 +58,8 @@ export function AnalysisPanel({ story }: { story: Story }) {
   const [error, setError] = useState<Message>();
   const [stale, setStale] = useState(false);
   const activeRequest = useRef<AbortController | null>(null);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [pickerVersion, setPickerVersion] = useState(0);
   useEffect(() => () => activeRequest.current?.abort(), []);
   useEffect(() => {
     if (!user) return;
@@ -107,12 +110,13 @@ export function AnalysisPanel({ story }: { story: Story }) {
     if (!selected || !consent || !eligible || activeRequest.current || stale)
       return;
     // Each authorization is good for one request, including a failed attempt.
-    const approvedContext = context.trim();
+    const approvedContext = context;
     const request = new AbortController();
     activeRequest.current = request;
     setPending(true);
     setConsent(false);
     setContext("");
+    setPickerVersion((version) => version + 1);
     setError(undefined);
     setResult(undefined);
     try {
@@ -234,20 +238,33 @@ export function AnalysisPanel({ story }: { story: Story }) {
           )}
           {useRuntime && <p className="meta">{t("localRuntimeDisclosure")}</p>}
           {!eligible && <p role="alert">{t("destinationDisabled")}</p>}
+          <NoteExcerpt
+            key={`${choice}:${pickerVersion}`}
+            disabled={pending || !eligible || stale}
+            onChoose={() => edit("")}
+            onApply={(value) => {
+              edit(value);
+              editor.current?.focus();
+            }}
+          />
           <label htmlFor="analysis-context">{t("optionalContext")}</label>
           <textarea
+            ref={editor}
             id="analysis-context"
             value={context}
-            maxLength={2000}
+            maxLength={maxContext}
             autoComplete="off"
             spellCheck={false}
             rows={3}
             disabled={pending}
-            aria-describedby="context-hint"
+            aria-describedby="context-hint context-count analysis-destination"
             onChange={(event) => edit(event.target.value)}
           />
           <p className="meta" id="context-hint">
             {t("contextHint")}
+          </p>
+          <p className="meta" id="context-count">
+            {context.length} / {maxContext} {t("excerptCharacters")}
           </p>
           {selected.context && (
             <button
@@ -282,7 +299,10 @@ export function AnalysisPanel({ story }: { story: Story }) {
               onChange={(event) => {
                 setConsent(event.target.checked);
                 setResult(undefined);
-                if (!event.target.checked) setContext("");
+                if (!event.target.checked) {
+                  setContext("");
+                  setPickerVersion((version) => version + 1);
+                }
               }}
             />
             {t(

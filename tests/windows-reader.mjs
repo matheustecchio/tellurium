@@ -145,7 +145,20 @@ async function run() {
     assert.equal(report.bookmarked, true)
     assert.equal(report.read_revision, report.revision)
     stage = 'analysis'
-    await btn('Commuter').click()
+    const [chooser] = await Promise.all([
+      p.waitForEvent('filechooser'),
+      btn('Choose an excerpt from a file').press('Enter'),
+    ])
+    await chooser.setFiles({
+      name: 'synthetic.md',
+      mimeType: 'text/markdown',
+      buffer: Buffer.from('---\nprivate: metadata\n---\nI commute on Route 24 and need to arrive by 09:00.\n[[unselected-note]]'),
+    })
+    const note = p.locator('#analysis-note-selection')
+    await expect(note).toHaveValue('I commute on Route 24 and need to arrive by 09:00.')
+    await note.press('Control+a')
+    await btn('Use selected text').press('Enter')
+    await expect(p.locator('#analysis-context')).toBeFocused()
     const requestWithKeyboard = async (label, ready) => {
       const consent = p.locator('.analysis input[type=checkbox]')
       await consent.focus()

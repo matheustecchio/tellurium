@@ -98,7 +98,7 @@ export function StoryContent({ story }: { story: Story }) {
               <h2>{t("contextTitle")}</h2>
               <p>{story.context}</p>
             </section>
-            <AnalysisPanel story={story} />
+            <AnalysisPanel key={story.revision} story={story} />
           </div>
           <aside className="story-aside">
             <h2>{t("sourceFile")}</h2>

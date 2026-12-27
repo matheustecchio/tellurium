@@ -612,6 +612,14 @@ components:
         endpoint: { type: string, nullable: true, description: HTTPS origin set by the operator. }
         storage_available: { type: boolean }
         external_enabled: { type: boolean }
+        local_runtime:
+          type: object
+          additionalProperties: false
+          description: A per-request alternative available on the API host. The address refers to that host's loopback.
+          required: [model, endpoint]
+          properties:
+            model: { type: string }
+            endpoint: { type: string, format: uri }
     Problem:
       type: object
       required: [code, message]
@@ -692,10 +700,10 @@ components:
       properties:
         context: { type: string, maxLength: 2000 }
         consent: { type: boolean }
-        revision: { type: integer, minimum: 1, description: Rendered story revision. Required for external analysis. }
-        provider: { $ref: '#/components/schemas/ProviderName' }
+        revision: { type: integer, minimum: 1, description: Rendered story revision. Required for runtime and external analysis. }
+        provider: { type: string, enum: [deterministic, openai-compatible, local-runtime] }
         model: { type: string, minLength: 1, maxLength: 120 }
-        endpoint: { type: string, format: uri, description: Required for external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations. }
+        endpoint: { type: string, format: uri, description: Required for runtime and external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations. }
     Analysis:
       type: object
       required: [provider, model, reporting, text, question, evidence_ids, used_context]

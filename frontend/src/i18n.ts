@@ -183,6 +183,24 @@ const en = {
   destination: "Destination",
   chooseLocalAnalysis: "Use analysis on this server",
   chooseConfiguredAnalysis: "Use configured provider",
+  chooseLocalRuntime: "Use model on the API host",
+  localRuntimeDisclosure:
+    "This address belongs to the Tellurium API host. The analysis uses its CPU or GPU and memory. If the API runs on another machine, the selected inputs leave this device.",
+  runtimeConsent:
+    "I agree to send the cited story developments and the context above to this model on the API host for this analysis.",
+  cancelAnalysis: "Cancel analysis",
+  analysisCancelled:
+    "Analysis cancelled. A request already delivered may still run.",
+  localModelMissing:
+    "Ask the operator to load the displayed model on the API host.",
+  localRuntimeTimeout:
+    "The model exceeded its time limit. Try a smaller model or use built-in analysis.",
+  localRuntimeUnavailable:
+    "Ask the operator to check the model service on the API host.",
+  localRuntimeFormat:
+    "This model could not return a supported cited interpretation. Try built-in analysis.",
+  localRuntimeBusy:
+    "The model is busy. Wait before submitting another request.",
   localDestination: "Local server · no external provider",
   provider: "Provider",
   model: "Model",
@@ -497,6 +515,24 @@ const pt: Record<keyof typeof en, string> = {
   destination: "Destino",
   chooseLocalAnalysis: "Usar análise neste servidor",
   chooseConfiguredAnalysis: "Usar provedor configurado",
+  chooseLocalRuntime: "Usar modelo na máquina da API",
+  localRuntimeDisclosure:
+    "Este endereço pertence à máquina da API do Tellurium. A análise usa a CPU ou GPU e a memória dessa máquina. Se a API estiver em outra máquina, os dados selecionados saem deste dispositivo.",
+  runtimeConsent:
+    "Concordo em enviar os acontecimentos citados e o contexto acima ao modelo na máquina da API para esta análise.",
+  cancelAnalysis: "Cancelar análise",
+  analysisCancelled:
+    "Análise cancelada. Uma solicitação já entregue ainda pode estar em execução.",
+  localModelMissing:
+    "Peça ao operador para carregar o modelo exibido na máquina da API.",
+  localRuntimeTimeout:
+    "O modelo excedeu o tempo limite. Tente um modelo menor ou use a análise integrada.",
+  localRuntimeUnavailable:
+    "Peça ao operador para verificar o serviço do modelo na máquina da API.",
+  localRuntimeFormat:
+    "O modelo não retornou uma interpretação com citações no formato esperado. Tente a análise integrada.",
+  localRuntimeBusy:
+    "O modelo está ocupado. Aguarde antes de enviar outra solicitação.",
   localDestination: "Servidor local · sem provedor externo",
   provider: "Provedor",
   model: "Modelo",

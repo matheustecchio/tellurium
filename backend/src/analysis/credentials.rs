@@ -258,6 +258,7 @@ pub(super) fn defaults(config: &Config) -> ProviderSettings {
             && config.endpoint.is_some()
             && config.key.is_some()
             && !config.reviewed_models.is_empty(),
+        local_runtime: super::runtime::Runtime::load(),
     }
 }
 pub(super) async fn settings(
@@ -302,7 +303,7 @@ pub(super) async fn settings(
         ..defaults
     })
 }
-fn valid_model(model: &str) -> bool {
+pub(super) fn valid_model(model: &str) -> bool {
     !model.is_empty()
         && model.len() <= 120
         && model

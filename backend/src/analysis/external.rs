@@ -65,11 +65,29 @@ pub(super) async fn interpret(
 ) -> Result<Analysis, ProviderError> {
     let endpoint = config.endpoint.as_deref().ok_or(ProviderError::Disabled)?;
     let client = client(endpoint).await?;
-    exchange(&client, endpoint, model, key, story, request, lang).await
+    let destination = client
+        .post(format!("{endpoint}/chat/completions"))
+        .bearer_auth(key);
+    exchange_request(destination, model, key, story, request, lang).await
 }
+#[cfg(test)]
 async fn exchange(
     client: &reqwest::Client,
     endpoint: &str,
+    model: &str,
+    key: &str,
+    story: &Story,
+    request: &AnalysisRequest,
+    lang: &str,
+) -> Result<Analysis, ProviderError> {
+    let destination = client
+        .post(format!("{endpoint}/chat/completions"))
+        .bearer_auth(key);
+    exchange_request(destination, model, key, story, request, lang).await
+}
+
+pub(super) async fn exchange_request(
+    destination: reqwest::RequestBuilder,
     model: &str,
     key: &str,
     story: &Story,
@@ -104,13 +122,14 @@ async fn exchange(
     {
         return Err(ProviderError::Invalid);
     }
-    let mut response = client
-        .post(format!("{endpoint}/chat/completions"))
-        .bearer_auth(key)
+    let mut response = destination
         .json(&body)
         .send()
         .await
         .map_err(|_| ProviderError::Unavailable)?;
+    if key.is_empty() && response.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(ProviderError::ModelMissing);
+    }
     if !response.status().is_success() || response.content_length().is_some_and(|s| s > 16384) {
         return Err(ProviderError::Response);
     }

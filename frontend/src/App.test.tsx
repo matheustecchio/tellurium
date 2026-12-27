@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import {
@@ -17,7 +17,7 @@ const fetchMock = vi.fn<typeof fetch>();
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status });
 let guest = false;
-let provider = { ...providerFixture };
+let provider: Awaited<ReturnType<typeof api.provider>> = { ...providerFixture };
 beforeEach(() => {
   history.replaceState({}, "", "/stories/route-24");
   localStorage.clear();
@@ -317,6 +317,63 @@ describe("informed analysis", () => {
     expect(
       fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/v1/")),
     ).toBe(true);
+  });
+  it("requires a fresh local runtime choice and drops a cancelled result", async () => {
+    provider = {
+      ...providerFixture,
+      context: "Saved suggestion",
+      local_runtime: {
+        model: "fixture-model",
+        endpoint: "http://127.0.0.1:11434/v1",
+      },
+    };
+    const base = fetchMock.getMockImplementation()!;
+    let respond: (() => void) | undefined;
+    fetchMock.mockImplementation((url, init) =>
+      init?.method === "POST" && String(url).includes("/analysis")
+        ? new Promise((resolve) => {
+            respond = () => resolve(base(url, init));
+          })
+        : base(url, init),
+    );
+    render(<App />);
+    const runtime = await screen.findByRole("button", {
+      name: "Use model on the API host",
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Use saved context/ }),
+    );
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(runtime);
+    expect(screen.getByText("fixture-model")).toBeVisible();
+    expect(screen.getByText("http://127.0.0.1:11434/v1")).toBeVisible();
+    expect(
+      screen.getByRole("textbox", { name: "Your context (optional)" }),
+    ).toHaveValue("");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    expect(posts()).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
+    await userEvent.click(screen.getByRole("checkbox"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Request analysis" }),
+    );
+    const [[path, init]] = posts();
+    expect(String(path)).toMatch(/^\/api\/v1\/stories\/route-24\/analysis/);
+    expect(JSON.parse(String(init?.body))).toEqual({
+      consent: true,
+      revision: 2,
+      provider: "local-runtime",
+      model: "fixture-model",
+      endpoint: "http://127.0.0.1:11434/v1",
+      context: "I cycle to work instead of taking Route 24.",
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel analysis" }),
+    );
+    expect(init?.signal?.aborted).toBe(true);
+    await act(async () => respond?.());
+    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
   });
   it("blocks disallowed source policies and unknown provider configuration", async () => {
     const base = fetchMock.getMockImplementation()!;

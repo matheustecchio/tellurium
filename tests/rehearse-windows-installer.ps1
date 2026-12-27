@@ -102,33 +102,11 @@ try {
     Install-Package $baselineFile $baselineHash ($baseline.ToString())
     Install-Package $candidateFile $candidateHash $candidate
 
-    # The pinned fixture archive contains Windows PostgreSQL binaries and no
-    # symlinks. Verify its registry digest before extracting just the native tools.
-    $npmArchive = 'embedded-postgres-windows-x64-18.7.0-beta.19.tgz'
-    $archive = Join-Path $work $npmArchive
-    npm.cmd pack '@embedded-postgres/windows-x64@18.7.0-beta.19' --ignore-scripts --pack-destination $work
-    if ($LASTEXITCODE) { throw 'Could not obtain the pinned PostgreSQL tool archive.' }
-    $digest = 'kDpdkqevQukNc6SLj4X0C97RaDFz2OM5JhxDiDXoAv5R9+AdYZjdNED56aZPuE0z46cCTchna++RBnQph5i7gQ=='
-    $expected = [BitConverter]::ToString([Convert]::FromBase64String($digest)).Replace('-', '')
-    if ((Get-FileHash -LiteralPath $archive -Algorithm SHA512).Hash -ne $expected) {
-        throw 'PostgreSQL tool archive integrity check failed.'
-    }
-    tar.exe -xzf $archive -C $work package/native
-    if ($LASTEXITCODE) { throw 'Could not extract the fixture database tools.' }
-    $env:PG_BIN = Join-Path $work 'package\native\bin'
     $env:TELLURIUM_TEST_INSTALLED_EXE = $installed
     Push-Location $root
     try {
-        npm.cmd ci --prefix contracts
-        if ($LASTEXITCODE) { throw 'Could not install contract checks.' }
-        npm.cmd ci --prefix tests
-        if ($LASTEXITCODE) { throw 'Could not install integration checks.' }
-        node tests/node_modules/@playwright/test/cli.js install chromium
-        if ($LASTEXITCODE) { throw 'Could not install the fixture browser.' }
-        cargo build --locked --manifest-path backend/Cargo.toml --bins
-        if ($LASTEXITCODE) { throw 'Could not build the fixture API and worker.' }
-        npm.cmd test --prefix tests -- --local-db --skip-build --desktop
-        if ($LASTEXITCODE) { throw 'Installed reader verification failed.' }
+        node tests/installed-reader-origin.mjs
+        if ($LASTEXITCODE) { throw 'Installed reader startup verification failed.' }
     } finally { Pop-Location }
 } finally {
     if ((Test-Path -LiteralPath $uninstaller) -and (Resolve-Path -LiteralPath $uninstaller).Path -eq $uninstaller) {

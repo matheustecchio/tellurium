@@ -20,22 +20,8 @@ if (
   !process.env.TELLURIUM_TEST_DESKTOP
 )
   throw Error('Run npm test -- --desktop on the Windows integration checkout')
-function executable() {
-  const override = process.env.TELLURIUM_TEST_INSTALLED_EXE
-  if (!override) return resolve(root, 'desktop/src-tauri/target/release/tellurium-desktop.exe')
-  assert.equal(process.env.GITHUB_ACTIONS, 'true')
-  assert.equal(process.env.RUNNER_ENVIRONMENT, 'github-hosted')
-  const app = realpathSync(override)
-  const installation = dirname(app)
-  const rehearsal = dirname(installation)
-  assert.equal(dirname(rehearsal), realpathSync(process.env.RUNNER_TEMP))
-  assert.match(basename(rehearsal), /^tellurium-nsis-[a-f0-9]{32}$/)
-  assert.equal(basename(installation), 'application')
-  assert.equal(basename(app), 'tellurium-desktop.exe')
-  return app
-}
 async function run() {
-  const app = executable()
+  const app = resolve(root, 'desktop/src-tauri/target/release/tellurium-desktop.exe')
   const user = {
     display_name: 'Test Reader',
     email: randomUUID() + '@example.test',

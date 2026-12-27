@@ -33,12 +33,17 @@ the candidate with an isolated patch-version override and checks each SHA256
 digest. It rejects the candidate with the baseline digest as a negative
 control. The runner installs the baseline for its current user, upgrades in
 the same directory and checks the application, registry entry, Start menu
-target and absence of bundled server binaries. The installed candidate runs
-the real synthetic reader flow with a disposable loopback PostgreSQL cluster.
-The test checks login, reading history, saved state, language, keyboard
-consent, citation permissions and a guest session after a process restart.
-The step uninstalls the fixture and checks removal. No test installer is
-published.
+target and absence of bundled server binaries. The installed candidate starts
+against a guest-only fixture on loopback. The step checks the session request
+and then uninstalls the fixture and verifies removal.
+
+The [local Windows reader check](../tests/README.md#windows-application)
+exercises the release executable with Axum and PostgreSQL. It verifies login,
+reading history, saved state, language, keyboard consent, citation permissions
+and a guest session after a process restart. The first hosted installer
+run verified both installs and removal, and could not attach the WebView2 test
+debugger. The installed startup check exercises the transport directly. Keep
+the full interactive test on the clean signed-package checklist.
 
 Record runner OS, architecture, WebView2 version, commit, Rust and Node
 versions, the baseline and candidate versions and digests, and the workflow

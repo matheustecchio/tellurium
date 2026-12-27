@@ -37,7 +37,7 @@ verify that replay retains citations and reader cursors and advances the Route
 acknowledges the radio story, replays its reports in reverse order, and inserts a
 similar Southbank event while preserving the original cursor, timeline and citations.
 
-## Frozen holdout results
+## Frozen holdout results for v1
 
 Precision and recall compare all eligible report and anchor pairs with the
 expected event. Split counts count distinct expected events represented in
@@ -82,6 +82,46 @@ when investigating a failed write and use a verified prior copy for replay.
 The review path refuses cross-district or conflicting recurring slots, protected
 exact identities and prohibited sources.
 
-The aggregate is a small synthetic benchmark. The current decision is to keep
-the broader matcher in the evaluator pending a larger corpus and evidence rules
-for time corrections. The worker uses its approved source adapters.
+The v1 review kept broader matching in the evaluator pending a larger corpus
+and evidence rules for time corrections. The worker uses its reviewed adapters.
+
+## Event-time evidence in v2
+
+[ADR 0006](adr/0006-temporal-evidence.md) defines how the reviewed adapters
+distinguish event time from publication time. Use `--v2` to select the
+[expanded fixture corpus](../backend/fixtures/event-matching-v2.json).
+The original v1 commands and review journals continue to use v1.
+
+```sh
+cargo run --locked --manifest-path backend/Cargo.toml --bin event_matching -- --v2 evaluate original
+cargo run --locked --manifest-path backend/Cargo.toml --bin event_matching -- --v2 evaluate shuffled
+```
+
+The expanded holdout adds five reports. It covers a later exact clock
+correction, an estimated tide reading, conflicting older coverage, an
+undated report and a recurring hearing in a different district.
+The same selector and reports produce three false material changes under
+the previous time rule and zero with classified event times. Both v1 radio
+estimates and the v2 tide estimate stay in evidence. All labeled material
+revisions reach the intended event. Original and shuffled outputs agree.
+
+| Pair language | Correct pairs | False pairs | Precision | Recall | Merged clusters / split events |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| All | 36 | 0 | 100% | 67.9% | 0 / 5 |
+| English | 14 | 0 | 100% | 82.4% | 0 / 2 |
+| Brazilian Portuguese | 2 | 0 | 100% | 33.3% | 0 / 3 |
+| Cross-language | 20 | 0 | 100% | 66.7% | 0 / 4 |
+
+The regression gates require zero false pairs, zero false or missed material
+revisions and stable output under replay. Five uncertain reports still need
+review. Broader intake requires a larger permitted corpus and at least 90%
+recall in English, Brazilian Portuguese and cross-language evaluation with
+no false joins across districts or recurring slots. The current measurements
+support using the clock rule in reviewed adapters and keeping candidate
+matching offline.
+
+The PostgreSQL regression checks the canonical event clock, source timestamps,
+an unchanged reader cursor after estimated reports and one later clock
+revision with its previous value, new value, status and citation. The
+watermark preserves older coverage as evidence. Verify upgrade behavior
+with the timetable tests before enabling the migration on a retained edition.

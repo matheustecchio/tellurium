@@ -620,6 +620,8 @@ export interface components {
             evidence_id: string;
             /** Format: date-time */
             occurred_at: string;
+            /** @description Previous and new values are event timestamps when true. */
+            time_only?: boolean;
         };
         Evidence: {
             id: string;
@@ -634,6 +636,13 @@ export interface components {
             observation: string | null;
             /** @description Source supplies only a date. Ignore the UTC midnight placeholder. */
             date_only: boolean;
+            /**
+             * Format: date-time
+             * @description The event time stated by this source, separate from publication time.
+             */
+            reported_event_at?: string | null;
+            /** @enum {string} */
+            event_timing?: "scheduled" | "observed" | "estimated" | "date-only" | "corrected" | "undated" | "unrecorded";
         };
         AnalysisRequest: {
             context?: string;

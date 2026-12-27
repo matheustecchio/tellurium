@@ -1,5 +1,6 @@
 use serde::Deserialize;
 use std::collections::BTreeSet;
+use tellurium_backend::ingestion::EventTiming;
 use time::{Duration, OffsetDateTime};
 
 const WINDOW: Duration = Duration::minutes(45);
@@ -44,6 +45,8 @@ pub(super) struct Bulletin {
     pub event: Option<OffsetDateTime>,
     #[serde(default)]
     pub date_only: bool,
+    #[serde(default)]
+    pub event_timing: EventTiming,
     #[serde(with = "time::serde::rfc3339")]
     pub publication: OffsetDateTime,
     pub state: String,
@@ -58,9 +61,19 @@ pub(super) struct Bulletin {
 
 impl Corpus {
     pub fn load() -> Self {
-        let corpus: Self =
-            serde_json::from_str(include_str!("../../../fixtures/event-matching-v1.json"))
-                .expect("embedded matching corpus parses");
+        Self::parse(include_str!("../../../fixtures/event-matching-v1.json"))
+    }
+
+    pub fn temporal() -> Self {
+        Self::parse(include_str!("../../../fixtures/event-matching-v2.json"))
+    }
+
+    pub fn temporal_rules(&self) -> bool {
+        self.version == "tellurium-event-matching-v2"
+    }
+
+    fn parse(fixture: &str) -> Self {
+        let corpus: Self = serde_json::from_str(fixture).expect("embedded matching corpus parses");
         assert_eq!(
             corpus.license,
             "https://github.com/matheustecchio/tellurium/blob/main/LICENSE"

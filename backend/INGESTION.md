@@ -75,6 +75,12 @@ The [wire bulletins](fixtures/follow-ups.json) exercise classification by type a
 The [offline event evaluation](../docs/event-matching.md) compares these
 identity rules with time-bounded bilingual candidates and a local review journal.
 
+The reviewed adapters also classify reported event times. Keep source
+publication dates and per-evidence clock values separate. A later estimated
+or undated observation can add evidence while the story keeps its canonical
+clock. An explicit correction can produce a cited clock revision. See
+[the temporal evidence decision](../docs/adr/0006-temporal-evidence.md).
+
 The small official-shaped samples in `fixtures/` are synthetic test data, not downloaded feeds. Official adapter tests run without external HTTP calls. With the dedicated local PostgreSQL database configured and `CARGO_BUILD_JOBS=2`, run:
 
 ```powershell

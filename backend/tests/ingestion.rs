@@ -4,7 +4,7 @@ use std::time::Duration;
 use tellurium_backend::migrations;
 use tellurium_backend::{
     db,
-    ingestion::{self, Report, WorkerConfig},
+    ingestion::{self, EventTiming, Report, WorkerConfig},
     seed,
 };
 
@@ -33,7 +33,8 @@ fn narrow_official_normalization_and_hostile_inputs() {
     assert!(reports[0].summary_pt.contains("automática"));
     assert!(!reports[0].value_pt.contains('?'));
     assert!(!format!("{:?}", reports[0]).contains("narrative"));
-    assert_ne!(reports[0].event, reports[0].published);
+    assert_ne!(reports[0].event, Some(reports[0].published));
+    assert_eq!(reports[0].event_timing, EventTiming::Estimated);
     let mut feed: serde_json::Value = serde_json::from_slice(usgs).unwrap();
     feed["features"]
         .as_array_mut()
@@ -426,7 +427,8 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         .unwrap(),
         0
     );
-    // A changed event time is material even if the primary value is unchanged.
+    // Estimates, unknown dates and independent observations add evidence.
+    // An explicit correction can then advance the canonical time only once.
     let mut observation = changed(
         template.clone(),
         "event-clock-initial",
@@ -436,12 +438,129 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     ingestion::ingest_reports(&pool, vec![observation.clone()], false)
         .await
         .unwrap();
+    let original_time = observation.event.unwrap();
+    assert_eq!(
+        db::read(&pool, "event-clock", 1, observation.published)
+            .await
+            .unwrap(),
+        Some(true)
+    );
+    let mut estimate = changed(
+        observation.clone(),
+        "event-clock-estimate",
+        "2026-03-19T08:10:00Z",
+    );
+    estimate.event = Some(original_time + time::Duration::minutes(3));
+    estimate.event_timing = EventTiming::Estimated;
+    let mut undated = changed(
+        observation.clone(),
+        "event-clock-undated",
+        "2026-03-19T08:20:00Z",
+    );
+    undated.event = None;
+    undated.event_timing = EventTiming::Undated;
+    let mut independent = changed(
+        observation.clone(),
+        "event-clock-observed",
+        "2026-03-19T08:30:00Z",
+    );
+    independent.event = Some(original_time + time::Duration::minutes(2));
+    independent.event_timing = EventTiming::Observed;
+    ingestion::ingest_reports(
+        &pool,
+        vec![independent, undated, estimate.clone(), estimate],
+        false,
+    )
+    .await
+    .unwrap();
+    let unchanged = db::story_for(&pool, Some("demo"), "event-clock", "en")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(unchanged.summary.revision, 1);
+    assert_eq!(unchanged.summary.event_at, Some(original_time));
+    assert_eq!(unchanged.summary.read_revision, Some(1));
+    assert_eq!(unchanged.summary.unread_count, 0);
+    assert_eq!(unchanged.sources.len(), 4);
+    let approximate = unchanged
+        .sources
+        .iter()
+        .find(|row| row.id == "event-clock-estimate")
+        .unwrap();
+    assert_eq!(approximate.event_timing, "estimated");
+    assert_eq!(
+        approximate.reported_event_at,
+        Some(original_time + time::Duration::minutes(3))
+    );
+    assert_ne!(
+        approximate.reported_event_at,
+        Some(approximate.published_at)
+    );
     observation = changed(observation, "event-clock-corrected", "2026-03-19T09:00:00Z");
-    observation.event += time::Duration::minutes(1);
-    ingestion::ingest_reports(&pool, vec![observation], false)
+    observation.event = Some(original_time + time::Duration::minutes(1));
+    observation.event_timing = EventTiming::Corrected;
+    let mut stale = changed(
+        observation.clone(),
+        "event-clock-stale-correction",
+        "2026-03-19T08:55:00Z",
+    );
+    stale.event = Some(original_time + time::Duration::minutes(10));
+    let (left, right) = tokio::join!(
+        ingestion::ingest_reports(&pool, vec![observation.clone()], false),
+        ingestion::ingest_reports(&pool, vec![observation], false)
+    );
+    assert_eq!(left.unwrap() + right.unwrap(), 1);
+    ingestion::ingest_reports(&pool, vec![stale], false)
         .await
         .unwrap();
-    assert_eq!(revision(&pool, "event-clock").await, 2);
+    let corrected = db::story_for(&pool, Some("demo"), "event-clock", "en")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(corrected.summary.revision, 2);
+    assert_eq!(corrected.summary.read_revision, Some(1));
+    assert_eq!(corrected.summary.unread_count, 1);
+    assert_eq!(corrected.sources.len(), 6);
+    assert!(corrected.timeline[0].time_only);
+    let format = &time::format_description::well_known::Rfc3339;
+    assert_eq!(
+        corrected.timeline[0].previous_value,
+        Some(original_time.format(format).unwrap())
+    );
+    assert_eq!(
+        corrected.timeline[0].new_value,
+        (original_time + time::Duration::minutes(1))
+            .format(format)
+            .unwrap()
+    );
+    assert_eq!(corrected.timeline[0].evidence_id, "event-clock-corrected");
+    // USGS formats the source clock alongside its measurements. A new
+    // automatic estimate alone must not look like a measurement change.
+    sqlx::query("UPDATE sources SET enabled=true WHERE id='usgs'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let mut automatic = ingestion::parse_usgs(include_bytes!("../fixtures/usgs.json"))
+        .unwrap()
+        .remove(0);
+    let first = automatic.clone();
+    automatic.id.push_str("-estimate");
+    automatic.published += time::Duration::minutes(5);
+    let estimated_clock = automatic.event.unwrap() + time::Duration::minutes(1);
+    automatic.event = Some(estimated_clock);
+    let (observations, _) = automatic.value.split_once("; event time ").unwrap();
+    automatic.value = format!(
+        "{observations}; event time {}",
+        estimated_clock.format(format).unwrap()
+    );
+    ingestion::ingest_reports(&pool, vec![automatic, first.clone()], true)
+        .await
+        .unwrap();
+    let seismic = db::story(&pool, &first.story).await.unwrap().unwrap();
+    assert_eq!(seismic.summary.revision, 1);
+    assert!(seismic.summary.event_at.is_none());
+    assert_eq!(seismic.sources.len(), 2);
+    assert_eq!(seismic.sources[1].reported_event_at, Some(estimated_clock));
     // Even approved external data fails without both independent permissions.
     let external = ingestion::parse_ecb(include_bytes!("../fixtures/ecb.xml")).unwrap();
     assert!(ingestion::ingest_reports(&pool, external.clone(), true)

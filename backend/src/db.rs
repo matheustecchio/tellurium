@@ -150,7 +150,7 @@ pub async fn story_for(
                status,
                CASE WHEN $2='pt-BR' THEN COALESCE(previous_value_pt,previous_value) ELSE previous_value END AS previous_value,
                CASE WHEN $2='pt-BR' THEN COALESCE(new_value_pt,new_value) ELSE new_value END AS new_value,
-               evidence_id, occurred_at
+               evidence_id, occurred_at, time_only
         FROM developments WHERE story_id=$1 ORDER BY revision DESC")
         .bind(id)
         .bind(lang)
@@ -158,7 +158,7 @@ pub async fn story_for(
         .await?;
     let sources = sqlx::query_as("
         SELECT id,publisher,CASE WHEN $2='pt-BR' THEN COALESCE(title_pt,title) ELSE title END AS title,
-               url,published_at,attribution,date_only,
+               url,published_at,attribution,date_only,reported_event_at,event_timing,
                CASE WHEN $2='pt-BR' THEN COALESCE(observation_pt,observation) ELSE observation END AS observation
         FROM evidence WHERE story_id=$1 ORDER BY published_at,id")
         .bind(id)

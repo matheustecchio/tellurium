@@ -269,6 +269,9 @@ async fn upgrade_keeps_legacy_cursor_and_nonmaterial_evidence() {
         .observation
         .as_deref()
         .is_some_and(|s| s.contains("às 08:15"))));
+    assert!(snapshot.sources.iter().all(|source| {
+        source.reported_event_at.is_none() && source.event_timing == "unrecorded"
+    }));
     for case in ["duplicate", "change", "change"] {
         ingestion::ingest(pool, seed::bulletin(case).unwrap())
             .await

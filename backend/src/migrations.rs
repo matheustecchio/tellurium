@@ -47,6 +47,11 @@ pub fn migrator() -> Migrator {
             "account lifecycle",
             include_str!("../migrations/0010_account_lifecycle.sql"),
         ),
+        (
+            11,
+            "temporal evidence",
+            include_str!("../migrations/0011_temporal_evidence.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

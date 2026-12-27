@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./mock-api";
+import { storyFixture } from "../src/fixtures";
 for (const width of [320, 768, 1024, 1440]) {
   test(`public newspaper and original subjects at ${width}px`, async ({
     page,
@@ -494,6 +495,54 @@ test("the Portuguese story reflows in forced colors and respects increased text"
   await page.addStyleTag({ content: "html { font-size: 200%; }" });
   expect(await textSize()).toBeCloseTo(original * 2);
   expect(await noHorizontalScroll()).toBe(true);
+});
+
+test("clock corrections and source estimates retain distinct accessible dates", async ({
+  page,
+}) => {
+  await mockApi(page, { signedIn: true });
+  const estimate = {
+    ...storyFixture.sources[2],
+    reported_event_at: "2026-03-17T08:18:00Z",
+    event_timing: "estimated",
+  };
+  await page.route("**/api/v1/stories/route-24?*", (route) =>
+    route.fulfill({
+      json: {
+        ...storyFixture,
+        sources: [storyFixture.sources[0], storyFixture.sources[1], estimate],
+        timeline: [
+          {
+            ...storyFixture.timeline[0],
+            previous_value: "2026-03-17T08:15:00Z",
+            new_value: "2026-03-17T08:35:00Z",
+            time_only: true,
+          },
+          storyFixture.timeline[1],
+        ],
+      },
+    }),
+  );
+  await page.route("**/api/v1/evidence/duplicate?*", (route) =>
+    route.fulfill({ json: estimate }),
+  );
+  await page.goto("/stories/route-24");
+  await expect(page.locator(".changes .value-change .sr-only")).toHaveText(
+    /Previous value .*08:15 UTC\. New value .*08:35 UTC\./,
+  );
+  await page
+    .locator(".story-aside")
+    .getByRole("button", { name: "Northbank Bulletin" })
+    .click();
+  const cited = page.locator(".story-aside .source-detail");
+  const reported = cited.getByText("Estimated event time", { exact: false });
+  await expect(reported).toContainText("08:18 UTC");
+  await expect(
+    cited.locator("time[datetime='2026-03-16T18:30:00Z']"),
+  ).toBeVisible();
+  await expect(
+    cited.locator("time[datetime='2026-03-17T08:18:00Z']"),
+  ).toBeVisible();
 });
 
 test("a science reader can edit a topic-specific suggestion without sending it", async ({

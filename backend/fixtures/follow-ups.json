@@ -1,6 +1,7 @@
 [
   {
     "id": "observatory-field-log",
+    "event_timing": "corrected",
     "source": "northbank-bulletin",
     "subject": " Northbank / NIGHT   OBSERVATORY ",
     "kind": "radio experiment",

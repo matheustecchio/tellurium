@@ -3,8 +3,10 @@ mod adapters;
 mod fixture_wire;
 pub(crate) use fixture_wire::follow_ups;
 mod scheduler;
+mod temporal;
 pub use adapters::{parse_ecb, parse_usgs};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};
+pub use temporal::EventTiming;
 
 use crate::seed::Bulletin;
 use sqlx::{PgPool, Postgres, Transaction};
@@ -27,7 +29,8 @@ pub struct Report {
     pub value_pt: String,
     pub status: String,
     pub published: OffsetDateTime,
-    pub event: OffsetDateTime,
+    pub event: Option<OffsetDateTime>,
+    pub event_timing: EventTiming,
     pub url: String,
     pub synthetic: bool,
 }
@@ -54,6 +57,11 @@ impl Report {
     fn validate(&self) -> Result<(), sqlx::Error> {
         if !identifier(&self.id)
             || !identifier(&self.story)
+            || (self.event_timing == EventTiming::Undated) != self.event.is_none()
+            || (self.event_timing == EventTiming::DateOnly
+                && !self.event.is_some_and(|date| {
+                    date.offset() == time::UtcOffset::UTC && date.time() == time::Time::MIDNIGHT
+                }))
             || !matches!(self.status.as_str(), "confirmed" | "disputed" | "unknown")
             || !matches!(
                 self.topic.as_str(),
@@ -100,6 +108,17 @@ impl Report {
             Err(invalid())
         }
     }
+}
+
+// USGS observations historically include the source's timestamp in the
+// displayed value. Compare its independent measurements separately.
+fn material_value<'a>(source: &str, value: &'a str) -> &'a str {
+    if source == "usgs" {
+        return value
+            .split_once("; event time ")
+            .map_or(value, |(facts, _)| facts);
+    }
+    value
 }
 
 pub async fn ingest(pool: &PgPool, b: Bulletin) -> Result<(), sqlx::Error> {
@@ -179,6 +198,10 @@ async fn apply(
         .bind(&r.story)
         .fetch_optional(&mut **tx)
         .await?;
+        let next_event = r.event_timing.canonical(
+            existing.as_ref().and_then(|current| current.event_at),
+            r.event,
+        );
         if existing.is_none() {
             sqlx::query(
                 "INSERT INTO stories(id, topic, title, title_pt, summary, summary_pt, context,
@@ -194,7 +217,7 @@ async fn apply(
             .bind(&r.summary_pt)
             .bind(&r.context)
             .bind(&r.context_pt)
-            .bind(r.event)
+            .bind(next_event)
             .bind(r.published)
             .bind(&r.value)
             .bind(r.synthetic)
@@ -242,8 +265,9 @@ async fn apply(
         };
         let inserted = sqlx::query(
             "INSERT INTO evidence(id, story_id, source_id, publisher, title, title_pt, url,
-                published_at, attribution, observation, observation_pt, date_only)
-             SELECT $1, $2, id, $3, $4, $5, $6, $7, attribution, $9, $10, id = 'ecb'
+                published_at, attribution, observation, observation_pt, date_only,
+                reported_event_at, event_timing)
+             SELECT $1, $2, id, $3, $4, $5, $6, $7, attribution, $9, $10, id = 'ecb', $11, $12
              FROM sources WHERE id=$8 ON CONFLICT (id) DO NOTHING",
         )
         .bind(&r.id)
@@ -256,6 +280,8 @@ async fn apply(
         .bind(&r.source)
         .bind(&detail)
         .bind(&detail_pt)
+        .bind(r.event)
+        .bind(r.event_timing.label())
         .execute(&mut **tx)
         .await?
         .rows_affected();
@@ -265,27 +291,47 @@ async fn apply(
             return Err(invalid());
         }
         count += inserted;
-        if existing.as_ref().is_none_or(|current| {
-            (current.current_value != r.value
+        let fact_or_status_changed = existing.as_ref().is_some_and(|current| {
+            material_value(&r.source, &current.current_value) != material_value(&r.source, &r.value)
                 || current.status != r.status
-                || current.event_at != Some(r.event))
+        });
+        if existing.as_ref().is_none_or(|current| {
+            (fact_or_status_changed || current.event_at != next_event)
                 && r.published > watermark.unwrap_or(current.updated_at)
         }) {
             let revision = existing.as_ref().map_or(1, |current| current.revision + 1);
-            let previous = existing.as_ref().map(|current| &current.current_value);
-            let previous_pt: Option<String> = sqlx::query_scalar(
-                "SELECT new_value_pt FROM developments WHERE story_id=$1 ORDER BY revision DESC LIMIT
-                1",
-            )
-            .bind(&r.story)
-            .fetch_optional(&mut **tx)
-            .await?
-            .flatten();
+            let time_only = existing.is_some() && !fact_or_status_changed;
+            let (previous, previous_pt, value, value_pt) = if time_only {
+                let format = |time: OffsetDateTime| {
+                    time.format(&time::format_description::well_known::Rfc3339)
+                        .map_err(|_| invalid())
+                };
+                let previous = existing
+                    .as_ref()
+                    .and_then(|current| current.event_at)
+                    .map(format)
+                    .transpose()?;
+                let value = format(next_event.ok_or_else(invalid)?)?;
+                (previous.clone(), previous, value.clone(), value)
+            } else {
+                let previous = existing
+                    .as_ref()
+                    .map(|current| current.current_value.clone());
+                let previous_pt: Option<String> = sqlx::query_scalar(
+                    "SELECT new_value_pt FROM developments WHERE story_id=$1 AND NOT time_only
+                     ORDER BY revision DESC LIMIT 1",
+                )
+                .bind(&r.story)
+                .fetch_optional(&mut **tx)
+                .await?
+                .flatten();
+                (previous, previous_pt, r.value.clone(), r.value_pt.clone())
+            };
             sqlx::query(
                 "INSERT INTO developments(story_id, revision, title, title_pt, detail, detail_pt,
                 status, previous_value, previous_value_pt, new_value, new_value_pt,
-                evidence_id, occurred_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                $9, $10, $11, $12, $13)",
+                evidence_id, occurred_at, time_only) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                $9, $10, $11, $12, $13, $14)",
             )
             .bind(&r.story)
             .bind(revision)
@@ -296,10 +342,11 @@ async fn apply(
             .bind(&r.status)
             .bind(previous)
             .bind(previous_pt)
-            .bind(&r.value)
-            .bind(&r.value_pt)
+            .bind(&value)
+            .bind(&value_pt)
             .bind(&r.id)
             .bind(r.published)
+            .bind(time_only)
             .execute(&mut **tx)
             .await?;
             sqlx::query(
@@ -316,7 +363,7 @@ async fn apply(
             .bind(&r.summary_pt)
             .bind(&r.context)
             .bind(&r.context_pt)
-            .bind(r.event)
+            .bind(next_event)
             .bind(r.published)
             .execute(&mut **tx)
             .await?;

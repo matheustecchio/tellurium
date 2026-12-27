@@ -1,6 +1,6 @@
 //! Normalize fictional follow-up bulletins independently of their headlines.
 //! Only known entities, classifications and source identities can be joined.
-use super::Report;
+use super::{EventTiming, Report};
 use serde::Deserialize;
 use time::OffsetDateTime;
 
@@ -14,6 +14,8 @@ struct Bulletin {
     status: String,
     #[serde(with = "time::serde::rfc3339")]
     event: OffsetDateTime,
+    #[serde(default)]
+    event_timing: EventTiming,
     #[serde(with = "time::serde::rfc3339")]
     published: OffsetDateTime,
     title: [String; 2],
@@ -69,7 +71,8 @@ fn accept(item: Bulletin, known: &[Report]) -> Option<Report> {
         value,
         value_pt,
         published: item.published,
-        event: item.event,
+        event: Some(item.event),
+        event_timing: item.event_timing,
         status: item.status,
         source: item.source,
         publisher: publisher.into(),

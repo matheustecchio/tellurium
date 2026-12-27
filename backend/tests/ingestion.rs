@@ -3,6 +3,7 @@ use sqlx::PgPool;
 use std::time::Duration;
 use tellurium_backend::migrations;
 use tellurium_backend::{
+    db,
     ingestion::{self, Report, WorkerConfig},
     seed,
 };
@@ -225,6 +226,17 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
             .await
             .unwrap();
     assert_eq!(evidence, 6);
+    let acknowledged_at = time::macros::datetime!(2026-03-19 07:00 UTC);
+    assert_eq!(
+        db::read(&pool, "night-observatory", 4, acknowledged_at)
+            .await
+            .unwrap(),
+        Some(true)
+    );
+    let read_radio = || db::story_for(&pool, Some("demo"), "night-observatory", "pt-BR");
+    let radio = read_radio().await.unwrap().unwrap();
+    assert_eq!(radio.summary.read_revision, Some(4));
+    assert_eq!(radio.timeline[0].evidence_id, "observatory-field-log");
     let fast_interval: bool = sqlx::query_scalar(
         "SELECT bool_and(next_attempt_at > clock_timestamp()+interval '45 seconds'
          AND next_attempt_at <= clock_timestamp()+interval '60 seconds')
@@ -283,6 +295,30 @@ async fn postgres_pipeline_policy_replay_concurrency_and_health() {
         .await
         .unwrap(),
         0
+    );
+    let mut reordered = seed::reports();
+    reordered.reverse();
+    let report = reordered
+        .iter()
+        .find(|report| report.id == "observatory-confirmation")
+        .unwrap()
+        .clone();
+    let mut separate = changed(report, "south-observatory-log", "2026-03-18T20:45:00Z");
+    separate.story = "south-observatory".into();
+    separate.title = "An independent signal in the Southbank district".into();
+    separate.title_pt = "Um sinal independente no Bairro Sul".into();
+    reordered.insert(0, separate);
+    assert_eq!(
+        ingestion::ingest_reports(&pool, reordered, false)
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(revision(&pool, "south-observatory").await, 1);
+    assert_eq!(
+        serde_json::to_value(read_radio().await.unwrap().unwrap()).unwrap(),
+        serde_json::to_value(radio).unwrap(),
+        "replay and a similar separate event must preserve the reader cursor and source list"
     );
     // Force a persistence failure inside a report savepoint, without HTTP.
     // A bad early report must not starve a different event from the same feed.

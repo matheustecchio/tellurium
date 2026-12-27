@@ -18,13 +18,19 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     heartbeat(&config).await?;
     let pool = db::connect(&std::env::var("DATABASE_URL")?).await?;
     loop {
-        cycle(&pool, &config).await?;
+        let finished = tokio::select! {
+            result = cycle(&pool, &config) => { result?; true }
+            signal = tokio::signal::ctrl_c(), if args.is_empty() => { signal?; false }
+        };
+        if !finished {
+            break;
+        }
         heartbeat(&config).await?;
         if !args.is_empty() {
             break;
         }
         tokio::select! {
-            _ = tokio::time::sleep(config.interval) => {},
+            _ = tokio::time::sleep(std::time::Duration::from_secs(15)) => {},
             result = tokio::signal::ctrl_c() => { result?; break; },
         }
     }

@@ -195,13 +195,45 @@ async fn analyze_with(
     )
     .await?;
     budget::reserve_external(pool, reader.ok_or(ProviderError::Disabled)?).await?;
-    OpenAiCompatible {
+    let gate = dispatch_guard(pool, story).await?;
+    let result = OpenAiCompatible {
         config,
         model: &settings.model,
         key: &key,
     }
     .interpret(story, request, lang)
-    .await
+    .await;
+    gate.rollback().await?;
+    result
+}
+
+async fn dispatch_guard<'a>(
+    pool: &'a PgPool,
+    story: &Story,
+) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, ProviderError> {
+    let mut tx = pool.begin().await?;
+    // The operator uses the exclusive form before applying restrictions.
+    // Hold this lock through the bounded exchange to serialize committed
+    // rights changes and dispatches, including requests queued on this lock.
+    sqlx::query("SELECT pg_advisory_xact_lock_shared(24002)")
+        .execute(&mut *tx)
+        .await?;
+    let current: Option<(i32, bool, i64)> = sqlx::query_as(
+        "SELECT revision,ai_allowed,(SELECT count(*) FROM evidence e WHERE e.story_id=s.id)
+         FROM visible_stories s WHERE s.id=$1",
+    )
+    .bind(&story.summary.id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    match current {
+        Some((revision, true, count))
+            if revision == story.summary.revision && count == story.sources.len() as i64 =>
+        {
+            Ok(tx)
+        }
+        None | Some((_, false, _)) => Err(ProviderError::Policy),
+        _ => Err(ProviderError::Conflict),
+    }
 }
 fn validate(story: &Story, request: &AnalysisRequest, lang: &str) -> Result<(), ProviderError> {
     if !matches!(lang, "en" | "pt-BR")

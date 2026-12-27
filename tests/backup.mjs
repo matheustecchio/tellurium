@@ -127,6 +127,7 @@ async function main() {
   await database(control, async (client) => {
     await client.query('CREATE DATABASE "' + name + '" TEMPLATE template0 ALLOW_CONNECTIONS false')
     await client.query('REVOKE ALL ON DATABASE "' + name + '" FROM PUBLIC')
+    await client.query('ALTER DATABASE "' + name + "\" SET tellurium.rights_quarantine = 'on'")
     await client.query('ALTER DATABASE "' + name + '" ALLOW_CONNECTIONS true')
   })
   tool(

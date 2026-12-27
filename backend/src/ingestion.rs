@@ -133,19 +133,23 @@ async fn apply(
     let mut count = 0;
     for r in reports {
         r.validate()?;
-        let policy: Option<(String, bool, bool, bool, String)> = sqlx::query_as(
-            "SELECT review_status, enabled, allow_storage, allow_display, kind FROM sources WHERE
-                id=$1 AND reviewed_at IS NOT NULL AND license_url IS NOT NULL FOR
-                SHARE",
+        let retired: bool =
+            sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM retired_stories WHERE story_id=$1)")
+                .bind(&r.story)
+                .fetch_one(&mut **tx)
+                .await?;
+        if retired {
+            continue;
+        }
+        let policy: Option<(bool, String)> = sqlx::query_as(
+            "SELECT s.enabled AND p.display,s.kind FROM sources s
+             JOIN source_permissions p ON p.id=s.id WHERE s.id=$1 FOR SHARE OF s",
         )
         .bind(&r.source)
         .fetch_optional(&mut **tx)
         .await?;
-        if !policy.is_some_and(|(review, enabled, storage, display, kind)| {
-            review == "approved"
-                && enabled
-                && storage
-                && display
+        if !policy.is_some_and(|(allowed, kind)| {
+            allowed
                 && ((r.synthetic && kind == "fixture")
                     || (!r.synthetic && kind == "official" && live))
         }) {

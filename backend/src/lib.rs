@@ -4,6 +4,7 @@ pub mod db;
 pub mod dto;
 pub mod ingestion;
 pub mod migrations;
+pub mod rights;
 pub mod seed;
 
 #[cfg(test)]

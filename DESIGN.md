@@ -28,6 +28,7 @@ Use the brand teal #0D9488 for the optical details of the satellite. The deeper 
 
 - Self-host Manrope Latin at weights 700 and 800 through Fontsource. The wordmark is 42 px on desktop. Headlines scale from 28 to 52 px. Check the longer Brazilian Portuguese labels before reducing type.
 - Use Segoe UI with system-ui and sans-serif fallbacks for reading and controls. The desktop lead deck is 19 px. Article paragraphs are 17 px with 1.65 line height.
+- Set type in relative units and allow navigation and reader controls to wrap when text size increases. Let the system highlight color define focus in forced colors.
 - Prefer 4 px increments for spacing, especially 8, 12, 16, 24, 32, 48 and 64 px. The centered page is at most 1376 px including gutters. Gutters step from 56 to 36, 20 and 14 px at 1160, 680 and 370 px.
 - Stack recent developments below the lead at 960 px. Collapse the navigation to a menu at 820 px and leave Search accessible. Check 320, 768, 1024 and 1440 px, keyboard focus, zoom and text resizing.
 
@@ -37,10 +38,10 @@ Use the brand teal #0D9488 for the optical details of the satellite. The deeper 
 | --- | --- |
 | Masthead and navigation | The satellite is decorative beside a named home link. Show the language and account controls. Use a skip link and an underline on the active destination. |
 | Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. |
-| Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Distinguish first visit, no change and new developments in words. |
+| Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Name previous and new values in reading order. Distinguish first visit, no change and new developments in words. |
 | Timeline and sources | Keep the announcement, scheduled event and publication labels distinct. Display the original precision of each date. Provide a usable citation link or a fictional bulletin with expandable details. |
 | Analysis and settings | Separate reporting, background, uncertainty and generated interpretation. Show the destination, context and consent before each request. Never prefill a saved API key. |
-| Feedback | Give empty, loading, failure and offline states their own messages. Keep private content out of the offline shell. |
+| Feedback | Give empty, loading, failure and offline states their own messages. Use stable status regions for source and interpretation completion. Keep focus at the triggering control and private content out of the offline shell. |
 
 Reuse [shared controls](frontend/src/UI.tsx), [icons](frontend/src/Icon.tsx), [time formatting](frontend/src/Timestamp.tsx) and [localized copy](frontend/src/i18n.ts). Keep a visible 3 px keyboard focus outline, generous tap targets and reduced-motion support. Avoid color-only status indicators.
 

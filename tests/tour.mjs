@@ -60,7 +60,7 @@ export async function tour({ runFixture, runWorker, automatic, portuguese }) {
 
     await page.goto(route)
     const change = page.locator('.changes')
-    await expect(change.locator('.value-change')).toHaveText('08:15 → 08:35')
+    await expect(change.locator('.value-change [aria-hidden]')).toHaveText('08:15 → 08:35')
     await change.locator('.citation button').click()
     await expect(change.locator('.source-detail')).toContainText('Harbour Transit')
     await pause(

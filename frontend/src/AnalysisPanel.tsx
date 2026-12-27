@@ -76,7 +76,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
         selected.endpoint &&
         externalHref(selected.endpoint)));
   async function analyze() {
-    if (!selected || !consent || !eligible || pending) return;
+    if (!selected || !consent || !eligible || pending || stale) return;
     // Each authorization is good for one request, including a failed attempt.
     const approvedContext = context.trim();
     setPending(true);
@@ -148,7 +148,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
             </div>
             <div>
               <dt>{t("destination")}</dt>
-              <dd>
+              <dd id="analysis-destination">
                 {external
                   ? (selected.endpoint ?? t("destinationDisabled"))
                   : t("localDestination")}
@@ -209,6 +209,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
               type="checkbox"
               checked={consent}
               disabled={pending || !eligible || stale}
+              aria-describedby="analysis-destination"
               onChange={(event) => {
                 setConsent(event.target.checked);
                 setResult(undefined);
@@ -220,7 +221,8 @@ export function AnalysisPanel({ story }: { story: Story }) {
           <button
             className="primary"
             data-action="request-analysis"
-            disabled={!consent || pending || !eligible || stale}
+            aria-disabled={!consent || pending || !eligible || stale}
+            aria-describedby="analysis-destination"
             onClick={() => void analyze()}
           >
             {t(pending ? "preparing" : "requestAnalysis")}
@@ -231,8 +233,11 @@ export function AnalysisPanel({ story }: { story: Story }) {
               {stale && <a href={window.location.pathname}>{t("retry")}</a>}
             </p>
           )}
+          <p className="sr-only" role="status">
+            {pending ? t("preparing") : result ? t("analysisReady") : ""}
+          </p>
           {result && (
-            <div className="analysis-result" role="status">
+            <div className="analysis-result">
               <p className="eyebrow">
                 {t("generated")} · {result.provider} / {result.model}
               </p>

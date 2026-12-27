@@ -34,3 +34,6 @@ The initial [hosted workflow](https://github.com/matheustecchio/tellurium/action
 Browser installability checks do not cover every physical device or a complete assistive technology review. The NSIS package has no distribution certificate and was neither installed nor published. The compatible provider was exercised against a local mock. A valid citation identifier does not establish semantic accuracy of generated text. No external model request, public deployment or load certification was performed.
 
 See [the roadmap](https://github.com/matheustecchio/tellurium/issues/10) for release gates, future work and acceptance criteria. The [delivery sequence](integration.md#review-order) records the dependencies between reviews.
+
+For keyboard, reflow and assistive-technology status, see
+[assistive reading verification](assistive-reading.md).

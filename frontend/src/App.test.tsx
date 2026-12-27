@@ -119,7 +119,7 @@ describe("public reporting and reader isolation", () => {
     ).toBe(false);
     expect(
       screen.getByRole("button", { name: "Request analysis" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
   });
   it("shows all original subjects in public browsing and never writes a read on the feed", async () => {
     guest = true;
@@ -245,7 +245,7 @@ describe("informed analysis", () => {
     await userEvent.click(screen.getByRole("button", { name: "Commuter" }));
     expect(
       screen.getByRole("button", { name: "Request analysis" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(
       screen.getByRole("button", { name: "Request analysis" }),
@@ -261,7 +261,7 @@ describe("informed analysis", () => {
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     expect(
       screen.getByRole("button", { name: "Request analysis" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByRole("textbox", { name: "Your context (optional)" }),
     ).toHaveValue("");
@@ -345,7 +345,7 @@ describe("informed analysis", () => {
     await screen.findByRole("alert");
     expect(
       screen.getByRole("button", { name: "Request analysis" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(
       screen.getByRole("textbox", { name: "Your context (optional)" }),
     ).toHaveValue("");

@@ -281,7 +281,10 @@ const en = {
   install: "Install Tellurium",
   installHint: "Install from your browser menu to keep the reader close.",
   close: "Close",
-  changeTo: "changed to",
+  beforeAfterValues: "Previous value {previous}. New value {value}.",
+  reportedValue: "Reported value {value}.",
+  sourceReady: "Source details from {publisher} are available.",
+  analysisReady: "Interpretation ready. Sending again requires new consent.",
   accountDescription:
     "Your account uses a secure session cookie. Account information is never stored in browser storage.",
   anonymousPrefs:
@@ -585,7 +588,10 @@ const pt: Record<keyof typeof en, string> = {
   install: "Instalar Tellurium",
   installHint: "Instale pelo menu do navegador para ter o leitor sempre à mão.",
   close: "Fechar",
-  changeTo: "mudou para",
+  beforeAfterValues: "Valor anterior {previous}. Novo valor {value}.",
+  reportedValue: "Valor informado {value}.",
+  sourceReady: "Detalhes da fonte {publisher} disponíveis.",
+  analysisReady: "Interpretação pronta. Um novo envio exige nova autorização.",
   accountDescription:
     "Sua conta usa um cookie de sessão seguro. Os dados da conta nunca são salvos no armazenamento do navegador.",
   anonymousPrefs:

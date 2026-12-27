@@ -425,13 +425,63 @@ test("returning readers keep the change in view while the next visit starts caug
   await expect(page.locator("[data-story-id]")).toHaveCount(1);
   await page.locator('[data-story-id="route-24"] h2 a').click();
   await expect(page.locator(".read-status")).toContainText("Reading saved");
-  await expect(page.locator(".changes .value-change")).toHaveText(
+  await expect(page.locator(".changes .value-change [aria-hidden]")).toHaveText(
     "08:15 → 08:35",
   );
+  await expect(page.locator(".changes .value-change .sr-only")).toHaveText(
+    "Previous value 08:15. New value 08:35.",
+  );
+  const disclosure = page.locator(".changes .citation button");
+  await disclosure.focus();
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".changes .citation [role=status]")).toHaveText(
+    "Source details from Harbour Transit are available.",
+  );
+  await expect(disclosure).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
   await page.goto("/updates");
   await expect(page.getByText(/You're caught up/)).toBeVisible();
   await expect(page.locator("[data-story-id]")).toHaveCount(0);
   expect(state.errors).toEqual([]);
+});
+
+test("the Portuguese story reflows in forced colors and respects increased text", async ({
+  page,
+}) => {
+  await mockApi(page, { signedIn: true, locale: "pt-BR" });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.emulateMedia({
+    forcedColors: "active",
+    reducedMotion: "reduce",
+    colorScheme: "dark",
+  });
+  await page.goto("/stories/route-24");
+  await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
+  await expect(page.locator(".changes .value-change .sr-only")).toHaveText(
+    "Valor anterior 08:15. Novo valor 08:35.",
+  );
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: /Pular para o conteúdo/ });
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+  const noHorizontalScroll = () =>
+    page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  expect(await noHorizontalScroll()).toBe(true);
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  const readStatus = page.locator(".read-status");
+  const textSize = () =>
+    readStatus.evaluate((element) =>
+      parseFloat(getComputedStyle(element).fontSize),
+    );
+  const original = await textSize();
+  await page.addStyleTag({ content: "html { font-size: 200%; }" });
+  expect(await textSize()).toBeCloseTo(original * 2);
+  expect(await noHorizontalScroll()).toBe(true);
 });
 
 test("a science reader can edit a topic-specific suggestion without sending it", async ({

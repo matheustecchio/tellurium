@@ -670,6 +670,7 @@ components:
         new_value: { type: string }
         evidence_id: { type: string }
         occurred_at: { type: string, format: date-time }
+        time_only: { type: boolean, description: Previous and new values are event timestamps when true. }
     Evidence:
       type: object
       required: [id, publisher, title, url, published_at, attribution, observation, date_only]
@@ -682,6 +683,8 @@ components:
         attribution: { type: string }
         observation: { type: string, nullable: true, description: Brief permitted factual synthesis for this individual report. }
         date_only: { type: boolean, description: Source supplies only a date. Ignore the UTC midnight placeholder. }
+        reported_event_at: { type: string, format: date-time, nullable: true, description: 'The event time stated by this source, separate from publication time.' }
+        event_timing: { type: string, enum: [scheduled, observed, estimated, date-only, corrected, undated, unrecorded] }
     AnalysisRequest:
       type: object
       additionalProperties: false

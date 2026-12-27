@@ -55,6 +55,8 @@ struct Comparison<'a> {
 pub(super) struct Evaluation<'a> {
     legacy: Comparison<'a>,
     candidate: Comparison<'a>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    candidate_without_timing: Option<Comparison<'a>>,
     review_queue: BTreeMap<&'a str, Vec<&'a str>>,
     excluded_sources: usize,
     attached_stories: BTreeMap<&'a str, &'a str>,
@@ -114,24 +116,38 @@ fn changes<'a>(
     anchors: &[&'a Bulletin],
     reports: &[&'a Bulletin],
     assigned: &BTreeMap<&'a str, &'a str>,
+    temporal_rules: bool,
 ) -> (Vec<&'a str>, Vec<&'a str>) {
     let mut current: BTreeMap<_, _> = anchors
         .iter()
-        .map(|a| (a.id.as_str(), (*a, a.publication)))
+        .map(|a| {
+            let clock = if temporal_rules {
+                a.event_timing.canonical(None, a.event)
+            } else {
+                a.event
+            };
+            (a.id.as_str(), (*a, a.publication, clock))
+        })
         .collect();
     let mut false_updates = Vec::new();
     let mut missed_updates = Vec::new();
     for report in reports {
         let parent = assigned[report.id.as_str()];
         let mut advanced = false;
-        if let Some((latest, watermark)) = current.get_mut(parent) {
+        if let Some((latest, watermark, clock)) = current.get_mut(parent) {
             if report.publication > *watermark {
-                if model::precise_time(report).is_some()
+                let next_clock = if temporal_rules {
+                    report.event_timing.canonical(*clock, report.event)
+                } else {
+                    report.event
+                };
+                if (temporal_rules || model::precise_time(report).is_some())
                     && (latest.state != report.state
                         || latest.status != report.status
-                        || latest.event != report.event)
+                        || *clock != next_clock)
                 {
                     *latest = report;
+                    *clock = next_clock;
                     advanced = true;
                 }
                 *watermark = report.publication;
@@ -202,9 +218,9 @@ pub(super) fn evaluate<'a>(corpus: &Corpus, cases: &'a Cases, review: &[Entry]) 
         selected.insert(id, target);
     }
     let members: Vec<_> = anchors.iter().chain(&reports).copied().collect();
-    let compare = |assigned| {
+    let compare = |assigned, temporal_rules| {
         let (false_material_updates, missed_material_updates) =
-            changes(&anchors, &reports, assigned);
+            changes(&anchors, &reports, assigned, temporal_rules);
         Comparison {
             pairs: pair_counts(&members, assigned),
             false_material_updates,
@@ -212,8 +228,9 @@ pub(super) fn evaluate<'a>(corpus: &Corpus, cases: &'a Cases, review: &[Entry]) 
         }
     };
     Evaluation {
-        legacy: compare(&legacy),
-        candidate: compare(&selected),
+        legacy: compare(&legacy, false),
+        candidate: compare(&selected, corpus.temporal_rules()),
+        candidate_without_timing: corpus.temporal_rules().then(|| compare(&selected, false)),
         review_queue,
         excluded_sources,
         attached_stories: selected,

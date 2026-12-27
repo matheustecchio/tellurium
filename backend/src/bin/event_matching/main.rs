@@ -18,7 +18,11 @@ fn main() -> ExitCode {
 }
 
 fn run(args: &[String]) -> Result<(), &'static str> {
-    let corpus = Corpus::load();
+    let (corpus, args) = if args.first().is_some_and(|value| value == "--v2") {
+        (Corpus::temporal(), &args[1..])
+    } else {
+        (Corpus::load(), args)
+    };
     let args: Vec<_> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["evaluate", order] | ["evaluate", order, _] => {
@@ -48,7 +52,7 @@ fn run(args: &[String]) -> Result<(), &'static str> {
             )?;
             println!("Recorded fixture review {serial}");
         }
-        _ => return Err("usage: event_matching evaluate original|shuffled [journal], or event_matching review journal join|split|reset report anchor"),
+        _ => return Err("usage: event_matching [--v2] evaluate original|shuffled [journal], or event_matching [--v2] review journal join|split|reset report anchor"),
     }
     Ok(())
 }

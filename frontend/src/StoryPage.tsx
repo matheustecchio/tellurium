@@ -78,8 +78,13 @@ export function StoryContent({ story }: { story: Story }) {
                 <div key={item.revision}>
                   <h3>{item.title}</h3>
                   <ValueChange
-                    previous={item.previous_value ?? t("notEstablished")}
+                    previous={
+                      item.time_only
+                        ? item.previous_value
+                        : (item.previous_value ?? t("notEstablished"))
+                    }
                     value={item.new_value}
+                    timeOnly={item.time_only}
                   />
                   <Citation id={item.evidence_id} />
                 </div>

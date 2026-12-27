@@ -1,5 +1,5 @@
 //! Narrow official adapters: only authorized structured observations become synthesis.
-use super::Report;
+use super::{EventTiming, Report};
 use quick_xml::{events::Event, Reader};
 use serde_json::Value;
 use std::time::Duration;
@@ -159,7 +159,9 @@ pub fn parse_usgs(body: &[u8]) -> Result<Vec<Report>, &'static str> {
             summary_pt: format!("O USGS informa {observation_pt}. Estado da observação: {}. As medições podem mudar; danos e impactos são desconhecidos.", if status == "confirmed" { "revisada" } else { "automática" }),
             context: "Structured USGS-origin observations only. Event time is the earthquake time; publication time is the source update. This is not an emergency notification service. Reviewed measurements do not confirm impacts.".into(),
             context_pt: "Somente observações estruturadas de origem USGS. O horário do evento corresponde ao terremoto; a publicação corresponde à atualização da fonte. Este serviço não emite alertas de emergência. Medições revisadas não confirmam impactos.".into(),
-            value: observation.clone(), value_pt: observation_pt, status: status.into(), published, event, url, synthetic: false,
+            value: observation.clone(), value_pt: observation_pt, status: status.into(), published,
+            event: Some(event), event_timing: if status == "confirmed" { EventTiming::Corrected } else { EventTiming::Estimated },
+            url, synthetic: false,
         });
     }
     Ok(reports)
@@ -276,6 +278,7 @@ pub fn parse_ecb(body: &[u8]) -> Result<Vec<Report>, &'static str> {
         summary_pt: format!("Valor de referência do BCE em {date}: EUR 1 = USD {rate}. Disponível gratuitamente em ecb.europa.eu; apenas informativo, não é uma taxa de transação."),
         context: "Exact unmodified daily USD reference value from the European Central Bank. Source supplies a date, not an intraday publication timestamp; midnight UTC represents that date only. No market forecast is inferred.".into(),
         context_pt: "Valor diário de referência USD do Banco Central Europeu, exato e sem alteração. A fonte fornece uma data, sem horário de publicação; meia-noite UTC representa apenas essa data. Não implica previsão de mercado.".into(),
-        value: rate.clone(), value_pt: rate, status: "confirmed".into(), published: event, event, url: ECB_PAGE.into(), synthetic: false,
+        value: rate.clone(), value_pt: rate, status: "confirmed".into(), published: event, event: Some(event),
+        event_timing: EventTiming::DateOnly, url: ECB_PAGE.into(), synthetic: false,
     }])
 }

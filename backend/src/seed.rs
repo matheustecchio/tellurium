@@ -1,3 +1,5 @@
+use crate::ingestion::EventTiming;
+
 pub struct Bulletin {
     pub id: &'static str,
     pub source: &'static str,
@@ -58,7 +60,8 @@ pub(crate) fn report(b: Bulletin) -> Result<crate::ingestion::Report, sqlx::Erro
         summary: format!("Departure at {}", b.value), summary_pt: format!("Partida às {}", b.value),
         context: "Fictional Route 24 journey from Harbour Square to Northbank on 2026-03-17. Arrival time is unknown.".into(),
         context_pt: "Viagem fictícia da linha 24 de Harbour Square a Northbank em 17/03/2026. O horário de chegada é desconhecido.".into(),
-        value: b.value.into(), value_pt: b.value.into(), status: "confirmed".into(), published, event,
+        value: b.value.into(), value_pt: b.value.into(), status: "confirmed".into(), published,
+        event: Some(event), event_timing: if b.id == "route-24-change" { EventTiming::Corrected } else { EventTiming::Scheduled },
         url: format!("/api/v1/evidence/{}", b.id), synthetic: true,
     })
 }
@@ -128,7 +131,8 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
                 value_pt: value_pt.into(),
                 status: status.into(),
                 published,
-                event: time::macros::datetime!(2026-03-18 07:30 UTC),
+                event: Some(time::macros::datetime!(2026-03-18 07:30 UTC)),
+                event_timing: EventTiming::Observed,
                 url: format!("/api/v1/evidence/{id}"),
                 synthetic: true,
             });

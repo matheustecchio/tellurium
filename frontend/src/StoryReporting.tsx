@@ -3,6 +3,7 @@ import { api, type Story, type Evidence } from "./api";
 import { useReader } from "./ReaderContext";
 import { ExternalLink } from "./UI";
 import { Timestamp } from "./Timestamp";
+import { formatDate } from "./i18n";
 export function ReadNotice({ story }: { story: Story }) {
   const { user, t } = useReader();
   const [state, setState] = useState<"saving" | "saved" | "failed">("saving");
@@ -105,6 +106,23 @@ export function Citation({ id, label }: { id: string; label?: string }) {
                   dateOnly={source.date_only}
                 />
               </small>
+              {source.reported_event_at && (
+                <p className="meta">
+                  {t(
+                    source.event_timing === "estimated"
+                      ? "estimatedEventTime"
+                      : source.event_timing === "corrected"
+                        ? "correctedEventTime"
+                        : source.event_timing === "scheduled"
+                          ? "scheduledEventTime"
+                          : "reportedEventTime",
+                  )}{" "}
+                  <Timestamp
+                    value={source.reported_event_at}
+                    dateOnly={source.event_timing === "date-only"}
+                  />
+                </p>
+              )}
               <p className="meta">
                 {t("localEvidence")} · {source.id}
               </p>
@@ -123,25 +141,31 @@ export function Citation({ id, label }: { id: string; label?: string }) {
 export function ValueChange({
   previous,
   value,
+  timeOnly = false,
 }: {
   previous: string | null;
   value: string;
+  timeOnly?: boolean;
 }) {
-  const { t } = useReader();
+  const { t, locale } = useReader();
+  const label = (text: string) =>
+    timeOnly ? `${formatDate(text, locale)} UTC` : text;
+  const prior = previous === null ? null : label(previous);
+  const next = label(value);
   return (
     <p className="value-change">
       <span className="sr-only">
-        {previous === null
-          ? t("reportedValue", { value })
-          : t("beforeAfterValues", { previous, value })}
+        {prior === null
+          ? t("reportedValue", { value: next })
+          : t("beforeAfterValues", { previous: prior, value: next })}
       </span>
       <span aria-hidden="true">
-        {previous !== null && (
+        {prior !== null && (
           <>
-            <span className="old-value">{previous}</span> →{" "}
+            <span className="old-value">{prior}</span> →{" "}
           </>
         )}
-        <strong>{value}</strong>
+        <strong>{next}</strong>
       </span>
     </p>
   );
@@ -173,6 +197,7 @@ export function Timeline({ story }: { story: Story }) {
             <ValueChange
               previous={item.previous_value}
               value={item.new_value}
+              timeOnly={item.time_only}
             />
             <Citation
               id={item.evidence_id}

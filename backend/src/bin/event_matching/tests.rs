@@ -8,6 +8,46 @@ fn summary(corpus: &Corpus, history: &[review::Entry]) -> Value {
 }
 
 #[test]
+fn temporal_evidence_prevents_false_updates_on_the_expanded_holdout() {
+    let corpus = Corpus::temporal();
+    let evaluation = evaluation::evaluate(&corpus, &corpus.holdout, &[]);
+    assert_eq!(
+        evaluation,
+        evaluation::evaluate(&corpus, &shuffled(&corpus.holdout), &[])
+    );
+    let measured = summary(&corpus, &[]);
+    for estimate in [
+        "radio-minute-estimate",
+        "radio-third-repeat",
+        "tide-early-estimate",
+    ] {
+        assert!(
+            measured["candidate_without_timing"]["false_material_updates"]
+                .as_array()
+                .unwrap()
+                .contains(&Value::from(estimate))
+        );
+    }
+    assert_eq!(
+        measured["candidate"]["false_material_updates"],
+        Value::Array(Vec::new())
+    );
+    assert_eq!(
+        measured["candidate"]["missed_material_updates"],
+        Value::Array(Vec::new())
+    );
+    assert_eq!(measured["candidate"]["pairs"]["all"]["false_pairs"], 0);
+    assert_eq!(
+        measured["attached_stories"]["hearing-other-district"],
+        "hearing-other-district"
+    );
+    assert_eq!(
+        measured["attached_stories"]["tide-reviewed-time"],
+        "tide-morning"
+    );
+}
+
+#[test]
 fn offline_holdout_preserves_exact_id_rights_and_occurrences() {
     let corpus = Corpus::load();
     let run = evaluation::evaluate(&corpus, &corpus.holdout, &[]);

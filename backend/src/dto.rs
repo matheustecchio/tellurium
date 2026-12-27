@@ -35,6 +35,10 @@ pub struct Evidence {
     pub observation: Option<String>,
     #[serde(default)]
     pub date_only: bool,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub reported_event_at: Option<OffsetDateTime>,
+    #[serde(default)]
+    pub event_timing: String,
 }
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct Development {
@@ -45,6 +49,8 @@ pub struct Development {
     pub previous_value: Option<String>,
     pub new_value: String,
     pub evidence_id: String,
+    #[serde(default)]
+    pub time_only: bool,
     #[serde(with = "time::serde::rfc3339")]
     pub occurred_at: OffsetDateTime,
 }

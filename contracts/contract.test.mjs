@@ -41,3 +41,15 @@ test('credentials are write-only and the session can represent a guest', () => {
     assert.ok(parameters.some(p => p.required && p.name === 'X-Tellurium-Client'), operationId)
   }
 })
+
+test('evidence can distinguish an estimated event clock from publication', () => {
+  const legacy = {
+    id: 'a', publisher: 'Transit', title: 'Estimated clock', url: '/api/v1/evidence/a',
+    published_at: '2026-03-16T19:00:00Z', attribution: 'Fiction', date_only: false, observation: null
+  }
+  checkResponse('getEvidence', 200, legacy)
+  const estimate = { ...legacy, reported_event_at: '2026-03-17T08:18:00Z', event_timing: 'estimated' }
+  checkResponse('getEvidence', 200, estimate)
+  assert.throws(() => checkResponse('getEvidence', 200, { ...estimate, event_timing: 'certain' }))
+  assert.throws(() => checkResponse('getEvidence', 200, { ...estimate, reported_event_at: 'tomorrow' }))
+})

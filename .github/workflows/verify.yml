@@ -107,6 +107,13 @@ jobs:
         run: node tests/compose-smoke.mjs
       - name: Worker independence and private state across a server restart
         run: node tests/compose-restart.mjs
+      - name: Install Chromium for private HTTPS rehearsal
+        run: |
+          npm ci --prefix tests
+          cd tests
+          npx playwright install --with-deps chromium
+      - name: Private HTTPS, fault injection and quarantined restore
+        run: npm run test:private --prefix tests
       - name: Remove only this disposable Compose project
         if: always()
         run: docker compose down --volumes --remove-orphans
@@ -141,6 +148,8 @@ jobs:
           cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cargo test --locked --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node ../tests/desktop-https.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run tauri -- build --bundles nsis -- --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

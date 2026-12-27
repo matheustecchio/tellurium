@@ -79,6 +79,9 @@ Both run in CI. Follow the [timetable guide](timetable.md) to try the same stage
 
 ## Dedicated Compose installation and smoke
 
+Use the [private release rehearsal](private-release.md) for the disposable
+HTTPS topology, incident checks and release decision criteria.
+
 Use a Linux Docker Engine with a current Compose plugin. Use a new private checkout and a
 dedicated Compose project so its generated credentials and volume cannot collide
 with an existing installation. Run these commands from that checkout.

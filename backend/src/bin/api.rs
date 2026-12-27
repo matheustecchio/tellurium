@@ -1,4 +1,4 @@
-use tellurium_backend::{api, db};
+use tellurium_backend::{api, db, ops};
 #[tokio::main]
 async fn main() {
     if run().await.is_err() {
@@ -26,10 +26,26 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into()),
     )
     .await?;
+    let operator = match std::env::var("OPS_BIND_ADDR") {
+        Ok(value) if !value.is_empty() => {
+            let socket = tokio::net::TcpListener::bind(ops::loopback_address(&value)?).await?;
+            let pool = pool.clone();
+            Some(tokio::spawn(async move {
+                if axum::serve(socket, ops::router(pool)).await.is_err() {
+                    eprintln!("Operator listener failed");
+                }
+            }))
+        }
+        Ok(_) | Err(std::env::VarError::NotPresent) => None,
+        Err(_) => return Err("invalid operator listener".into()),
+    };
     axum::serve(listener, api::router(pool))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    if let Some(task) = operator {
+        task.abort();
+    }
     Ok(())
 }

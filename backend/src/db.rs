@@ -4,8 +4,13 @@ use time::OffsetDateTime;
 pub mod accounts;
 pub mod registry;
 
+pub const MAX_CONNECTIONS: u32 = 8;
+
 pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
-    let pool = PgPoolOptions::new().max_connections(8).connect(url).await?;
+    let pool = PgPoolOptions::new()
+        .max_connections(MAX_CONNECTIONS)
+        .connect(url)
+        .await?;
     crate::migrations::migrator().run(&pool).await?;
     Ok(pool)
 }

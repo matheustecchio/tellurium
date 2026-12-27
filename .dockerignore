@@ -18,6 +18,7 @@
 !infra
 !infra/*.Dockerfile
 !infra/nginx.conf
+!infra/listen-http.conf
 **/.env*
 **/.local
 **/target

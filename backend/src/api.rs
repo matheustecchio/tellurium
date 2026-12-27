@@ -201,6 +201,7 @@ pub fn router(pool: PgPool) -> Router {
         .with_state(pool)
 }
 async fn boundary(request: Request, next: Next) -> Response {
+    let started = std::time::Instant::now();
     let writing = !matches!(
         *request.method(),
         Method::GET | Method::HEAD | Method::OPTIONS
@@ -245,6 +246,7 @@ async fn boundary(request: Request, next: Next) -> Response {
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
     );
+    crate::ops::observe(response.status().as_u16(), started.elapsed());
     response
 }
 async fn health(State(pool): State<PgPool>) -> Result<Json<serde_json::Value>, Problem> {

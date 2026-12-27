@@ -4,6 +4,7 @@ pub mod db;
 pub mod dto;
 pub mod ingestion;
 pub mod migrations;
+pub mod ops;
 pub mod rights;
 pub mod seed;
 

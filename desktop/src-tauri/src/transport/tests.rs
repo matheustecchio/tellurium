@@ -3,6 +3,61 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
 };
+#[tokio::test]
+#[ignore = "run via tests/desktop-https.mjs and its private TLS fixture"]
+async fn native_https_trust_and_origin() {
+    let port: u16 = std::env::var("DESKTOP_TEST_TLS_PORT")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let pem = std::fs::read(std::env::var_os("DESKTOP_TEST_TLS_CERT").unwrap()).unwrap();
+    let cert = reqwest::Certificate::from_pem(&pem).unwrap();
+    let origin = format!("https://127.0.0.1:{port}");
+    let mut transport = Transport::new(&origin).unwrap();
+    assert!(transport
+        .request("GET", "/api/v1/session", None)
+        .await
+        .is_err());
+
+    let client = client_builder()
+        .tls_certs_merge([cert])
+        .resolve("localhost", ([127, 0, 0, 1], port).into())
+        .build()
+        .unwrap();
+    let mut wrong_host = Transport::new(&format!("https://localhost:{port}")).unwrap();
+    wrong_host.client = client.clone();
+    assert!(wrong_host
+        .request("GET", "/api/v1/session", None)
+        .await
+        .is_err());
+
+    transport.client = client;
+    assert_eq!(
+        transport
+            .request("POST", "/api/v1/auth/login", Some("{}".into()))
+            .await
+            .unwrap()
+            .status,
+        200
+    );
+    assert_eq!(
+        transport
+            .request("GET", "/api/v1/session", None)
+            .await
+            .unwrap()
+            .body,
+        r#"{"authenticated":true}"#
+    );
+    assert!(transport
+        .request("GET", "/api/v1/stories", None)
+        .await
+        .is_err());
+    assert!(transport
+        .request("GET", &format!("{origin}/api/v1/session"), None)
+        .await
+        .is_err());
+}
+
 #[test]
 fn rejects_untrusted_inputs() {
     for origin in [

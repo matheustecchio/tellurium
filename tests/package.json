@@ -9,6 +9,7 @@
     "test:tour": "node run.mjs --tour-check",
     "test:compose": "node compose-smoke.mjs",
     "test:private": "node private-release.mjs",
+    "test:discovery": "node --test discovery-replay.mjs",
     "test:recovery": "node recovery.mjs",
     "test:accounts": "node account-lifecycle.mjs",
     "test:guard": "node --test private-postgres.test.mjs",

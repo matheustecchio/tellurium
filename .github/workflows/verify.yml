@@ -58,6 +58,7 @@ jobs:
           npm test --prefix contracts
           npm run check:workflows --prefix tests
           npm run test:guard --prefix tests
+          npm run test:discovery --prefix tests
       - name: Web drift, lint, format, unit tests and production build
         working-directory: frontend
         run: |

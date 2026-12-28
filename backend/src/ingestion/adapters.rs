@@ -153,13 +153,13 @@ pub fn parse_usgs(body: &[u8]) -> Result<Vec<Report>, &'static str> {
         let observation_pt =
             format!("M{mag}; latitude {lat}; longitude {lon}; profundidade {depth} km; horário do evento {}", event.format(&time::format_description::well_known::Rfc3339).map_err(|_| "source_schema")?);
         reports.push(Report {
-            id: format!("usgs-{id}-{}", published.unix_timestamp_nanos() / 1_000_000), story: format!("earthquake-{id}"), source: "usgs".into(), topic: "science".into(), publisher: "U.S. Geological Survey".into(),
+            id: format!("usgs-{id}-{}", published.unix_timestamp_nanos() / 1_000_000), story: format!("earthquake-{id}"), source: "usgs".into(), topic: "science".into(), publisher: "U.S. Geological Survey".into(), byline: None,
             title: format!("USGS earthquake observation {id}"), title_pt: format!("Observação sísmica do USGS {id}"),
             summary: format!("USGS reports {observation}. Observation status: {}. Measurements may change; damage and impacts are unknown.", p["status"].as_str().ok_or("source_schema")?),
             summary_pt: format!("O USGS informa {observation_pt}. Estado da observação: {}. As medições podem mudar; danos e impactos são desconhecidos.", if status == "confirmed" { "revisada" } else { "automática" }),
             context: "Structured USGS-origin observations only. Event time is the earthquake time; publication time is the source update. This is not an emergency notification service. Reviewed measurements do not confirm impacts.".into(),
             context_pt: "Somente observações estruturadas de origem USGS. O horário do evento corresponde ao terremoto; a publicação corresponde à atualização da fonte. Este serviço não emite alertas de emergência. Medições revisadas não confirmam impactos.".into(),
-            value: observation.clone(), value_pt: observation_pt, status: status.into(), published,
+            value: observation.clone(), value_pt: observation_pt, status: status.into(), published, publication_date_only: false,
             event: Some(event), event_timing: if status == "confirmed" { EventTiming::Corrected } else { EventTiming::Estimated },
             url, synthetic: false,
         });
@@ -273,12 +273,13 @@ pub fn parse_ecb(body: &[u8]) -> Result<Vec<Report>, &'static str> {
     let day = date.to_string().replace('-', "");
     Ok(vec![Report {
         id: format!("ecb-usd-{day}-{}", rate.replace('.', "-")), story: format!("ecb-usd-{day}"), source: "ecb".into(), topic: "economy".into(), publisher: "European Central Bank".into(),
+        byline: None,
         title: format!("ECB USD reference rate for {date}"), title_pt: format!("Taxa de referência USD do BCE em {date}"),
         summary: format!("ECB reference value on {date}: EUR 1 = USD {rate}. Available free of charge at ecb.europa.eu; for information only, not a transaction rate."),
         summary_pt: format!("Valor de referência do BCE em {date}: EUR 1 = USD {rate}. Disponível gratuitamente em ecb.europa.eu; apenas informativo, não é uma taxa de transação."),
         context: "Exact unmodified daily USD reference value from the European Central Bank. Source supplies a date, not an intraday publication timestamp; midnight UTC represents that date only. No market forecast is inferred.".into(),
         context_pt: "Valor diário de referência USD do Banco Central Europeu, exato e sem alteração. A fonte fornece uma data, sem horário de publicação; meia-noite UTC representa apenas essa data. Não implica previsão de mercado.".into(),
-        value: rate.clone(), value_pt: rate, status: "confirmed".into(), published: event, event: Some(event),
+        value: rate.clone(), value_pt: rate, status: "confirmed".into(), published: event, publication_date_only: true, event: Some(event),
         event_timing: EventTiming::DateOnly, url: ECB_PAGE.into(), synthetic: false,
     }])
 }

@@ -66,6 +66,47 @@ FROM ingestion_runs GROUP BY source_id ORDER BY source_id;
 
 No raw feeds, account context or reader state are changed by ingestion.
 
+## Reviewed editorial briefs
+
+The local editorial pilot accepts original bilingual factual summaries of
+individually reviewed Agência Brasil and Agência Câmara coverage. The
+[source review](../docs/sources.md#editorial-source-review) records the permitted
+scope. Check the original article and credit its author. Do not include
+publisher prose, partner reporting, images or embedded assets. Each source
+starts disabled and must pass the same registry checks as the worker.
+
+Pass one reviewed JSON array to `editorial_import` with `DATABASE_URL` and
+`ALLOW_LIVE_SOURCES=true` set for the intended private database. The importer
+validates the original host and article path, keeps stable evidence identities,
+and does not contact the publisher or a model. Reuse an existing story identifier
+for coverage of the same event. Keep the bilingual development values identical
+for corroboration and change them only for a material development.
+
+```json
+[{
+  "source": "agencia-brasil",
+  "story": "reviewed-fictional-conservation",
+  "topic": "science",
+  "title": ["Park starts a conservation project", "Parque inicia projeto de conservação"],
+  "summary": ["The fictional project began in the reserve.", "O projeto fictício começou na reserva."],
+  "context": ["Synthetic article review.", "Revisão de reportagem fictícia."],
+  "development": ["Project started", "Projeto iniciado"],
+  "byline": "Synthetic Desk",
+  "url": "https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-03/fictional-conservation",
+  "status": "confirmed",
+  "published": "2026-03-19T00:00:00Z",
+  "publication_date_only": true
+}]
+```
+
+In this synthetic example the publication time is unknown. A date-only brief
+uses midnight UTC as a storage convention without displaying an hour. Review
+each brief's uncertainty and distinguish planned developments from completed ones.
+The home feed ranks reviewed newsroom coverage from the past seven days ahead
+of technical records after the reader's topic and unread priorities.
+Latest stays chronological. This
+curated path is independent of scheduled data collection.
+
 ## Fixture corpus and verification
 
 The corpus contains six original explicitly synthetic stories: Route 24 (transport), tidal garden (climate), night observatory (science), repair market (economy), river archive (culture) and library mesh (technology). Every story has English and Brazilian Portuguese title, summary and context, with localized timeline fields and local evidence citations. The civic desk supplies multiple genuine developments within each of five stories, including open questions and disputed claims; the bulletin supplies later corroboration. Confirming a plan or test result does not imply that an unresolved scientific, economic or historical claim became true. Source publication and event dates remain distinct.

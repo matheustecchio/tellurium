@@ -97,6 +97,9 @@ pub async fn list_for(
           AND ($5<>'updates' OR r.revision < s.revision)
         ORDER BY CASE WHEN $5='home' THEN (f.topic IS NOT NULL)::int ELSE 0 END DESC,
                  CASE WHEN $5='home' AND r.revision<s.revision THEN 1 ELSE 0 END DESC,
+                 CASE WHEN $5='home' AND s.updated_at >= now() - interval '7 days'
+                           AND latest.source_id IN ('agencia-brasil', 'agencia-camara')
+                      THEN 1 ELSE 0 END DESC,
                  CASE WHEN $5='history' THEN r.read_at END DESC,
                  CASE WHEN $5='bookmarks' THEN b.created_at END DESC,
                  s.updated_at DESC, s.id

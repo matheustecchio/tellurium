@@ -55,12 +55,12 @@ pub(crate) fn report(b: Bulletin) -> Result<crate::ingestion::Report, sqlx::Erro
     )
     .map_err(|_| bad())?;
     Ok(crate::ingestion::Report {
-        id: b.id.into(), story: "route-24".into(), source: b.source.into(), publisher: b.publisher.into(), topic: "transport".into(),
+        id: b.id.into(), story: "route-24".into(), source: b.source.into(), publisher: b.publisher.into(), byline: None, topic: "transport".into(),
         title: "Route 24 morning departure".into(), title_pt: "Partida matinal da linha 24".into(),
         summary: format!("Departure at {}", b.value), summary_pt: format!("Partida às {}", b.value),
         context: "Fictional Route 24 journey from Harbour Square to Northbank on 2026-03-17. Arrival time is unknown.".into(),
         context_pt: "Viagem fictícia da linha 24 de Harbour Square a Northbank em 17/03/2026. O horário de chegada é desconhecido.".into(),
-        value: b.value.into(), value_pt: b.value.into(), status: "confirmed".into(), published,
+        value: b.value.into(), value_pt: b.value.into(), status: "confirmed".into(), published, publication_date_only: false,
         event: Some(event), event_timing: if b.id == "route-24-change" { EventTiming::Corrected } else { EventTiming::Scheduled },
         url: format!("/api/v1/evidence/{}", b.id), synthetic: true,
     })
@@ -120,6 +120,7 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
                 story: story.into(),
                 source: "civic-desk".into(),
                 publisher: "Northbank Civic Desk".into(),
+                byline: None,
                 topic: topic.into(),
                 title: title.into(),
                 title_pt: title_pt.into(),
@@ -131,6 +132,7 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
                 value_pt: value_pt.into(),
                 status: status.into(),
                 published,
+                publication_date_only: false,
                 event: Some(time::macros::datetime!(2026-03-18 07:30 UTC)),
                 event_timing: EventTiming::Observed,
                 url: format!("/api/v1/evidence/{id}"),

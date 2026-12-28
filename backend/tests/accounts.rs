@@ -956,7 +956,13 @@ async fn accounts_are_private_revocable_and_isolated() {
     let sources = call(&app, "GET", "/sources", Value::Null, None, false)
         .await
         .2;
-    assert_eq!(sources["sources"].as_array().unwrap().len(), 6);
+    let registered = sources["sources"].as_array().unwrap();
+    assert_eq!(registered.len(), 8);
+    for newsroom in ["agencia-brasil", "agencia-camara"] {
+        let source = registered.iter().find(|row| row["id"] == newsroom).unwrap();
+        assert_eq!(source["enabled"], false);
+        assert_eq!(source["allow_ai"], false);
+    }
     assert!(!sources.to_string().contains("credential diagnostic"));
     sqlx::query("UPDATE sources SET allow_ai=false WHERE id='harbour-transit'")
         .execute(&pool)

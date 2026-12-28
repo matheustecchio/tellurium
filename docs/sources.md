@@ -1,15 +1,40 @@
 # Source policy and review record
 
-Reviewed on 2026-12-23. The executable registry starts in [migration 0003](../backend/migrations/0003_sources.sql). Each row records terms and license links, attribution, separate permissions, review state and date. The sources endpoint exposes policy and sanitized health, including failures, latest success and the next retry. Only an administrator can toggle intake. The operator command below records restrictive decisions. A grant, renewal or expansion of rights requires a separately reviewed migration.
+The executable registry starts in [migration 0003](../backend/migrations/0003_sources.sql). Each row records terms and license links, attribution, separate permissions, review state and date. The sources endpoint exposes policy and sanitized health, including failures, latest success and the next retry. Only an administrator can toggle intake. The operator command below records restrictive decisions. A grant, renewal or expansion of rights requires a separately reviewed migration.
 
 | Source | Permitted scope | Attribution | Storage | Display | Model use | Initial state |
 | --- | --- | --- | --- | --- | --- | --- |
 | Harbour Transit, Northbank Bulletin, Northbank Civic Desk | Original fictional records under the [project license](../LICENSE) | Name the fictional publisher and label the material as synthetic | Yes | Yes | Yes | Approved, enabled for fixtures |
 | [USGS GeoJSON](https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php) | USGS-origin network `us` only. Event id, numeric observations, status, times and original event URL. See [copyrights and credits](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) and [event fields](https://earthquake.usgs.gov/data/comcat/data-eventterms.php). | U.S. Geological Survey. Identify preliminary observations and link to the event | Limited | Limited | No | Approved, disabled |
 | [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Unmodified EUR reference values with source dates from the official daily XML. See [ECB terms](https://www.ecb.europa.eu/services/disclaimer/html/index.en.html). No named-author publications | European Central Bank, with a link and free availability notice. Information only | Limited | Limited | No | Approved, disabled |
+| [Agência Brasil](https://agenciabrasil.ebc.com.br/sobre) | Individually checked EBC-authored reporting for the local journalistic edition. Original factual synthesis, item date and evidence link. Exclude partner material and media. | Agência Brasil · EBC, displayed byline and article link | Limited | Limited | No | Approved for reviewed briefs, disabled |
+| [Agência Câmara](https://www2.camara.leg.br/termo-de-uso-e-politica-de-privacidade/termos-gerais) | Individually checked Agência Câmara written coverage. Use original factual synthesis, item date, attribution and article link. | Agência Câmara · Câmara dos Deputados, displayed byline and article link | Limited | Limited | No | Approved for reviewed briefs, disabled |
 | [GDELT](https://www.gdeltproject.org/data.html) | Event metadata considered for discovery. The [focused review](#gdelt-discovery-decision) keeps intake closed. | Dataset attribution would be required for a later approved trial | No | No | No | Pending, disabled |
 
 USGS aggregates observations from multiple networks. Do not ingest partner narrative, imagery, media, brand marks, or other publishers' articles. Keep event time separate from the feed observation or publication timestamp. Treat preliminary reports as subject to change. This product is not an emergency notification service. Preserve exact ECB values. Display them with the relevant date and link to the full source page. Disclose any future transformations and revisit the ECB terms before charging for access.
+
+## Editorial source review
+
+Reviewed on 2026-12-28. Add reporting across regions and beats so that technical
+measurements complement editorial coverage. The [reviewed briefs](../backend/INGESTION.md#reviewed-editorial-briefs)
+pilot covers the two approved Brazilian sources. A single sample of ten items
+from the Agência Brasil RSS feed had dates and bylines but no item-level
+publisher or rights element. The site carries partner articles with different
+permissions, so this pilot checks the individual article byline and terms.
+
+| Candidate | Editorial role | Intake decision and evidence |
+| --- | --- | --- |
+| G1 | Brazilian general and regional reporting | Pending. Globo links to the [G1 terms](https://g1.globo.com/institucional/termos-de-uso-do-g1.ghtml), but a grant covering Tellurium intake, storage and display was not verified. [Globo site directory](https://www.globo.com/todos-os-sites/) |
+| CNN Brasil and CNN | Brazilian and international coverage | Pending. CNN Brasil states that republication requires express permission. International CNN's feed and platform terms need their own verified grant. [CNN Brasil terms](https://conteudos.cnnbrasil.com.br/termos-de-uso-da-cnn-brasil/) · [CNN terms reference](https://help.cnn.com/Answer/Detail/000001025) |
+| BBC News | International public-service reporting | Pending. The BBC's RSS terms allow a limited unchanged personal feed display with credit and require permission for business RSS use. Extracting metadata and building derived reporting are separate uses. [BBC terms, section 15](https://downloads.bbc.co.uk/usingthebbc/bbc_terms_of_use_19September2022english.pdf#page=20) |
+| RTÉ News | Irish public-service reporting | Pending. RTÉ's terms distinguish individual personal RSS use from organizational access and restrict automated analysis of its site. [RTÉ terms, sections 3 and 8](https://www.rte.ie/documents/eile/2023/11/terms-and-conditions-for-rte.ie-23-october-2023.pdf) |
+| Global Voices | Community reporting and multiple languages | Candidate for a separately reviewed pilot. The terms require an author credit and original link. Identify partner and third-party material before ingestion. [Republishing guidelines](https://globalvoices.org/about/global-voices-attribution-policy/) |
+| 360info | English-language context and research-driven reporting | Candidate for contextual coverage. Its publisher guidance permits reuse under Creative Commons and has a dedicated publisher channel. Confirm the delivery route and item attribution before automating. [Publisher guidance](https://360info.org/about-us/how-360-helps-journalists-and-newsrooms/) |
+| Houses of the Oireachtas | Primary Irish legislative evidence | Candidate for cited public records. The API publishes metadata under its open-data licence. Treat these records as institutional evidence and pair them with reporting where available. [API and licence](https://api.oireachtas.ie/) |
+
+Pending sources have no collection, storage, display or model-use grant in
+Tellurium. Store written approvals and the exact allowed fields in the
+operator's rights record before a new adapter can publish anything.
 
 ## Decision procedure
 

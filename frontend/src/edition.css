@@ -387,6 +387,40 @@ body {
   height: 1px;
   overflow: hidden;
 }
+.story-cards:has(> .story-observation) {
+  row-gap: 16px;
+}
+.story-cards > .story-observation {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px 24px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+.story-cards > .story-observation h2 {
+  font-size: clamp(1.125rem, 2vw, 1.5rem);
+  text-wrap: initial;
+}
+.story-cards > .story-observation > p {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.observation-time {
+  margin-block: 8px 0;
+}
+.latest .story-observation .card-heading {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 760px) {
+  .story-cards > .story-observation {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+  }
+  .story-cards > .story-observation .card-footer {
+    grid-column: 1 / -1;
+  }
+}
 .story-header .deck {
   margin: 14px 0;
   max-width: 70ch;

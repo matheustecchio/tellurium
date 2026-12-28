@@ -22,6 +22,7 @@ export function StoryContent({ story }: { story: Story }) {
           <p className="eyebrow">
             <TopicName id={story.topic} />
             {story.synthetic && <> / {t("synthetic")}</>}
+            {!story.synthetic && <> / {t("official")}</>}
           </p>
           <h1>{story.title}</h1>
           <p className="deck">{story.summary}</p>
@@ -91,7 +92,9 @@ export function StoryContent({ story }: { story: Story }) {
               ))}
               <ReadNotice story={story} />
             </section>
-            <EditorialArt id={story.id} topic={story.topic} />
+            {story.synthetic && (
+              <EditorialArt id={story.id} topic={story.topic} />
+            )}
             <Timeline story={story} />
             <section className="background">
               <p className="eyebrow">{t("biggerPicture")}</p>

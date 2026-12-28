@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
+import { version } from "../package.json";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 import {
@@ -67,6 +68,38 @@ afterEach(() => {
 });
 const posts = () =>
   fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+it("shows Portuguese release notes and disabled updates in desktop settings", async () => {
+  history.replaceState({}, "", "/settings");
+  const invoke = vi.fn().mockResolvedValue({
+    status: 200,
+    body: JSON.stringify({ user: { ...readerFixture, locale: "pt-BR" } }),
+  });
+  vi.stubGlobal("__TAURI__", { core: { invoke } });
+
+  render(<App />);
+
+  const updates = within(
+    await screen.findByRole("region", { name: "Atualizações do aplicativo" }),
+  );
+  expect(updates.getByText(`Tellurium versão ${version}`)).toBeVisible();
+  expect(
+    updates.getByRole("heading", { name: "Notas da versão" }),
+  ).toBeVisible();
+  expect(updates.getByText(/Acompanhe histórias em andamento/)).toBeVisible();
+  expect(
+    updates.getByText(
+      /atualizações estão desativadas nesta versão para desktop/,
+    ),
+  ).toBeVisible();
+  expect(updates.queryByRole("button")).not.toBeInTheDocument();
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("api_request", {
+    method: "GET",
+    path: "/api/v1/session",
+    body: null,
+  });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 describe("public reporting and reader isolation", () => {
   it("keeps date-only source reports free of invented local times", async () => {
     guest = true;

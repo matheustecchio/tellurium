@@ -239,6 +239,18 @@ const en = {
   preferencesIntro: "Choose how Tellurium reads on your screen.",
   saveSettings: "Save settings",
   settingsSaved: "Settings saved.",
+  appUpdates: "App updates",
+  appVersion: "Tellurium version {version}",
+  desktopUpdatesDisabled:
+    "Update checks and installation are disabled in this desktop build.",
+  browserUpdatesInfo: "Desktop package updates are unavailable in the browser.",
+  releaseNotes: "Release notes",
+  releaseNoteStories:
+    "Follow evolving stories and review material changes alongside their sources.",
+  releaseNotePreferences:
+    "Read in English or Brazilian Portuguese with light, dark or system appearance.",
+  releaseNotePlatforms:
+    "Read in the browser, install the web app or use the Windows desktop reader.",
   profile: "Private context & analysis",
   profileIntro:
     "Credentials and saved context are stored on the server when encrypted storage is available. Nothing here enters an analysis without your explicit request.",
@@ -583,6 +595,19 @@ const pt: Record<keyof typeof en, string> = {
   preferencesIntro: "Escolha como ler o Tellurium na sua tela.",
   saveSettings: "Salvar configurações",
   settingsSaved: "Configurações salvas.",
+  appUpdates: "Atualizações do aplicativo",
+  appVersion: "Tellurium versão {version}",
+  desktopUpdatesDisabled:
+    "A verificação e a instalação de atualizações estão desativadas nesta versão para desktop.",
+  browserUpdatesInfo:
+    "Atualizações do pacote para desktop não estão disponíveis no navegador.",
+  releaseNotes: "Notas da versão",
+  releaseNoteStories:
+    "Acompanhe histórias em andamento e confira as mudanças relevantes junto com suas fontes.",
+  releaseNotePreferences:
+    "Leia em português brasileiro ou inglês com tema claro, escuro ou do sistema.",
+  releaseNotePlatforms:
+    "Leia no navegador, instale o aplicativo web ou use o leitor para Windows.",
   profile: "Contexto privado e análise",
   profileIntro:
     "Credenciais e contexto salvo ficam no servidor quando há armazenamento criptografado. Nada entra em uma análise sem sua solicitação explícita.",

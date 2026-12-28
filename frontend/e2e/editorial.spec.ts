@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import packageMetadata from "../package.json" with { type: "json" };
 import { mockApi } from "./mock-api";
 import { storyFixture } from "../src/fixtures";
 
@@ -200,6 +201,7 @@ test("account journey: sign up, follow, search, save, read history, settings and
     page.getByText("No new material developments since your last reading."),
   ).toBeVisible();
   await page.goto("/settings");
+  await expect(page.getByRole("region", { name: "App updates" })).toBeVisible();
   await page.getByLabel("Display name", { exact: true }).fill("Updated Reader");
   await page
     .getByRole("combobox", { name: "Language", exact: true })
@@ -213,6 +215,9 @@ test("account journey: sign up, follow, search, save, read history, settings and
     .click();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(
+    page.getByRole("heading", { name: "Notas da versão" }),
+  ).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await page.goto("/");
   await expect(
@@ -403,6 +408,25 @@ test("installable offline shell caches assets and never caches API responses", a
   await expect(
     page.getByRole("heading", { name: /Route 24 departure/ }),
   ).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL("/settings");
+  const updates = page.getByRole("region", { name: "App updates" });
+  await expect(
+    updates.getByText(`Tellurium version ${packageMetadata.version}`),
+  ).toBeVisible();
+  await expect(
+    updates.getByRole("heading", { name: "Release notes" }),
+  ).toBeVisible();
+  await expect(updates.getByText(/Follow evolving stories/)).toBeVisible();
+  await expect(
+    updates.getByText(
+      "Desktop package updates are unavailable in the browser.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(
+    0,
+  );
 });
 import { providerFixture } from "../src/fixtures";
 test("login, write-only external credentials and exact disclosed consent boundary", async ({

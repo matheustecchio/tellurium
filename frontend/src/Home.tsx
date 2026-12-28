@@ -50,6 +50,7 @@ function Kicker({ story }: { story: Summary }) {
     <div className="kicker">
       <p className="eyebrow">
         <TopicName id={story.topic} />
+        {!story.synthetic && <> · {t("official")}</>}
       </p>
       {story.synthetic && <span className="synthetic">{t("synthetic")}</span>}
       {story.unread_count > 0 && (
@@ -71,7 +72,7 @@ function Lead({ story }: { story: Summary }) {
   return (
     <article className="lead" data-story-id={story.id}>
       <div className="lead-main">
-        <EditorialArt id={story.id} topic={story.topic} />
+        {story.synthetic && <EditorialArt id={story.id} topic={story.topic} />}
         <Kicker story={story} />
         <h1>
           <a href={storyPath(story)}>{story.title}</a>
@@ -98,17 +99,28 @@ function StoryCard({
   compact?: boolean;
   onBookmarkChange?: () => void;
 }) {
+  const { t } = useReader();
   return (
     <article
-      className={"story-card" + (compact ? " compact" : "")}
+      className={
+        "story-card" +
+        (compact ? " compact" : "") +
+        (story.synthetic ? "" : " story-observation")
+      }
       data-story-id={story.id}
     >
       <div className="card-heading">
-        <EditorialArt id={story.id} topic={story.topic} />
+        {story.synthetic && <EditorialArt id={story.id} topic={story.topic} />}
         <Kicker story={story} />
         <h2>
           <a href={storyPath(story)}>{story.title}</a>
         </h2>
+        {!story.synthetic && story.event_at && (
+          <p className="meta observation-time">
+            {t("event")}{" "}
+            <Timestamp value={story.event_at} dateOnly={story.date_only} />
+          </p>
+        )}
       </div>
       <p>{story.summary}</p>
       <div className="card-footer">

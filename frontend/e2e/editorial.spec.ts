@@ -2,6 +2,66 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./mock-api";
 import { storyFixture } from "../src/fixtures";
+
+test("official observations show distinct facts in compact rows", async ({
+  page,
+}) => {
+  await mockApi(page, { signedIn: true, locale: "pt-BR" });
+  const observations = [
+    { id: "earthquake-fixture-one", magnitude: "M5.8", hour: "21:43" },
+    { id: "earthquake-fixture-two", magnitude: "M2.7", hour: "21:40" },
+  ].map(({ id, magnitude, hour }) => ({
+    ...storyFixture,
+    id,
+    topic: "science",
+    title: "Observação sísmica " + id,
+    summary: "Magnitude " + magnitude,
+    event_at: "2026-03-16T" + hour + ":00Z",
+    ai_allowed: false,
+    synthetic: false,
+  }));
+  await page.route(
+    (url) => url.pathname === "/api/v1/stories",
+    (route) =>
+      route.fulfill({ json: { stories: [...observations, storyFixture] } }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/latest");
+  await expect(
+    page.getByRole("heading", { name: "Mais recentes" }),
+  ).toBeVisible();
+  const reports = page.locator(".story-observation");
+  await expect(reports).toHaveCount(2);
+  for (const [index, story] of observations.entries()) {
+    const row = reports.nth(index);
+    await expect(row.getByText(story.summary)).toBeVisible();
+    await expect(
+      row.getByText("Fonte oficial", { exact: false }),
+    ).toBeVisible();
+    await expect(row.locator(".observation-time time")).toHaveAttribute(
+      "datetime",
+      story.event_at,
+    );
+    await expect(row.getByRole("link", { name: story.title })).toHaveAttribute(
+      "href",
+      "/stories/" + story.id,
+    );
+    await expect(row.getByRole("img")).toHaveCount(0);
+  }
+  const first = await reports.first().boundingBox();
+  const second = await reports.last().boundingBox();
+  expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+  await expect(
+    page.locator('[data-story-id="route-24"]').getByRole("img"),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await expect(reports.last()).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 for (const width of [320, 768, 1024, 1440]) {
   test(`public newspaper and original subjects at ${width}px`, async ({
     page,

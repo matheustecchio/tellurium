@@ -8,6 +8,8 @@ Show the Tellurium wordmark in Manrope 800 with the exact tagline “Beyond the 
 
 Lead with the news. Use a crisp masthead, a calm date line, compact topic navigation and an asymmetric front page with a dominant lead story and a narrower column of recent developments. Express hierarchy through type, fine rules, whitespace and deliberate illustration. Reserve teal for active navigation, focus and meaningful changes. Use flat, restrained surfaces. Avoid decorative statistics, unnecessary badges and repeated card borders. On a story page, prioritize a clear headline, short deck, change since last visit, evidence, timeline, background, then optional analysis.
 
+Show official records in compact, text-first rows. Display the reported event date or time when available, alongside the summary and official source label. Keep each event's link and reading state distinct. Use the original editorial illustrations for their assigned fictional stories.
+
 ## Tokens
 
 Use semantic custom properties in [styles.css](frontend/src/styles.css). Load [edition.css](frontend/src/edition.css) last for the front page and responsive adjustments. The default theme follows the operating system. Explicit reader choices override it.

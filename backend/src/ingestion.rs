@@ -1,10 +1,12 @@
 //! Policy-gated, transactional ingestion shared by the fixture CLI and worker.
 mod adapters;
+mod editorial;
 mod fixture_wire;
 pub(crate) use fixture_wire::follow_ups;
 mod scheduler;
 mod temporal;
 pub use adapters::{parse_ecb, parse_usgs};
+pub use editorial::{parse_reviewed_briefs, BRIEF_LIMIT};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};
 pub use temporal::EventTiming;
 
@@ -19,6 +21,7 @@ pub struct Report {
     pub source: String,
     pub topic: String,
     pub publisher: String,
+    pub byline: Option<String>,
     pub title: String,
     pub title_pt: String,
     pub summary: String,
@@ -29,6 +32,7 @@ pub struct Report {
     pub value_pt: String,
     pub status: String,
     pub published: OffsetDateTime,
+    pub publication_date_only: bool,
     pub event: Option<OffsetDateTime>,
     pub event_timing: EventTiming,
     pub url: String,
@@ -87,6 +91,16 @@ impl Report {
         {
             return Err(invalid());
         }
+        let valid_byline = self.byline.as_ref().is_some_and(|credit| {
+            !credit.trim().is_empty()
+                && credit.len() <= 160
+                && !credit
+                    .chars()
+                    .any(|c| c.is_control() || c == '<' || c == '>')
+        });
+        if self.byline.is_some() && !valid_byline {
+            return Err(invalid());
+        }
         let allowed = match self.source.as_str() {
             "harbour-transit" | "northbank-bulletin" | "civic-desk" => {
                 self.synthetic && self.url == format!("/api/v1/evidence/{}", self.id)
@@ -100,6 +114,12 @@ impl Report {
                         )
             }
             "ecb" => !self.synthetic && self.url == adapters::ECB_PAGE,
+            "agencia-brasil" | "agencia-camara" => {
+                !self.synthetic
+                    && valid_byline
+                    && editorial::publication(&self.source, &self.url).as_deref()
+                        == Some(self.id.as_str())
+            }
             _ => false,
         };
         if allowed {
@@ -278,7 +298,9 @@ async fn apply(
             "INSERT INTO evidence(id, story_id, source_id, publisher, title, title_pt, url,
                 published_at, attribution, observation, observation_pt, date_only,
                 reported_event_at, event_timing)
-             SELECT $1, $2, id, $3, $4, $5, $6, $7, attribution, $9, $10, id = 'ecb', $11, $12
+             SELECT $1, $2, id, $3, $4, $5, $6, $7,
+                 COALESCE(attribution || ' · ' || $13::text, attribution),
+                 $9, $10, $14, $11, $12
              FROM sources WHERE id=$8 ON CONFLICT (id) DO NOTHING",
         )
         .bind(&r.id)
@@ -293,6 +315,8 @@ async fn apply(
         .bind(&detail_pt)
         .bind(r.event)
         .bind(evidence_timing.label())
+        .bind(&r.byline)
+        .bind(r.publication_date_only)
         .execute(&mut **tx)
         .await?
         .rows_affected();

@@ -146,6 +146,109 @@ async fn usgs_reviewed_time_is_corrected_only_after_a_real_clock_change() {
 }
 
 #[tokio::test]
+async fn reviewed_briefs_keep_distinct_source_evidence_and_respect_rights() {
+    let database = support::Database::new().await;
+    let pool = &database.pool;
+    let fixture = serde_json::json!([{
+        "source": "agencia-brasil",
+        "story": "reviewed-fictional-conservation",
+        "topic": "science",
+        "title": ["Park starts a conservation project", "Parque inicia projeto de conservação"],
+        "summary": ["The fictional project began in the reserve.", "O projeto fictício começou na reserva."],
+        "context": ["Synthetic article review.", "Revisão de reportagem fictícia."],
+        "development": ["Project started", "Projeto iniciado"],
+        "byline": "Synthetic Desk",
+        "url": "https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-03/fictional-conservation",
+        "status": "confirmed",
+        "published": "2026-03-19T00:00:00Z",
+        "publication_date_only": true
+    }]);
+    let parse = |value: &serde_json::Value| {
+        ingestion::parse_reviewed_briefs(&serde_json::to_vec(value).unwrap())
+    };
+    let first = &parse(&fixture).unwrap()[0];
+    assert!(ingestion::ingest_reports(pool, vec![first.clone()], true)
+        .await
+        .is_err());
+    let mut invalid = fixture.clone();
+    invalid[0]["url"] =
+        "https://agenciabrasil.ebc.com.br.example.invalid/noticia/2026-03/test".into();
+    assert!(parse(&invalid).is_err());
+    invalid[0]["url"] = fixture[0]["url"].clone();
+    invalid[0]["byline"] = "".into();
+    assert!(parse(&invalid).is_err());
+    invalid[0]["byline"] = fixture[0]["byline"].clone();
+    invalid[0]["article_body"] = "No full-text field belongs in a brief.".into();
+    assert!(parse(&invalid).is_err());
+
+    sqlx::query(
+        "UPDATE sources SET enabled=true WHERE id IN ('agencia-brasil', 'agencia-camara', 'usgs')",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    ingestion::ingest_reports(
+        pool,
+        ingestion::parse_usgs(include_bytes!("../fixtures/usgs.json")).unwrap(),
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(ingestion::ingest_reports(pool, vec![first.clone()], false)
+        .await
+        .is_err());
+    assert_eq!(
+        ingestion::ingest_reports(pool, vec![first.clone(), first.clone()], true)
+            .await
+            .unwrap(),
+        1
+    );
+    let mut confirmation = fixture.clone();
+    confirmation[0]["source"] = "agencia-camara".into();
+    confirmation[0]["url"] = "https://www.camara.leg.br/noticias/123-fictional-conservation".into();
+    confirmation[0]["published"] = "2026-03-20T00:00:00Z".into();
+    ingestion::ingest_reports(pool, parse(&confirmation).unwrap(), true)
+        .await
+        .unwrap();
+    let story = db::story_for(pool, None, &first.story, "pt-BR")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(story.sources.len(), 2);
+    assert_eq!(story.summary.source_count, 2);
+    assert_eq!(story.summary.revision, 1);
+    assert!(!story.summary.ai_allowed);
+    assert!(story.summary.date_only);
+    for source in story.sources {
+        assert!(source.date_only);
+        assert!(source.attribution.contains("Synthetic Desk"));
+    }
+    // A later official measurement remains first in Latest, while the
+    // front page can lead with reviewed newsroom reporting.
+    sqlx::query("UPDATE stories SET updated_at=now() WHERE id LIKE 'earthquake-%'")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert!(db::list(pool).await.unwrap()[0]
+        .id
+        .starts_with("earthquake-"));
+    sqlx::query("UPDATE stories SET updated_at=now() - interval '1 day' WHERE id=$1")
+        .bind(&first.story)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(db::list(pool).await.unwrap()[0].id, first.story);
+    let latest = db::FeedQuery {
+        view: "latest".into(),
+        ..db::FeedQuery::default()
+    };
+    assert!(db::list_for(pool, None, &latest).await.unwrap()[0]
+        .id
+        .starts_with("earthquake-"));
+    database.close().await;
+}
+
+#[tokio::test]
 async fn postgres_pipeline_policy_replay_concurrency_and_health() {
     let isolated = support::Database::new().await;
     let pool = isolated.pool.clone();

@@ -167,8 +167,10 @@ The `/settings` app updates section shows the reader version from
 `frontend/package.json` in the shared web and desktop build. The English and
 Brazilian Portuguese release notes in `src/i18n.ts` ship with the static shell.
 Review both sets of notes when bumping the reader version. The section stays
-available when the rest of settings needs a connection. Desktop package checks
-and installation are disabled.
+available when the rest of settings needs a connection. Standard desktop
+builds leave package checks and installation disabled. An approved build can
+expose manual checks and a per-device startup preference through the
+[native update channel](../desktop/README.md#signed-desktop-updates).
 
 ## Tests and integration selectors
 

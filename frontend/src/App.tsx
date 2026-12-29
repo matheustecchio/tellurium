@@ -103,6 +103,9 @@ function ReaderPage() {
   return ready ? <Page /> : <Loading />;
 }
 export default function App() {
+  useEffect(() => {
+    void runStartupUpdateCheck();
+  }, []);
   return (
     <ReaderProvider>
       <Workspace>
@@ -111,3 +114,5 @@ export default function App() {
     </ReaderProvider>
   );
 }
+import { useEffect } from "react";
+import { runStartupUpdateCheck } from "./native";

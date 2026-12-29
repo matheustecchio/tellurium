@@ -6,6 +6,7 @@ import { Satellite } from "./Illustrations";
 import { Home } from "./Home";
 import { StoryPage } from "./StoryPage";
 import { ShellUpdate } from "./ShellUpdate";
+import { ReleaseNotes } from "./ReleaseNotes";
 import {
   AuthPage,
   TopicsPage,
@@ -252,6 +253,11 @@ function Shell() {
             </section>
           ) : (
             <Page />
+          )}
+          {offline && path === "/settings" && (
+            <div className="settings-paper">
+              <ReleaseNotes />
+            </div>
           )}
         </main>
         <footer>

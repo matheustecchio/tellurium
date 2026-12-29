@@ -163,6 +163,13 @@ Offline mode explains that fresh reporting and personal data require a connectio
 it never substitutes an old feed. Deployment must serve the worker at `/sw.js`
 with scope `/`; use HTTPS except for local development.
 
+The `/settings` app updates section shows the reader version from
+`frontend/package.json` in the shared web and desktop build. The English and
+Brazilian Portuguese release notes in `src/i18n.ts` ship with the static shell.
+Review both sets of notes when bumping the reader version. The section stays
+available when the rest of settings needs a connection. Desktop package checks
+and installation are disabled.
+
 ## Tests and integration selectors
 
 Vitest/Testing Library tests cover guest isolation, exact revision acknowledgement,

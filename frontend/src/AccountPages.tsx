@@ -3,6 +3,7 @@ import { api, type User, type Language } from "./api";
 import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
 import { AccountGate, Loading, Failure } from "./UI";
+import { ReleaseNotes } from "./ReleaseNotes";
 export function AuthPage({ register = false }: { register?: boolean }) {
   const { locale, theme, t, identity } = useReader();
   const [email, setEmail] = useState("");
@@ -290,6 +291,7 @@ export function SettingsPage() {
           {t("signin")} →
         </a>
       )}
+      <ReleaseNotes />
     </div>
   );
 }

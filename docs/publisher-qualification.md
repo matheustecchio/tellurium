@@ -28,6 +28,16 @@ The BBC guide describes UK, US/Canada and international feed editions. Edition n
 
 For the personal view, reflect corrections and removals from the publisher feed and stop display on withdrawal. Before any expansion, the maintainer must obtain and record the written grant and the integration lead must review the channel through the [source decision procedure](sources.md#decision-procedure). On expiry, withdrawal or uncertain rights, stop intake and hide dependent reporting through the [restriction process](sources.md#restriction-and-retirement). Confirm any required deletion separately.
 
-## Draft publisher enquiry
+## Draft publisher enquiries
+
+### BBC News and BBC News Brasil
+
+> May Tellurium display direct links to BBC News and BBC News Brasil articles in its shared or public web and desktop reader, alongside the original headline, publisher name, publication date and byline where supplied? Readers would follow each link to the original BBC page. Please confirm in writing which of these fields we may display and any conditions on attribution, audience, territory, commercial use, licence term, corrections and takedowns.
+
+### RTÉ News
+
+> May Tellurium display direct links to RTÉ News articles in its shared or public web and desktop reader, alongside the original headline, RTÉ News credit, publication date and byline where supplied? Readers would follow each link to the original RTÉ page. Please confirm in writing which of these fields we may display and any conditions on attribution, audience, territory, commercial use, licence term, corrections and takedowns.
+
+### G1, CNN Brasil and CNN
 
 > Tellurium is reviewing a link-first news reader. Can you identify an approved feed, API or link-only route and confirm in writing which of direct URL, headline, attribution/byline, publication date, item ID and feed description we may retrieve on a schedule, retain and display? Please distinguish individual loopback use from shared and public web or desktop editions and specify any commercial limits. Article text and media are outside the proposed initial scope. Please confirm separately whether translation, original factual summaries, and local or hosted AI inference, embeddings or training require separate grants. What attribution, partner exclusions, territories, fees, cache and backup limits, expiry and renewal, correction signals and takedown deadlines apply?

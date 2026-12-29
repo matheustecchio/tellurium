@@ -189,6 +189,9 @@ async function run() {
     await expect(appUpdates).toContainText(`Tellurium version ${readerPackage.version}`)
     await expect(appUpdates).toContainText('Update checks and installation are disabled in this desktop build.')
     await expect(appUpdates.getByRole('button')).toHaveCount(0)
+    assert.deepEqual(await p.evaluate(() =>
+      window.__TAURI__.core.invoke('desktop_update', { action: { kind: 'status' } }),
+    ), { status: 'disabled', channel: null })
     await expect(p.getByRole('link', { name: 'Personal RSS' })).toHaveCount(0)
     await p.locator('#locale').selectOption('pt-BR')
     await p.locator('#theme').selectOption('dark')

@@ -13,11 +13,16 @@ const local = join(root, '.local')
 const database = join(local, 'native-db')
 const envFile = join(root, '.env')
 const args = new Set(process.argv.slice(2))
-if (args.has('--help') || [...args].some(arg => !['--local-db', '--preview'].includes(arg))) {
-  console.log('Usage: node scripts/dev.mjs [--local-db] [--preview]')
+if (args.has('--help') || [...args].some(arg => !['--local-db', '--preview', '--personal-rss', '--live-sources'].includes(arg))) {
+  console.log('Usage: node scripts/dev.mjs [--local-db] [--preview] [--personal-rss] [--live-sources]')
   console.log('Use --local-db for a dedicated native PostgreSQL cluster. Set PG_BIN if necessary.')
   console.log('Use --preview after npm run build in frontend/ to exercise the production PWA.')
   process.exit(args.has('--help') ? 0 : 1)
+}
+const personal = args.has('--personal-rss')
+const live = args.has('--live-sources')
+if ((personal || live) && !args.has('--local-db')) {
+  throw Error('Personal RSS and live collection require the dedicated local database edition.')
 }
 if (existsSync(envFile)) process.loadEnvFile(envFile)
 const pg = name => process.env.PG_BIN ? join(resolve(root, process.env.PG_BIN), name) : name
@@ -97,12 +102,26 @@ async function start() {
     ...common, BIND_ADDR: '127.0.0.1:' + apiPort, SESSION_SECURE: 'false',
     AI_KEY_VERSION: process.env.AI_KEY_VERSION || '1', AI_PREVIOUS_KEYS: process.env.AI_PREVIOUS_KEYS || '',
     AI_ENCRYPTION_KEY: process.env.AI_ENCRYPTION_KEY || '', ALLOW_EXTERNAL_AI: 'false',
+    ALLOW_LIVE_SOURCES: String(live),
+    ...(args.has('--local-db') && process.env.AI_LOCAL_PORT && process.env.AI_LOCAL_MODEL
+      ? {
+          AI_LOCAL_PORT: process.env.AI_LOCAL_PORT, AI_LOCAL_MODEL: process.env.AI_LOCAL_MODEL,
+          AI_LOCAL_DISABLE_THINKING: process.env.AI_LOCAL_DISABLE_THINKING || 'false',
+        } : {}),
+    ...(personal ? { PERSONAL_RSS_BIND_ADDR: '127.0.0.1:4188' } : {}),
   }
   const workerEnv = { ...common, INGESTION_MODE: 'fixtures', WORKER_INTERVAL_SECONDS: '900' }
   // Start the reader against an already populated local edition.
   execFileSync(join(debug, 'worker'), ['--once'], { cwd: backend, env: workerEnv, stdio: 'inherit' })
   launch(join(debug, 'api'), [], backend, apiEnv)
   launch(join(debug, 'worker'), [], backend, workerEnv)
+  if (live) {
+    launch(join(debug, 'worker'), [], backend, {
+      ...common, ALLOW_LIVE_SOURCES: 'true', INGESTION_MODE: 'live',
+      WORKER_INTERVAL_SECONDS: process.env.WORKER_INTERVAL_SECONDS || '900',
+      WORKER_HEARTBEAT_PATH: join(local, 'official-feed-preview.heartbeat'),
+    })
+  }
   const deadline = Date.now() + 30_000
   while (!stopping) {
     try {
@@ -116,8 +135,11 @@ async function start() {
   launch(process.execPath, [
     vite, ...(args.has('--preview') ? ['preview'] : []),
     '--host', '127.0.0.1', '--port', port, '--strictPort',
-  ], frontend, { ...publicEnv, TELLURIUM_API_PORT: apiPort })
-  console.log(`Starting the local reader at http://127.0.0.1:${port}/ with fixtures. Press Ctrl+C to stop.`)
+  ], frontend, {
+    ...publicEnv, TELLURIUM_API_PORT: apiPort,
+    ...(personal ? { VITE_PERSONAL_RSS: 'true' } : {}),
+  })
+  console.log(`Starting the local reader at http://127.0.0.1:${port}/ with ${live ? 'fixtures and enabled official sources' : 'fixtures'}. Press Ctrl+C to stop.`)
 }
 
 process.on('SIGINT', () => stop(0))

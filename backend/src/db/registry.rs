@@ -112,7 +112,7 @@ pub async fn enable(
     let Some((kind, display)) = policy else {
         return Ok(EnableResult::Missing);
     };
-    if enabled && (!display || kind == "discovery" || (kind == "official" && !live_allowed)) {
+    if enabled && (!display || kind == "discovery" || (kind != "fixture" && !live_allowed)) {
         return Ok(EnableResult::Denied);
     }
     sqlx::query("UPDATE sources SET enabled=$2 WHERE id=$1")

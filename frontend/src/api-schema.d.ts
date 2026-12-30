@@ -27,7 +27,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Home prioritizes follows, unread developments and change time. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes. */
+        /** @description Unfiltered Home prioritizes consequential and urgent developments, followed topics and unread material updates. Other stories from the last 30 days are ordered in rounds of up to two per publisher, with recent standard reporting first in each round. Older ordinary stories follow by change time. Latest stays chronological. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes. */
         get: operations["listStories"];
         put?: never;
         post?: never;
@@ -525,8 +525,7 @@ export interface components {
         Source: {
             id: string;
             name: string;
-            /** @enum {string} */
-            kind: "fixture" | "official" | "discovery";
+            kind: components["schemas"]["SourceKind"];
             /** Format: uri */
             terms_url: string;
             /** Format: uri */
@@ -583,6 +582,8 @@ export interface components {
         Feed: {
             stories: components["schemas"]["StorySummary"][];
         };
+        /** @enum {string} */
+        SourceKind: "fixture" | "official" | "discovery" | "editorial";
         StorySummary: {
             /** @example route-24 */
             id: string;
@@ -607,6 +608,7 @@ export interface components {
             ai_allowed: boolean;
             /** @enum {string} */
             latest_status: "confirmed" | "disputed" | "unknown";
+            source_kind?: components["schemas"]["SourceKind"];
             /** @description Display only the UTC date of the current observation and event when true. */
             date_only: boolean;
         };
@@ -640,6 +642,11 @@ export interface components {
             attribution: string;
             /** @description Brief permitted factual synthesis for this individual report. */
             observation: string | null;
+            /**
+             * Format: uri
+             * @description Public evidence license when provided.
+             */
+            license_url?: string;
             /** @description Source supplies only a date. Ignore the UTC midnight placeholder. */
             date_only: boolean;
             /**
@@ -743,7 +750,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Most recently changed stories first. */
+            /** @description Stories ordered for the requested view. */
             200: {
                 headers: {
                     [name: string]: unknown;

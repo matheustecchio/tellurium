@@ -33,6 +33,13 @@ One request, no retries, `max_tokens=512`, `n=1`, no streaming, a 15-second requ
 
 ## Model on the API host
 
+For a compatible reasoning model such as Qwen3 in Ollama, the operator can
+set `AI_LOCAL_DISABLE_THINKING=true` to fit short analysis requests in
+the response budget. The option only affects loopback requests. Keep the
+runtime bound to localhost and disable Ollama cloud features with
+`OLLAMA_NO_CLOUD=1`. The current response validation still rejects unsupported
+text, and the API does not fall back to a hosted model.
+
 The optional `local-runtime` choice is available to signed-in readers for a single analysis. Set `AI_LOCAL_PORT` to an explicit TCP port and `AI_LOCAL_MODEL` to a reviewed, already installed model identifier in the native API process environment, then restart the API. Either value missing or invalid disables the choice. The API constructs `http://127.0.0.1:<port>/v1` and sends a structured chat request to `/chat/completions`. The reader sees the model and exact endpoint before consenting. The request's endpoint is only a comparison value. There is no client-supplied route, proxy, redirect, credential lookup, model download or fallback. The adapter sends the same bounded reporting projection and only the context approved in the editor. Each request requires a matching story revision and the same current rights check as a hosted model.
 
 Run the API and the runtime in the same private network namespace. A PWA or desktop reader on another machine still sends the selected inputs to the API host. The address inside an API container refers to that container. The standard Compose stack leaves this connector off. For a private native installation, an existing local-only runtime such as Ollama can provide the [compatible chat endpoint](https://docs.ollama.com/api/openai-compatibility). Bind it on loopback, use `OLLAMA_NO_CLOUD=1` and verify cloud mode is disabled. Pick a locally installed model that supports the structured response and deny non-loopback process egress. Review the runtime's logging and retention settings before enabling the connector with reader data. [Ollama local configuration](https://docs.ollama.com/faq)

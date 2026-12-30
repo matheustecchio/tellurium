@@ -2,11 +2,13 @@
 mod adapters;
 mod editorial;
 mod fixture_wire;
+mod public_data;
 pub(crate) use fixture_wire::follow_ups;
 mod scheduler;
 mod temporal;
 pub use adapters::{parse_ecb, parse_usgs};
-pub use editorial::{parse_reviewed_briefs, BRIEF_LIMIT};
+pub(crate) use editorial::publication as editorial_identity;
+pub use editorial::{parse_reviewed_briefs, EditorialPriority, BRIEF_LIMIT};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};
 pub use temporal::EventTiming;
 
@@ -31,6 +33,7 @@ pub struct Report {
     pub value: String,
     pub value_pt: String,
     pub status: String,
+    pub editorial_priority: EditorialPriority,
     pub published: OffsetDateTime,
     pub publication_date_only: bool,
     pub event: Option<OffsetDateTime>,
@@ -59,8 +62,18 @@ fn identifier(s: &str) -> bool {
 }
 impl Report {
     fn validate(&self) -> Result<(), sqlx::Error> {
+        let reviewed_publisher = editorial::publisher(&self.source);
+        let reviewed_dataset = matches!(
+            self.source.as_str(),
+            "cso-unemployment" | "eurostat-unemployment" | "oireachtas-acts"
+        );
         if !identifier(&self.id)
             || !identifier(&self.story)
+            || (reviewed_publisher.is_none()
+                && self.editorial_priority != EditorialPriority::Routine
+                && !(reviewed_dataset && self.editorial_priority == EditorialPriority::Standard))
+            || (self.editorial_priority == EditorialPriority::Urgent
+                && (self.status != "confirmed" || self.publication_date_only))
             || (self.event_timing == EventTiming::Undated) != self.event.is_none()
             || (self.event_timing == EventTiming::DateOnly
                 && !self.event.is_some_and(|date| {
@@ -69,7 +82,13 @@ impl Report {
             || !matches!(self.status.as_str(), "confirmed" | "disputed" | "unknown")
             || !matches!(
                 self.topic.as_str(),
-                "transport" | "climate" | "science" | "economy" | "culture" | "technology"
+                "transport"
+                    | "climate"
+                    | "science"
+                    | "economy"
+                    | "culture"
+                    | "technology"
+                    | "public-affairs"
             )
             || [
                 &self.title,
@@ -114,7 +133,10 @@ impl Report {
                         )
             }
             "ecb" => !self.synthetic && self.url == adapters::ECB_PAGE,
-            "agencia-brasil" | "agencia-camara" => {
+            "cso-unemployment" | "eurostat-unemployment" | "oireachtas-acts" => {
+                !self.synthetic && public_data::valid_evidence(self)
+            }
+            _ if reviewed_publisher == Some(self.publisher.as_str()) => {
                 !self.synthetic
                     && valid_byline
                     && editorial::publication(&self.source, &self.url).as_deref()
@@ -190,7 +212,7 @@ async fn apply(
         if !policy.is_some_and(|(allowed, kind)| {
             allowed
                 && ((r.synthetic && kind == "fixture")
-                    || (!r.synthetic && kind == "official" && live))
+                    || (!r.synthetic && matches!(kind.as_str(), "official" | "editorial") && live))
         }) {
             return Err(invalid());
         }
@@ -366,8 +388,8 @@ async fn apply(
             sqlx::query(
                 "INSERT INTO developments(story_id, revision, title, title_pt, detail, detail_pt,
                 status, previous_value, previous_value_pt, new_value, new_value_pt,
-                evidence_id, occurred_at, time_only) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                $9, $10, $11, $12, $13, $14)",
+                evidence_id, occurred_at, time_only, editorial_priority)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
             )
             .bind(&r.story)
             .bind(revision)
@@ -383,6 +405,7 @@ async fn apply(
             .bind(&r.id)
             .bind(r.published)
             .bind(time_only)
+            .bind(r.editorial_priority.label())
             .execute(&mut **tx)
             .await?;
             sqlx::query(

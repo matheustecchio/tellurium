@@ -17,6 +17,7 @@ import { ProviderPage } from "./ProviderPage";
 import { SourcesPage } from "./SourcesPage";
 import { Loading } from "./UI";
 import { Icon } from "./Icon";
+import { desktop } from "./native";
 function decodePath(value: string): string | null {
   try {
     return decodeURIComponent(value);
@@ -230,6 +231,9 @@ function Shell() {
                   {t(key)}
                 </a>
               ))}
+            {import.meta.env.VITE_PERSONAL_RSS === "true" && !desktop() && (
+              <a href={`/personal-rss?lang=${locale}`}>{t("personalRss")}</a>
+            )}
           </div>
           <a className="search-link" href="/search">
             <Icon name="search" /> {t("search")}

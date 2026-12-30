@@ -29,7 +29,7 @@ The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Ser
 
 ## From story to reader
 
-`visible_stories` hides derived reporting if required storage or display rights are withdrawn, expired or unknown. A restored database remains hidden during [rights reconciliation](recovery.md#restore-and-validation). A source pause affects future intake. The view computes AI eligibility across the story's evidence. Detail reads use a repeatable-read snapshot. The feed orders followed topics first, then changed stories within those groups, then material recency and a stable identifier.
+`visible_stories` hides derived reporting if required storage or display rights are withdrawn, expired or unknown. A restored database remains hidden during [rights reconciliation](recovery.md#restore-and-validation). A source pause affects future intake. The view computes AI eligibility across the story's evidence. Detail reads use a repeatable-read snapshot. The unfiltered home feed prioritizes consequential developments, followed topics and unseen changes. Other recent stories share slots by publisher, including across different ingestion channels. Priority belongs to the material revision and expires with age. Latest remains chronological. [Editorial priority guide](../backend/INGESTION.md#editorial-priority)
 
 An anonymous request has no cursor. First visits establish a baseline. The UI captures the incoming revision and prior read revision, renders the difference and acknowledges that exact revision. The backend serializes acknowledgements against material changes, rejects future revisions and never moves a cursor backward. `/updates` shows only already-read stories with a higher revision. An open page retains its change summary until the user leaves.
 

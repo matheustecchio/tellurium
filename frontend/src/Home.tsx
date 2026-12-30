@@ -50,7 +50,7 @@ function Kicker({ story }: { story: Summary }) {
     <div className="kicker">
       <p className="eyebrow">
         <TopicName id={story.topic} />
-        {!story.synthetic && <> · {t("official")}</>}
+        {story.source_kind === "official" && <> · {t("official")}</>}
       </p>
       {story.synthetic && <span className="synthetic">{t("synthetic")}</span>}
       {story.unread_count > 0 && (

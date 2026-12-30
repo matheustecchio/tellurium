@@ -17,7 +17,7 @@ cargo run --bin worker
 
 The worker is an independent Tokio process. Both processes migrate on startup using the existing database entry point. No browser, API process, model provider or orchestration service is required. `INGESTION_MODE` defaults to `fixtures`. The scheduler checks due sources every 15 seconds. The default source interval is 900 seconds. `WORKER_INTERVAL_SECONDS` accepts 60–86400 seconds. Fixture attempts honor that interval, including 60 seconds; official sources keep a minimum 900-second attempt interval. `--once` runs one cycle and exits, including normal permission, cooldown and lock checks. It does not override rate limits. Ctrl-C stops the scheduler, including during an active cycle. A canceled active attempt follows the same lease recovery path as a crash. Source failures are recorded and retried; database/configuration/heartbeat failures exit with a static diagnostic and nonzero status.
 
-Set optional `WORKER_HEARTBEAT_PATH` to an operator-owned small local file outside the repository. Startup and every completed cycle write an opaque UTC Unix timestamp. Health checks should compare freshness to the configured interval plus cycle duration and operational tolerance. With two live sources, transport timeout contributes at most 50 seconds per cycle, excluding database waits. This file contains no credentials or source content. An unwritable configured path fails startup/cycle completion.
+Set optional `WORKER_HEARTBEAT_PATH` to an operator-owned small local file outside the repository. Startup and every completed cycle write an opaque UTC Unix timestamp. Health checks should compare freshness to the configured interval plus cycle duration and operational tolerance. Live adapters fetch concurrently with an individual 25-second deadline. This file contains no credentials or source content. An unwritable configured path fails startup/cycle completion.
 
 ## Reviewed live adapters
 
@@ -28,7 +28,10 @@ Fixed endpoints:
 - USGS: `https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson`. Only `net=us` earthquake features are accepted. Other networks are ignored. Retained fields are event identity, numeric magnitude/location/depth, review status, event/update times and the exact USGS event URL. Narratives, place labels, products and partner contributions are ignored. Generated English/pt-BR text distinguishes reviewed observations, preliminary uncertainty and unknown impacts. A reviewed timestamp is labelled as a correction only when it changes the established event time. Migration `0012` repairs earlier evidence labels without changing story revisions. This is not an emergency alert service.
 - ECB: `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml`. Only the daily dated USD reference value is retained. The decimal string is preserved exactly, including trailing zeros. No rounding, conversion, forecast or named-author material is stored. The synthesis includes attribution, free availability, information-only purpose and the official reference page. ECB supplies a source date, so midnight UTC represents that date, not an asserted intraday publication time. Changes within the same source date have no reliable ordering and do not replace the first observation solely because they arrived later.
 
-Transport uses HTTPS with platform certificate validation, no environment proxy, no redirects, 5-second connect and 20-second request limits, an overall 25-second adapter limit, expected media types and a streamed 2 MiB maximum body. Both parsers independently enforce the size limit and validate structured fields. XML DTDs/entities, missing or duplicate USD values, malformed dates, out-of-range numbers and unsafe event links are rejected. Raw response bodies are never stored or logged. Evidence IDs derive from source identity and update time (USGS), or date and exact value (ECB).
+- CSO MUM01 and Eurostat `une_rt_m`: fixed, reviewed unemployment series. Each series has one ongoing story. A dated snapshot replay is a no-op, and a material change to the reported month or rate advances the existing story.
+- Oireachtas legislation: fixed endpoint and an application-owned 45-day query limited to enacted legislation. One story per act number and year. Store the signing date separately from the registry update and link to the original bill record.
+
+Transport uses HTTPS with platform certificate validation, no environment proxy, no redirects, 5-second connect and 20-second request limits, an overall 25-second adapter limit, expected media types and a streamed 2 MiB maximum body. Parsers validate the reviewed fields. XML DTDs/entities, missing or duplicate USD values, malformed dates, out-of-range numbers and unsafe event links are rejected. Raw response bodies are never stored or logged. The [source policy](../docs/sources.md#scheduled-public-data) describes each new projection.
 
 ## Ordering, transactions and health
 
@@ -68,8 +71,9 @@ No raw feeds, account context or reader state are changed by ingestion.
 
 ## Reviewed editorial briefs
 
-The local editorial pilot accepts original bilingual factual summaries of
-individually reviewed Agência Brasil and Agência Câmara coverage. The
+The local editorial pilot accepts original bilingual factual summaries from
+Agência Brasil, Agência Câmara, CSO Ireland, the Houses of the Oireachtas
+Service, Eurostat, 360info, Global Voices and ESRI. The
 [source review](../docs/sources.md#editorial-source-review) records the permitted
 scope. Check the original article and credit its author. Do not include
 publisher prose, partner reporting, images or embedded assets. Each source
@@ -94,6 +98,7 @@ for corroboration and change them only for a material development.
   "byline": "Synthetic Desk",
   "url": "https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-03/fictional-conservation",
   "status": "confirmed",
+  "first_party": true,
   "published": "2026-03-19T00:00:00Z",
   "publication_date_only": true
 }]
@@ -102,10 +107,58 @@ for corroboration and change them only for a material development.
 In this synthetic example the publication time is unknown. A date-only brief
 uses midnight UTC as a storage convention without displaying an hour. Review
 each brief's uncertainty and distinguish planned developments from completed ones.
-The home feed ranks reviewed newsroom coverage from the past seven days ahead
-of technical records after the reader's topic and unread priorities.
-Latest stays chronological. This
-curated path is independent of scheduled data collection.
+This curated path is independent of scheduled data collection.
+
+For CSO, use the canonical release overview. For an Oireachtas debate,
+use the dated sitting PDF at the page containing the outcome. Use a single
+reviewed report per cited page and check for the same proceeding before entering
+a different page reference. For Eurostat, use the canonical dated release.
+For 360info, use the original article and credit the named author with
+360info. Skip items with unclear authorship, partner content or a conflicting
+license. Summarize research and attributed interpretation separately.
+Agência Brasil, Agência Câmara, Global Voices and ESRI require
+`"first_party": true` after the operator has checked the original byline and
+item-level terms. An older JSON file for one of these publishers needs this
+field before another import. Global Voices briefs use the original English
+`globalvoices.org/YYYY/MM/DD/slug/` URL and its publication date. An explicit
+`false` rejects a brief from any publisher. The [editorial review list](../docs/sources.md#editorial-review-list)
+offers links to check independently of the importer.
+
+ESRI briefs accept only the two reviewed publication pages for SUSTAT149 and
+RS247, with the recorded bylines and CC BY 4.0 notices on their report PDFs.
+Describe any modeled estimates as such. Press releases and other institute
+publications need their own review before import. Use the
+[local edition checklist](../docs/editorial-edition-checklist.md) to record
+provenance, replay and coverage.
+
+### Editorial priority
+
+The optional brief field `priority` applies to the material development
+documented by that brief. Use the affected people, scale and timing of the
+confirmed change as evidence for selecting a priority:
+
+| Value | When to use it |
+| --- | --- |
+| `urgent` | A confirmed change has an immediate practical consequence, such as a major service being suspended for the next operating day. A precise publication time is required. |
+| `consequential` | A material change affects many people, essential services, public policy or a prolonged situation. Explain the effect in the brief. |
+| `standard` | Ordinary reviewed newsroom briefs and the scheduled unemployment and legislative records. |
+| `routine` | Low-impact observations or reference material such as the high-volume USGS and daily ECB series. |
+
+Unfiltered Home leads with urgent developments for 24 hours after publication.
+Consequential developments and older urgent developments take precedence for
+seven days. Within those tiers, followed topics and unread material changes
+guide ordering. Ordinary stories from the last 30 days are ordered in rounds
+of up to two per publisher, including reports from different registry channels
+of the same publisher. Use the publisher cited on the latest material revision,
+so corroborating coverage does not take another slot. Within each round the
+last seven days of standard reporting come first, followed by material
+recency and a stable story ID.
+Older ordinary stories follow chronologically. Pagination uses the same ranked
+edition. Search, topic and chronological views receive no editorial boost.
+Repeated articles and independent corroboration cannot change priority, the
+publication clock of a material revision or a reader cursor. A new priority
+can accompany a genuine change to the story. These choices do not create
+alerts or infer impact from a technical measurement.
 
 ## Fixture corpus and verification
 

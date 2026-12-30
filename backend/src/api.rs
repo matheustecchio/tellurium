@@ -320,9 +320,10 @@ async fn evidence(
             "
         SELECT e.id,e.publisher,
                CASE WHEN $2='pt-BR' THEN COALESCE(e.title_pt,e.title) ELSE e.title END AS title,
-               e.url,e.published_at,e.attribution,e.date_only,e.reported_event_at,e.event_timing,
+               e.url,e.published_at,e.attribution,e.date_only,e.reported_event_at,e.event_timing,licensed.license_url,
                CASE WHEN $2='pt-BR' THEN COALESCE(e.observation_pt,e.observation) ELSE e.observation END AS observation
-        FROM evidence e JOIN visible_stories s ON s.id=e.story_id WHERE e.id=$1",
+        FROM evidence e JOIN visible_stories s ON s.id=e.story_id
+        LEFT JOIN evidence_licenses licensed ON licensed.id=e.source_id WHERE e.id=$1",
         )
         .bind(id)
         .bind(lang)

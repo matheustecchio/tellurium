@@ -36,7 +36,13 @@ npm run build --prefix frontend
 node scripts/dev.mjs --local-db --preview
 ```
 
-This starts a private development cluster in `.local/native-db` on port 55439, the API on 18080, the worker and the production reader on 4173. Use `node scripts/dev.mjs --local-db` for Vite on 5173. Stop the launcher with Ctrl+C. To use an existing development database, set `DATABASE_URL` privately and omit `--local-db`. The launcher forces fixtures and disables external AI.
+This starts a private development cluster in `.local/native-db` on port 55439, the API on 18080, the worker and the production reader on 4173. Use `node scripts/dev.mjs --local-db` for Vite on 5173. Stop the launcher with Ctrl+C. To use an existing development database, set `DATABASE_URL` privately and omit `--local-db`. The launcher disables hosted AI.
+
+Add `--live-sources` with `--local-db` to start the independent Rust live
+worker alongside the fixture worker. Enable each approved source separately
+in the administrator's Sources view. The default live interval is 15 minutes.
+Set `AI_LOCAL_PORT` and `AI_LOCAL_MODEL` for the same launcher to use an
+already installed [loopback model](backend/PROVIDERS.md#model-on-the-api-host) on demand.
 
 ## Explore the reader
 

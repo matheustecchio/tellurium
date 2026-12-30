@@ -8,6 +8,15 @@ import {
 } from "react";
 import { api, type User, type Language } from "./api";
 import { translator } from "./i18n";
+import {
+  applyAppearance,
+  readPalettes,
+  readReaderAppearance,
+  saveAppearance,
+  useScheme,
+  type PaletteChoices,
+  type ReaderAppearance,
+} from "./appearance";
 type Theme = User["theme"];
 function anonymousChoice(key: string) {
   try {
@@ -47,6 +56,10 @@ function useReaderState() {
   }, []);
   const [locale, setLocale] = useState<Language>(initialLocale);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [palettes, setPalettes] = useState(readPalettes);
+  const [readerAppearance, setReaderAppearance] =
+    useState(readReaderAppearance);
+  const scheme = useScheme(theme);
   const [choiceError, setChoiceError] = useState(false);
   useEffect(() => {
     let active = true;
@@ -76,6 +89,15 @@ function useReaderState() {
     document.documentElement.lang = locale;
     document.documentElement.dataset.theme = theme;
   }, [locale, theme]);
+  useEffect(
+    () => applyAppearance(scheme, palettes, readerAppearance),
+    [scheme, palettes, readerAppearance],
+  );
+  function setAppearance(next: PaletteChoices, reader: ReaderAppearance) {
+    setPalettes(next);
+    setReaderAppearance(reader);
+    saveAppearance(next, reader);
+  }
   function identity(next: User | null) {
     if (user?.id !== next?.id) channel.current?.postMessage("changed");
     setUser(next);
@@ -121,6 +143,9 @@ function useReaderState() {
     t: translator(locale),
     identity,
     preferences,
+    palettes,
+    readerAppearance,
+    setAppearance,
     choiceError,
   };
 }

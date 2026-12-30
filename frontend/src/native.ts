@@ -21,6 +21,12 @@ export function desktop() {
   );
 }
 
+export function personalRssHref(locale: "en" | "pt-BR"): string | null {
+  return import.meta.env.VITE_PERSONAL_RSS === "true" && !desktop()
+    ? `/personal-rss?lang=${locale}`
+    : null;
+}
+
 export async function nativeRequest(
   path: string,
   init?: RequestInit,

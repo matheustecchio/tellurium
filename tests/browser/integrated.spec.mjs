@@ -28,11 +28,16 @@ async function login(page, email) {
   expect((await json(page.request, '/api/v1/session')).user).not.toBeNull()
 }
 async function logout(page, name = 'Sign out') {
+  const menu = page.getByRole('button', { name: 'Menu', exact: true })
+  if (await menu.isVisible() && await menu.getAttribute('aria-expanded') !== 'true') {
+    await menu.click()
+  }
   await Promise.all([
     page.waitForEvent('framenavigated', { predicate: frame => frame === page.mainFrame() && frame.url() === origin + '/' }),
     page.getByRole('button', { name, exact: true }).click(),
   ])
   await page.waitForLoadState('load')
+  await expect.poll(async () => (await json(page.request, '/api/v1/session')).user).toBeNull()
   await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
 }
 async function acknowledge(page, revision) {

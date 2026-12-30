@@ -108,10 +108,17 @@ fn rejects_untrusted_inputs() {
     let mut transport = Transport::new("http://127.0.0.1:18186").unwrap();
     assert!(transport.external("https://example.com/source").is_err());
     collect_links(
-        &serde_json::json!({"sources":[{"url":"https://example.com/source"},{"url":"file:///secret"}]}),
+        &serde_json::json!({"sources":[
+            {"url":"https://example.com/source","license_url":"https://creativecommons.org/licenses/by/4.0/"},
+            {"url":"file:///secret","license_url":"http://example.com/insecure"}
+        ]}),
         &mut transport.links,
     );
     assert!(transport.external("https://example.com/source").is_ok());
+    assert!(transport
+        .external("https://creativecommons.org/licenses/by/4.0/")
+        .is_ok());
+    assert!(transport.external("http://example.com/insecure").is_err());
     collect_source_links(
         &serde_json::json!({"sources": [
             {"review_status":"approved", "terms_url":"https://example.com/terms", "license_url":"https://example.com/license"},

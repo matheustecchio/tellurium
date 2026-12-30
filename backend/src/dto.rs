@@ -20,6 +20,8 @@ pub struct StorySummary {
     pub synthetic: bool,
     pub ai_allowed: bool,
     pub latest_status: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<String>,
     #[serde(default)]
     pub date_only: bool,
 }
@@ -32,6 +34,8 @@ pub struct Evidence {
     #[serde(with = "time::serde::rfc3339")]
     pub published_at: OffsetDateTime,
     pub attribution: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub license_url: Option<String>,
     pub observation: Option<String>,
     #[serde(default)]
     pub date_only: bool,

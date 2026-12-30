@@ -1,4 +1,4 @@
-use tellurium_backend::{api, db, ops};
+use tellurium_backend::{api, db, ops, personal_rss};
 #[tokio::main]
 async fn main() {
     if run().await.is_err() {
@@ -39,12 +39,28 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         Ok(_) | Err(std::env::VarError::NotPresent) => None,
         Err(_) => return Err("invalid operator listener".into()),
     };
+    let personal_reader = match std::env::var("PERSONAL_RSS_BIND_ADDR") {
+        Ok(value) => {
+            let address = ops::loopback_address(&value)?;
+            let socket = tokio::net::TcpListener::bind(address).await?;
+            Some(tokio::spawn(async move {
+                if personal_rss::serve(socket, address).await.is_err() {
+                    eprintln!("Personal RSS listener failed");
+                }
+            }))
+        }
+        Err(std::env::VarError::NotPresent) => None,
+        Err(_) => return Err("invalid personal RSS listener".into()),
+    };
     axum::serve(listener, api::router(pool))
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
     if let Some(task) = operator {
+        task.abort();
+    }
+    if let Some(task) = personal_reader {
         task.abort();
     }
     Ok(())

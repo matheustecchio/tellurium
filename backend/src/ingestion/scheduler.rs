@@ -40,7 +40,6 @@ pub async fn heartbeat(config: &WorkerConfig) -> Result<(), std::io::Error> {
 }
 
 const FIXTURES: [&str; 3] = ["harbour-transit", "northbank-bulletin", "civic-desk"];
-const OFFICIAL: [&str; 2] = ["usgs", "ecb"];
 
 struct Claim {
     source: &'static str,
@@ -116,7 +115,7 @@ where
     let mut jobs = tokio::task::JoinSet::new();
     // The static adapter list bounds concurrency. Each task completes its
     // own write as soon as its response is ready.
-    for source in OFFICIAL {
+    for source in adapters::OFFICIAL {
         let pool = pool.clone();
         let config = config.clone();
         jobs.spawn(async move {

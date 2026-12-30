@@ -99,6 +99,14 @@ export function Citation({ id, label }: { id: string; label?: string }) {
               <p>{source.title}</p>
               {source.observation && <p>{source.observation}</p>}
               <p>{source.attribution}</p>
+              {source.license_url && (
+                <p className="source-links">
+                  <span>{t("originalSynthesis")}</span>
+                  <ExternalLink url={source.license_url}>
+                    {t("license")}
+                  </ExternalLink>
+                </p>
+              )}
               <small>
                 {t("published")}{" "}
                 <Timestamp

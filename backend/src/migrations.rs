@@ -62,6 +62,31 @@ pub fn migrator() -> Migrator {
             "editorial sources",
             include_str!("../migrations/0013_editorial_sources.sql"),
         ),
+        (
+            14,
+            "editorial priority",
+            include_str!("../migrations/0014_editorial_priority.sql"),
+        ),
+        (
+            15,
+            "international sources",
+            include_str!("../migrations/0015_international_sources.sql"),
+        ),
+        (
+            16,
+            "scheduled public sources",
+            include_str!("../migrations/0016_scheduled_public_sources.sql"),
+        ),
+        (
+            17,
+            "global voices briefs",
+            include_str!("../migrations/0017_global_voices_briefs.sql"),
+        ),
+        (
+            18,
+            "esri briefs",
+            include_str!("../migrations/0018_esri_briefs.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

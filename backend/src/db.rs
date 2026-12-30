@@ -16,7 +16,9 @@ pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
 }
 
 macro_rules! summaries {
-    ($suffix:literal) => { concat!(
+    ($suffix:literal) => { summaries!("", "", $suffix) };
+    ($prefix:literal, $extra:literal, $suffix:literal) => { concat!(
+        $prefix,
         "SELECT s.id, s.topic,
                 CASE WHEN $2='pt-BR' THEN COALESCE(s.title_pt,s.title) ELSE s.title END AS title,
                 CASE WHEN $2='pt-BR' THEN COALESCE(s.summary_pt,s.summary) ELSE s.summary END AS summary,
@@ -24,10 +26,12 @@ macro_rules! summaries {
                 CASE WHEN r.revision IS NULL THEN 0 ELSE s.revision-r.revision END AS unread_count,
                 (SELECT count(DISTINCT publisher) FROM evidence e WHERE e.story_id=s.id) AS source_count,
                 r.revision AS read_revision, b.story_id IS NOT NULL AS bookmarked,
-                r.read_at, s.synthetic, s.ai_allowed, d.status AS latest_status, latest.date_only
+                r.read_at, s.synthetic, s.ai_allowed, d.status AS latest_status, latest.date_only,
+                src.kind AS source_kind", $extra, "
          FROM visible_stories s
          JOIN developments d ON d.story_id=s.id AND d.revision=s.revision
          JOIN evidence latest ON latest.id=d.evidence_id AND latest.story_id=s.id
+         JOIN sources src ON src.id=latest.source_id
          LEFT JOIN reads r ON r.story_id=s.id AND r.reader_id=$1
          LEFT JOIN bookmarks b ON b.story_id=s.id AND b.reader_id=$1
          LEFT JOIN follows f ON f.topic=s.topic AND f.reader_id=$1", $suffix)
@@ -84,6 +88,9 @@ pub async fn list_for(
     reader: Option<&str>,
     query: &FeedQuery,
 ) -> Result<Vec<StorySummary>, sqlx::Error> {
+    if query.view == "home" && query.q.is_empty() && query.topic.is_empty() {
+        return home(pool, reader, query).await;
+    }
     sqlx::query_as(summaries!(
         "
         WHERE ($3='' OR strpos(
@@ -97,9 +104,6 @@ pub async fn list_for(
           AND ($5<>'updates' OR r.revision < s.revision)
         ORDER BY CASE WHEN $5='home' THEN (f.topic IS NOT NULL)::int ELSE 0 END DESC,
                  CASE WHEN $5='home' AND r.revision<s.revision THEN 1 ELSE 0 END DESC,
-                 CASE WHEN $5='home' AND s.updated_at >= now() - interval '7 days'
-                           AND latest.source_id IN ('agencia-brasil', 'agencia-camara')
-                      THEN 1 ELSE 0 END DESC,
                  CASE WHEN $5='history' THEN r.read_at END DESC,
                  CASE WHEN $5='bookmarks' THEN b.created_at END DESC,
                  s.updated_at DESC, s.id
@@ -110,6 +114,49 @@ pub async fn list_for(
     .bind(&query.q)
     .bind(&query.topic)
     .bind(&query.view)
+    .bind(query.limit)
+    .bind(query.offset)
+    .fetch_all(pool)
+    .await
+}
+
+async fn home(
+    pool: &PgPool,
+    reader: Option<&str>,
+    query: &FeedQuery,
+) -> Result<Vec<StorySummary>, sqlx::Error> {
+    // Order the whole edition before paging. Only ordinary stories from the
+    // last 30 days share publisher slots. Personal and urgent rows use none.
+    sqlx::query_as(summaries!(
+        "WITH candidates AS (",
+        ",
+          latest.publisher,
+          f.topic IS NOT NULL AS followed,
+          s.updated_at >= now() - interval '30 days' AS recent,
+          d.editorial_priority='standard'
+            AND s.updated_at >= now() - interval '7 days' AS recent_reporting,
+          CASE
+            WHEN d.editorial_priority='urgent' AND s.updated_at >= now() - interval '24 hours' THEN 2
+            WHEN d.editorial_priority IN ('urgent', 'consequential')
+                 AND s.updated_at >= now() - interval '7 days' THEN 1
+            ELSE 0
+          END AS priority",
+        "
+        ), edition AS (
+          SELECT *, recent AND priority=0 AND NOT followed AND unread_count=0 AS shares_slots
+          FROM candidates
+        )
+        SELECT * FROM edition
+        ORDER BY priority DESC, followed DESC, (unread_count > 0) DESC,
+                 CASE WHEN shares_slots THEN
+                   (row_number() OVER (PARTITION BY shares_slots,publisher
+                      ORDER BY recent_reporting DESC,updated_at DESC,id) - 1) / 2
+                 END NULLS LAST,
+                 recent_reporting DESC, updated_at DESC, id
+        LIMIT $3 OFFSET $4"
+    ))
+    .bind(reader)
+    .bind(&query.lang)
     .bind(query.limit)
     .bind(query.offset)
     .fetch_all(pool)
@@ -160,10 +207,12 @@ pub async fn story_for(
         .fetch_all(&mut *tx)
         .await?;
     let sources = sqlx::query_as("
-        SELECT id,publisher,CASE WHEN $2='pt-BR' THEN COALESCE(title_pt,title) ELSE title END AS title,
-               url,published_at,attribution,date_only,reported_event_at,event_timing,
-               CASE WHEN $2='pt-BR' THEN COALESCE(observation_pt,observation) ELSE observation END AS observation
-        FROM evidence WHERE story_id=$1 ORDER BY published_at,id")
+        SELECT e.id,e.publisher,CASE WHEN $2='pt-BR' THEN COALESCE(e.title_pt,e.title) ELSE e.title END AS title,
+               e.url,e.published_at,e.attribution,e.date_only,e.reported_event_at,e.event_timing,
+               licensed.license_url,
+               CASE WHEN $2='pt-BR' THEN COALESCE(e.observation_pt,e.observation) ELSE e.observation END AS observation
+        FROM evidence e LEFT JOIN evidence_licenses licensed ON licensed.id=e.source_id
+        WHERE e.story_id=$1 ORDER BY e.published_at,e.id")
         .bind(id)
         .bind(lang)
         .fetch_all(&mut *tx)

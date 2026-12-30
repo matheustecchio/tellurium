@@ -23,7 +23,7 @@ paths:
   /stories:
     get:
       operationId: listStories
-      description: Home prioritizes follows, unread developments and change time. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes.
+      description: Unfiltered Home prioritizes consequential and urgent developments, followed topics and unread material updates. Other stories from the last 30 days are ordered in rounds of up to two per publisher, with recent standard reporting first in each round. Older ordinary stories follow by change time. Latest stays chronological. Following, updates, bookmarks and history require an account. Updates contains only previously read stories with material changes.
       parameters:
         - $ref: '#/components/parameters/Lang'
         - { name: q, in: query, schema: { type: string, maxLength: 120 } }
@@ -33,7 +33,7 @@ paths:
         - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
       responses:
         '200':
-          description: Most recently changed stories first.
+          description: Stories ordered for the requested view.
           content:
             application/json:
               schema:
@@ -573,7 +573,7 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
-        kind: { type: string, enum: [fixture, official, discovery] }
+        kind: { $ref: '#/components/schemas/SourceKind' }
         terms_url: { type: string, format: uri }
         license_url: { type: string, format: uri, nullable: true }
         attribution: { type: string }
@@ -633,6 +633,9 @@ components:
         stories:
           type: array
           items: { $ref: '#/components/schemas/StorySummary' }
+    SourceKind:
+      type: string
+      enum: [fixture, official, discovery, editorial]
     StorySummary:
       type: object
       required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status, date_only]
@@ -652,6 +655,8 @@ components:
         synthetic: { type: boolean }
         ai_allowed: { type: boolean }
         latest_status: { type: string, enum: [confirmed, disputed, unknown] }
+        source_kind:
+          $ref: '#/components/schemas/SourceKind'
         date_only: { type: boolean, description: Display only the UTC date of the current observation and event when true. }
     Story:
       allOf:
@@ -690,6 +695,7 @@ components:
         published_at: { type: string, format: date-time }
         attribution: { type: string }
         observation: { type: string, nullable: true, description: Brief permitted factual synthesis for this individual report. }
+        license_url: { type: string, format: uri, description: Public evidence license when provided. }
         date_only: { type: boolean, description: Source supplies only a date. Ignore the UTC midnight placeholder. }
         reported_event_at: { type: string, format: date-time, nullable: true, description: 'The event time stated by this source, separate from publication time.' }
         event_timing: { type: string, enum: [scheduled, observed, estimated, date-only, corrected, undated, unrecorded] }

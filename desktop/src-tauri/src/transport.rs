@@ -188,9 +188,11 @@ fn collect_source_links(value: &serde_json::Value, links: &mut HashSet<String>) 
     }
 }
 fn collect_links(value: &serde_json::Value, links: &mut HashSet<String>) {
-    if let Some(url) = value.get("url").and_then(|v| v.as_str()) {
-        if safe_external(url) && links.len() < 2048 {
-            links.insert(url.to_owned());
+    for key in ["url", "license_url"] {
+        if let Some(url) = value.get(key).and_then(|v| v.as_str()) {
+            if safe_external(url) && links.len() < 2048 {
+                links.insert(url.to_owned());
+            }
         }
     }
     if let Some(sources) = value.get("sources").and_then(|v| v.as_array()) {

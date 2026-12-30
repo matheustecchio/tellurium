@@ -1,5 +1,5 @@
 //! Narrow official adapters: only authorized structured observations become synthesis.
-use super::{EventTiming, Report};
+use super::{public_data, EventTiming, Report};
 use quick_xml::{events::Event, Reader};
 use serde_json::Value;
 use std::time::Duration;
@@ -10,6 +10,13 @@ pub const USGS_FEED: &str =
 pub const ECB_FEED: &str = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml";
 pub const ECB_PAGE: &str = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html";
 pub const MAX_BYTES: usize = 2 * 1024 * 1024;
+pub(super) const OFFICIAL: [&str; 5] = [
+    "usgs",
+    "ecb",
+    "cso-unemployment",
+    "eurostat-unemployment",
+    "oireachtas-acts",
+];
 
 fn transport_error(error: reqwest::Error) -> &'static str {
     if error.is_timeout() {
@@ -20,9 +27,13 @@ fn transport_error(error: reqwest::Error) -> &'static str {
 }
 
 pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
+    let now = OffsetDateTime::now_utc();
     let endpoint = match source {
-        "usgs" => USGS_FEED,
-        "ecb" => ECB_FEED,
+        "usgs" => USGS_FEED.to_owned(),
+        "ecb" => ECB_FEED.to_owned(),
+        "cso-unemployment" | "eurostat-unemployment" | "oireachtas-acts" => {
+            public_data::endpoint(source, now)
+        }
         _ => return Err("source_not_allowed"),
     };
     // No proxy environment, credentials, caller URL or redirects can change the destination.
@@ -47,10 +58,10 @@ pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
         .next()
         .unwrap_or("")
         .trim();
-    let expected = if source == "usgs" {
-        content_type == "application/json" || content_type == "application/geo+json"
-    } else {
-        content_type == "text/xml" || content_type == "application/xml"
+    let expected = match source {
+        "ecb" => matches!(content_type, "text/xml" | "application/xml"),
+        "usgs" => matches!(content_type, "application/json" | "application/geo+json"),
+        _ => content_type == "application/json",
     };
     if !expected {
         return Err("source_content_type");
@@ -68,10 +79,10 @@ pub async fn fetch(source: &str) -> Result<Vec<Report>, &'static str> {
         }
         body.extend_from_slice(&chunk);
     }
-    if source == "usgs" {
-        parse_usgs(&body)
-    } else {
-        parse_ecb(&body)
+    match source {
+        "usgs" => parse_usgs(&body),
+        "ecb" => parse_ecb(&body),
+        _ => public_data::parse(source, &body, now),
     }
 }
 fn millis(value: &Value) -> Result<OffsetDateTime, &'static str> {
@@ -160,6 +171,7 @@ pub fn parse_usgs(body: &[u8]) -> Result<Vec<Report>, &'static str> {
             context: "Structured USGS-origin observations only. Event time is the earthquake time; publication time is the source update. This is not an emergency notification service. Reviewed measurements do not confirm impacts.".into(),
             context_pt: "Somente observações estruturadas de origem USGS. O horário do evento corresponde ao terremoto; a publicação corresponde à atualização da fonte. Este serviço não emite alertas de emergência. Medições revisadas não confirmam impactos.".into(),
             value: observation.clone(), value_pt: observation_pt, status: status.into(), published, publication_date_only: false,
+            editorial_priority: Default::default(),
             event: Some(event), event_timing: if status == "confirmed" { EventTiming::Corrected } else { EventTiming::Estimated },
             url, synthetic: false,
         });
@@ -280,6 +292,7 @@ pub fn parse_ecb(body: &[u8]) -> Result<Vec<Report>, &'static str> {
         context: "Exact unmodified daily USD reference value from the European Central Bank. Source supplies a date, not an intraday publication timestamp; midnight UTC represents that date only. No market forecast is inferred.".into(),
         context_pt: "Valor diário de referência USD do Banco Central Europeu, exato e sem alteração. A fonte fornece uma data, sem horário de publicação; meia-noite UTC representa apenas essa data. Não implica previsão de mercado.".into(),
         value: rate.clone(), value_pt: rate, status: "confirmed".into(), published: event, publication_date_only: true, event: Some(event),
+        editorial_priority: Default::default(),
         event_timing: EventTiming::DateOnly, url: ECB_PAGE.into(), synthetic: false,
     }])
 }

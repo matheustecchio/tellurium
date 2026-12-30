@@ -101,7 +101,7 @@ async fn waiting_dispatch_rechecks_rights_after_the_operator_commits() {
         .await
         .unwrap();
     let story = crate::db::story(pool, "route-24").await.unwrap().unwrap();
-    dispatch_guard(pool, &story)
+    dispatch_guard(pool, &story, ModelDestination::Loopback)
         .await
         .unwrap()
         .rollback()
@@ -113,7 +113,7 @@ async fn waiting_dispatch_rechecks_rights_after_the_operator_commits() {
         .execute(&mut *operator)
         .await
         .unwrap();
-    let mut waiting = Box::pin(dispatch_guard(pool, &story));
+    let mut waiting = Box::pin(dispatch_guard(pool, &story, ModelDestination::Loopback));
     assert!(
         tokio::time::timeout(Duration::from_millis(100), &mut waiting)
             .await

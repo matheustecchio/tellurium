@@ -10,7 +10,17 @@ if (
   Number(apiPort) > 65535
 )
   throw new Error("Invalid TELLURIUM_API_PORT");
-const proxy = { "/api": "http://127.0.0.1:" + apiPort };
+const proxy = {
+  "/api": "http://127.0.0.1:" + apiPort,
+  ...(process.env.VITE_PERSONAL_RSS === "true"
+    ? {
+        "^/personal-rss(?:\\?|$)": {
+          target: "http://127.0.0.1:4188",
+          changeOrigin: true,
+        },
+      }
+    : {}),
+};
 export default defineConfig({
   build: { assetsInlineLimit: 0 },
   plugins: [

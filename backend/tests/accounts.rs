@@ -957,11 +957,26 @@ async fn accounts_are_private_revocable_and_isolated() {
         .await
         .2;
     let registered = sources["sources"].as_array().unwrap();
-    assert_eq!(registered.len(), 8);
-    for newsroom in ["agencia-brasil", "agencia-camara"] {
+    assert_eq!(registered.len(), 17);
+    for newsroom in [
+        "agencia-brasil",
+        "agencia-camara",
+        "cso-ireland",
+        "oireachtas",
+        "eurostat",
+        "360info",
+        "global-voices",
+        "esri",
+        "oireachtas-acts",
+    ] {
         let source = registered.iter().find(|row| row["id"] == newsroom).unwrap();
         assert_eq!(source["enabled"], false);
         assert_eq!(source["allow_ai"], false);
+    }
+    for dataset in ["cso-unemployment", "eurostat-unemployment"] {
+        let source = registered.iter().find(|row| row["id"] == dataset).unwrap();
+        assert_eq!(source["enabled"], false);
+        assert_eq!(source["kind"], "official");
     }
     assert!(!sources.to_string().contains("credential diagnostic"));
     sqlx::query("UPDATE sources SET allow_ai=false WHERE id='harbour-transit'")

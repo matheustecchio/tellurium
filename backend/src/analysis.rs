@@ -249,7 +249,7 @@ async fn authorize_external<'a>(
     }
     // Recheck the authoritative policy and revision immediately before sending data.
     let allowed: Option<(i32, bool)> =
-        sqlx::query_as("SELECT revision, ai_allowed FROM visible_stories WHERE id = $1")
+        sqlx::query_as("SELECT revision, hosted_ai_allowed FROM story_model_access WHERE id = $1")
             .bind(&story.summary.id)
             .fetch_optional(pool)
             .await?;
@@ -266,13 +266,19 @@ async fn authorize_external<'a>(
     )
     .await?;
     budget::reserve_external(pool, reader.ok_or(ProviderError::Disabled)?).await?;
-    let gate = dispatch_guard(pool, story).await?;
+    let gate = dispatch_guard(pool, story, ModelDestination::Hosted).await?;
     Ok((key, gate))
+}
+
+enum ModelDestination {
+    Loopback,
+    Hosted,
 }
 
 async fn dispatch_guard<'a>(
     pool: &'a PgPool,
     story: &Story,
+    destination: ModelDestination,
 ) -> Result<sqlx::Transaction<'a, sqlx::Postgres>, ProviderError> {
     let mut tx = pool.begin().await?;
     // The operator uses the exclusive form before applying restrictions.
@@ -282,10 +288,12 @@ async fn dispatch_guard<'a>(
         .execute(&mut *tx)
         .await?;
     let current: Option<(i32, bool, i64)> = sqlx::query_as(
-        "SELECT revision,ai_allowed,(SELECT count(*) FROM evidence e WHERE e.story_id=s.id)
-         FROM visible_stories s WHERE s.id=$1",
+        "SELECT revision,CASE WHEN $2 THEN hosted_ai_allowed ELSE ai_allowed END,
+                (SELECT count(*) FROM evidence e WHERE e.story_id=s.id)
+         FROM story_model_access s WHERE s.id=$1",
     )
     .bind(&story.summary.id)
+    .bind(matches!(destination, ModelDestination::Hosted))
     .fetch_optional(&mut *tx)
     .await?;
     match current {

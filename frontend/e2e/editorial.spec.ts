@@ -20,11 +20,21 @@ test("official observations show distinct facts in compact rows", async ({
     event_at: "2026-03-16T" + hour + ":00Z",
     ai_allowed: false,
     synthetic: false,
+    source_kind: "official",
   }));
+  const editorial = {
+    ...observations[0],
+    id: "editorial-fixture",
+    title: "Contexto editorial independente",
+    source_kind: "editorial",
+    event_at: null,
+  };
   await page.route(
     (url) => url.pathname === "/api/v1/stories",
     (route) =>
-      route.fulfill({ json: { stories: [...observations, storyFixture] } }),
+      route.fulfill({
+        json: { stories: [...observations, editorial, storyFixture] },
+      }),
   );
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/latest");
@@ -32,7 +42,7 @@ test("official observations show distinct facts in compact rows", async ({
     page.getByRole("heading", { name: "Mais recentes" }),
   ).toBeVisible();
   const reports = page.locator(".story-observation");
-  await expect(reports).toHaveCount(2);
+  await expect(reports).toHaveCount(3);
   for (const [index, story] of observations.entries()) {
     const row = reports.nth(index);
     await expect(row.getByText(story.summary)).toBeVisible();
@@ -50,8 +60,15 @@ test("official observations show distinct facts in compact rows", async ({
     await expect(row.getByRole("img")).toHaveCount(0);
   }
   const first = await reports.first().boundingBox();
-  const second = await reports.last().boundingBox();
+  const second = await reports.nth(1).boundingBox();
   expect(second!.y).toBeGreaterThanOrEqual(first!.y + first!.height);
+  const editorialRow = page.locator('[data-story-id="editorial-fixture"]');
+  await expect(
+    editorialRow.getByRole("link", { name: editorial.title }),
+  ).toBeVisible();
+  await expect(
+    editorialRow.getByText("Fonte oficial", { exact: false }),
+  ).toHaveCount(0);
   await expect(
     page.locator('[data-story-id="route-24"]').getByRole("img"),
   ).toBeVisible();
@@ -148,6 +165,7 @@ test("account journey: sign up, follow, search, save, read history, settings and
   await expect(
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
+  await expect(page).toHaveURL("/");
   await page.goto("/topics");
   const climate = page
     .locator(".topic-row")

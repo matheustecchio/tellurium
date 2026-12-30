@@ -1,5 +1,8 @@
 //! A single operator-configured runtime on the API process's loopback interface.
-use super::{credentials, dispatch_guard, external, validate, AnalysisProvider, ProviderError};
+use super::{
+    credentials, dispatch_guard, external, validate, AnalysisProvider, ModelDestination,
+    ProviderError,
+};
 use crate::dto::{Analysis, AnalysisRequest, Story};
 use serde::Serialize;
 use sqlx::PgPool;
@@ -14,19 +17,24 @@ static SLOT: Semaphore = Semaphore::const_new(1);
 pub struct Runtime {
     model: String,
     endpoint: String,
+    #[serde(skip)]
+    disable_thinking: bool,
 }
 
 impl Runtime {
     pub(super) fn load() -> Option<Self> {
         let port = env::var("AI_LOCAL_PORT").ok()?.trim().parse::<u16>().ok()?;
         let model = env::var("AI_LOCAL_MODEL").ok()?;
-        Self::new(port, &model)
+        let mut runtime = Self::new(port, &model)?;
+        runtime.disable_thinking = env::var("AI_LOCAL_DISABLE_THINKING").as_deref() == Ok("true");
+        Some(runtime)
     }
 
     fn new(port: u16, model: &str) -> Option<Self> {
         (port != 0 && credentials::valid_model(model)).then(|| Self {
             model: model.to_owned(),
             endpoint: format!("http://127.0.0.1:{port}/v1"),
+            disable_thinking: false,
         })
     }
 }
@@ -54,7 +62,7 @@ pub(super) async fn analyze(
     }
     let _slot = SLOT.try_acquire().map_err(|_| ProviderError::Limited)?;
     let result = tokio::time::timeout(TIMEOUT, async {
-        let gate = dispatch_guard(pool, story).await?;
+        let gate = dispatch_guard(pool, story, ModelDestination::Loopback).await?;
         let result = runtime.interpret(story, request, language).await;
         gate.rollback().await?;
         result
@@ -89,9 +97,16 @@ impl AnalysisProvider for Runtime {
             .map_err(|_| ProviderError::Unavailable)?;
         let destination = client.post(format!("{}/chat/completions", self.endpoint));
         // This path never opens the credential store or attaches authentication.
-        let mut result =
-            external::exchange_request(destination, &self.model, "", story, request, language)
-                .await?;
+        let mut result = external::exchange_request(
+            destination,
+            &self.model,
+            "",
+            story,
+            request,
+            language,
+            self.disable_thinking,
+        )
+        .await?;
         result.provider = PROVIDER.into();
         Ok(result)
     }

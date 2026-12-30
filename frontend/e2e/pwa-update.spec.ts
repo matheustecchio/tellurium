@@ -191,7 +191,11 @@ test("two windows adopt an edition without background writes or private offline 
     await context.setOffline(false);
     await mockApi(page, { signedIn: true });
     await page.reload();
+    const menu = page.getByRole("button", { name: "Menu", exact: true });
+    await menu.click();
     await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await menu.click();
     await expect(
       page.getByRole("link", { name: "Sign in", exact: true }),
     ).toBeVisible();
@@ -214,6 +218,7 @@ test("two windows adopt an edition without background writes or private offline 
     await context.setOffline(false);
     await mockApi(restored);
     await restored.goto(release.origin);
+    await restored.getByRole("button", { name: "Menu", exact: true }).click();
     await expect(
       restored.getByRole("link", { name: "Sign in", exact: true }),
     ).toBeVisible();

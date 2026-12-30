@@ -6,39 +6,40 @@ Show the Tellurium wordmark in Manrope 800 with the exact tagline “Beyond the 
 
 ## Editorial layout
 
-Lead with the news. Use a crisp masthead, a calm date line, compact topic navigation and an asymmetric front page with a dominant lead story and a narrower column of recent developments. Express hierarchy through type, fine rules, whitespace and deliberate illustration. Reserve teal for active navigation, focus and meaningful changes. Use flat, restrained surfaces. Avoid decorative statistics, unnecessary badges and repeated card borders. On a story page, prioritize a clear headline, short deck, change since last visit, evidence, timeline, background, then optional analysis.
+Lead with the news inside the Gentum workspace structure. Use a persistent 222 px rail with a 68 px collapsed mode, a compact 54 px workspace toolbar and inset panels. Keep the primary story and recent developments side by side where space permits. Search is the main rail action, with settings and the account at the bottom. On a story page, prioritize a clear headline, short deck, change since last visit, evidence, timeline, background, then optional analysis.
 
 Show official records in compact, text-first rows. Display the reported event date or time when available, alongside the summary and official source label. Keep each event's link and reading state distinct. Use the original editorial illustrations for their assigned fictional stories.
 
 ## Tokens
 
-Use semantic custom properties in [styles.css](frontend/src/styles.css). Load [edition.css](frontend/src/edition.css) last for the front page and responsive adjustments. The default theme follows the operating system. Explicit reader choices override it.
+Use semantic custom properties in [styles.css](frontend/src/styles.css). Load [workspace.css](frontend/src/workspace.css) after the story layout rules in [edition.css](frontend/src/edition.css). The default scheme follows the operating system. Explicit reader choices override it. Story imagery and the wordmark retain Tellurium's identity.
 
-| Purpose | Property | Light | Dark |
+| Purpose | Property | White | Carbon |
 | --- | --- | --- | --- |
-| Paper | `--paper` | #FFFFFF | #171A1C |
-| Soft surface | `--surface` | #F4F5F6 | #222729 |
-| Ink | `--ink` | #171A1C | #F4F5F6 |
-| Secondary text | `--muted` | #66706C | #B9C4C1 |
+| Canvas | `--paper` | #FFFFFF | #0A0A0A |
+| Navigation rail | `--rail` | #F2F3F5 | #202020 |
+| Panel | `--panel` | #FFFFFF | #171717 |
+| Ink | `--ink` | #1A1B1E | #F0F0F0 |
+| Secondary text | `--muted` | #535962 | #ACACAC |
 | Text link and focus | `--accent` | #0F766E | #5EEAD4 |
-| Editorial rules | `--line` | #DCE1DE | #3D4845 |
-| Change highlight | `--change` | #EDF6F2 | #203A34 |
+| Panel borders | `--line` | #DEDFE3 | #333333 |
+| Change highlight | `--change` | 12% accent over panel | 12% accent over panel |
 
 Use the brand teal #0D9488 for the optical details of the satellite. The deeper accent improves legibility for links on white. Keep small text on a surface with sufficient contrast.
 
 ## Type and spacing
 
-- Self-host Manrope Latin at weights 700 and 800 through Fontsource. The wordmark is 42 px on desktop. Headlines scale from 28 to 52 px. Check the longer Brazilian Portuguese labels before reducing type.
-- Use Segoe UI with system-ui and sans-serif fallbacks for reading and controls. The desktop lead deck is 19 px. Article paragraphs are 17 px with 1.65 line height.
+- Self-host Manrope Latin at weights 700 and 800 through Fontsource for headlines. The compact rail wordmark uses the 14 px workspace scale. Check the longer Brazilian Portuguese labels before reducing type.
+- Use Segoe UI with system-ui and sans-serif fallbacks for reading and controls. The lead panel deck is 16 px. Article paragraphs are 17 px with 1.65 line height.
 - Set type in relative units and allow navigation and reader controls to wrap when text size increases. Let the system highlight color define focus in forced colors.
-- Prefer 4 px increments for spacing, especially 8, 12, 16, 24, 32, 48 and 64 px. The centered page is at most 1376 px including gutters. Gutters step from 56 to 36, 20 and 14 px at 1160, 680 and 370 px.
-- Stack recent developments below the lead at 960 px. Collapse the navigation to a menu at 820 px and leave Search accessible. Check 320, 768, 1024 and 1440 px, keyboard focus, zoom and text resizing.
+- Prefer 4 px increments for spacing, especially 8, 12, 16, 24, 32, 48 and 64 px. Use fluid workspace gutters from 14 to 36 px.
+- Stack recent developments below the lead at 980 px. Replace the persistent rail with the toolbar menu at 850 px. Escape closes the mobile rail and restores focus. Check 320, 768, 1024 and 1440 px, keyboard focus, zoom and text resizing.
 
 ## Components and states
 
 | Component | Reading behavior |
 | --- | --- |
-| Masthead and navigation | The satellite is decorative beside a named home link. Show the language and account controls. Use a skip link and an underline on the active destination. |
+| Workspace navigation | The rail keeps the satellite beside a named home link. The toolbar identifies the current section and gives access to language and appearance. Use a skip link, visible active state and a labeled control that preserves the user's rail width. |
 | Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. |
 | Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Name previous and new values in reading order. Distinguish first visit, no change and new developments in words. |
 | Timeline and sources | Keep the announcement, scheduled event and publication labels distinct. Display the original precision of each date. Provide a usable citation link or a fictional bulletin with expandable details. |
@@ -46,6 +47,22 @@ Use the brand teal #0D9488 for the optical details of the satellite. The deeper 
 | Feedback | Give empty, loading, failure and offline states their own messages. Use stable status regions for source and interpretation completion. Keep focus at the triggering control and private content out of the offline shell. |
 
 Reuse [shared controls](frontend/src/UI.tsx), [icons](frontend/src/Icon.tsx), [time formatting](frontend/src/Timestamp.tsx) and [localized copy](frontend/src/i18n.ts). Keep a visible 3 px keyboard focus outline, generous tap targets and reduced-motion support. Avoid color-only status indicators.
+
+The [Gentum Finance](https://github.com/matheustecchio/gentum-finance)
+workspace supplies the rail, toolbar, panel treatment and palette family.
+Appearance previews update as the reader changes scheme, palette, accent,
+reading font or panel corners. The panel uses the same semantic tokens as
+stories. Readers can use the palette accent or a tested teal, indigo or amber
+variant for each scheme. The serif option affects story paragraphs and leaves
+controls, captions and the Manrope wordmark on their established typefaces.
+Square, classic and rounded corners apply to workspace panels.
+
+Saving synchronizes the light, dark or system mode for signed-in accounts.
+Palette selections for each scheme, the accent, reading font and corners stay
+on the current device. Reset restores those device defaults. System mode selects
+the corresponding saved palette and accent when the OS changes. Settings group
+reading preferences, appearance, sources, account security, AI and software
+updates. The personal RSS entry appears in the local browser edition.
 
 ## Artwork and review
 

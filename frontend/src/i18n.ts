@@ -265,6 +265,22 @@ const en = {
   desktopUpdatesDisabled:
     "Update checks and installation are disabled in this desktop build.",
   browserUpdatesInfo: "Desktop package updates are unavailable in the browser.",
+  updateChannel: "Update channel {channel}",
+  updateAutomatic: "Check for updates at startup",
+  updateCheck: "Check for updates",
+  updateChecking: "Checking for updates…",
+  updateInstall: "Download and install",
+  updateCancel: "Cancel update",
+  updateCurrent: "Tellurium is up to date.",
+  updateAvailable: "Version {version} is available.",
+  updateDownloading: "Downloading and verifying the signed package…",
+  updateCancelling: "Cancelling the download…",
+  updateInstalling: "Starting the installer…",
+  updateCancelled: "Update cancelled.",
+  updateOffline:
+    "The update channel could not be reached. Try again when connected.",
+  updateFailed: "The update failed. Check for updates to try again.",
+  updateUnverified: "The package could not be verified and was discarded.",
   releaseNotes: "Release notes",
   releaseNoteStories:
     "Follow evolving stories and review material changes alongside their sources.",
@@ -647,6 +663,23 @@ const pt: Record<keyof typeof en, string> = {
     "A verificação e a instalação de atualizações estão desativadas nesta versão para desktop.",
   browserUpdatesInfo:
     "Atualizações do pacote para desktop não estão disponíveis no navegador.",
+  updateChannel: "Canal de atualização {channel}",
+  updateAutomatic: "Verificar atualizações ao iniciar",
+  updateCheck: "Verificar atualizações",
+  updateChecking: "Verificando atualizações…",
+  updateInstall: "Baixar e instalar",
+  updateCancel: "Cancelar atualização",
+  updateCurrent: "O Tellurium está atualizado.",
+  updateAvailable: "A versão {version} está disponível.",
+  updateDownloading: "Baixando e verificando o pacote assinado…",
+  updateCancelling: "Cancelando o download…",
+  updateInstalling: "Abrindo o instalador…",
+  updateCancelled: "Atualização cancelada.",
+  updateOffline:
+    "Não foi possível acessar o canal. Tente novamente quando estiver online.",
+  updateFailed:
+    "A atualização falhou. Verifique as atualizações para tentar novamente.",
+  updateUnverified: "O pacote foi descartado porque a verificação falhou.",
   releaseNotes: "Notas da versão",
   releaseNoteStories:
     "Acompanhe histórias em andamento e confira as mudanças relevantes junto com suas fontes.",

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod transport;
+mod updates;
 fn app_navigation(url: &url::Url) -> bool {
     url.username().is_empty()
         && url.password().is_none()
@@ -12,10 +13,13 @@ fn main() {
         std::env::var("TELLURIUM_API_ORIGIN").unwrap_or_else(|_| "http://127.0.0.1:18080".into());
     let transport = transport::Transport::new(&origin).expect("Invalid operator API origin");
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(tokio::sync::Mutex::new(transport))
+        .manage(updates::DesktopUpdates::from_build())
         .invoke_handler(tauri::generate_handler![
             transport::api_request,
-            transport::open_external
+            transport::open_external,
+            updates::desktop_update
         ])
         .setup(|app| {
             let config = app

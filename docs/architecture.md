@@ -6,7 +6,8 @@ Tellurium 0.1.0 uses a modular Rust application with two long-lived processes. A
 flowchart LR
     W[Browser / PWA] -->|same-origin /api/v1| N[Web proxy]
     N --> A[Axum API]
-    D[Tauri reader] -->|two restricted commands| R[Native session client]
+    D[Tauri reader] -->|restricted reader commands| R[Native session client]
+    D -. approved Windows release build .-> U[Native signed updater]
     R --> A
     A --> P[(PostgreSQL)]
     F[Fictional sources] --> I[Ingestion worker]
@@ -18,6 +19,11 @@ flowchart LR
 ```
 
 The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Server code lives in [backend/src](../backend/src). Development, Compose and Windows all run the same reporting and analysis logic.
+
+The [desktop update channel](../desktop/README.md#signed-desktop-updates) is
+compiled separately from the reader transport. A normal build leaves it
+disabled. An approved build checks a fixed HTTPS origin through Rust, validates
+the signature and signed version, and starts installation after reader approval.
 
 ## From observation to story
 

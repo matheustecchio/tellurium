@@ -27,6 +27,13 @@
       ]
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "requireSignedVersion": true,
+      "windows": { "installMode": "basicUi" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": [

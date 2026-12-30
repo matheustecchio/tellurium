@@ -1058,6 +1058,17 @@ dd {
   border-top: 1px solid var(--line);
   padding-top: 24px;
 }
+.update-automatic {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.update-offer {
+  overflow-wrap: anywhere;
+}
+.update-notes {
+  white-space: pre-wrap;
+}
 .settings-sections {
   align-self: start;
   display: grid;

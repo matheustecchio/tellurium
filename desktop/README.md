@@ -53,7 +53,36 @@ Methods and resource shapes are allowlisted against the API contract, including 
 
 External opening accepts only exact HTTPS evidence links previously returned by a successful story/evidence GET, or terms/license links from reviewed approved entries returned by GET /sources, from the trusted API. Arbitrary URLs, credentials and nonstandard HTTPS ports are rejected. Loading a new story or registry replaces the previous link permissions. Expanding one citation keeps its siblings usable. A session change discards previous approvals. The desktop registry displays pending and rejected source addresses as text. The backend remains responsible for source review and display permission. Synthetic `/api/v1/evidence/...` citations stay within the reader. Native OS browser launching uses a validated URL through a small Rust library, without a shell plugin or a general-purpose command exposed to JavaScript.
 
-The CSP disallows remote scripts, remote network access, objects, frames, base changes and form submissions. Only packaged assets and Tauri IPC are allowed; inline styles support the shared UI. Navigation is limited to the packaged app origin, all child windows and downloads are denied, developer tools are disabled, and the sole capability has no plugin/core grants. There are no filesystem, shell, updater or arbitrary HTTP plugins. Tauri's asset handler falls back to `index.html` for history routes such as `/stories/route-24` and `/updates`; refreshing a reader route uses the shared frontend router. No operating-system custom URL scheme is registered.
+The WebView CSP disallows remote scripts, remote network access, objects, frames, base changes and form submissions. Only packaged assets and Tauri IPC are allowed; inline styles support the shared UI. Navigation is limited to the packaged app origin, all child windows and WebView downloads are denied, developer tools are disabled, and the sole capability has no plugin/core grants. Rust owns the constrained updater below. Tauri's asset handler falls back to `index.html` for history routes such as `/stories/route-24` and `/updates`; refreshing a reader route uses the shared frontend router. No operating-system custom URL scheme is registered.
+
+## Signed desktop updates
+
+The standard build leaves package updates disabled. The release channel is
+compiled into an approved Windows x64 release build using
+`TELLURIUM_UPDATER_MANIFEST` (an HTTPS URL with no credentials, query or fragment)
+and `TELLURIUM_UPDATER_PUBLIC_KEY` (the Tellurium updater public-key file contents).
+Set both only after the [signed distribution gate](../docs/desktop-distribution.md)
+has been reviewed. The API origin and the publisher RSS configuration cannot
+select the update channel.
+
+The main window can check, cancel and install the specific version it just
+checked. The installer must come from the manifest's HTTPS origin as an NSIS
+`-setup.exe`. Rust blocks redirects and sends no reader cookies or API credentials.
+It limits the package to 64 MiB with a two-minute download timeout. The Tauri
+updater verifies the package signature and its signed version before handing it
+to the installer. Cancel is available before installation, including during
+download. The checked offer expires after ten minutes. Startup checks are a
+local opt-in, and installation always takes an explicit action.
+
+Keep the updater signing key private and separate from any Windows code-signing
+identity. Sign and rehearse the candidate in a disposable Windows environment
+using an operator-approved release configuration. Use
+`tauri signer sign --app-version <version>` if signing a candidate separately, and
+verify that the manifest announces the signed version. The default tests use
+a synthetic, non-executable payload and public signature fixtures. They accept
+the expected signature and reject modified bytes, a different key and a wrong
+announced version without launching an installer. A real signed upgrade and
+recovery rehearsal are tracked in [#23](https://github.com/matheustecchio/tellurium/issues/23).
 
 ## Validation
 

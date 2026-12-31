@@ -11,6 +11,7 @@ import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
+import readerPackage from '../frontend/package.json' with { type: 'json' }
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const api = 'http://127.0.0.1:18187'
@@ -184,11 +185,28 @@ async function run() {
     await expect(p.locator('#profile-context')).toHaveValue('')
     stage = 'preferences'
     await check('/settings')
+    const appUpdates = p.getByRole('region', { name: 'App updates' })
+    await expect(appUpdates).toContainText(`Tellurium version ${readerPackage.version}`)
+    await expect(appUpdates).toContainText('Update checks and installation are disabled in this desktop build.')
+    await expect(appUpdates.getByRole('button')).toHaveCount(0)
+    assert.deepEqual(await p.evaluate(() =>
+      window.__TAURI__.core.invoke('desktop_update', { action: { kind: 'status' } }),
+    ), { status: 'disabled', channel: null })
+    await expect(p.getByRole('link', { name: 'Personal RSS' })).toHaveCount(0)
     await p.locator('#locale').selectOption('pt-BR')
     await p.locator('#theme').selectOption('dark')
+    await p.locator('#reader-accent').selectOption('indigo')
+    await p.locator('#reading-font').selectOption('serif')
+    await p.locator('#panel-corners').selectOption('square')
+    await expect(p.locator('.appearance-preview')).toHaveAttribute('data-scheme', 'dark')
+    await expect(p.locator('.appearance-preview')).toHaveCSS('border-radius', '0px')
     await btn('Save settings').click()
     await expect(p.locator('html')).toHaveAttribute('lang', 'pt-BR')
     assert.equal((await browserUser()).locale, 'pt-BR')
+    await check('/settings')
+    await expect(p.locator('#reader-accent')).toHaveValue('indigo')
+    await expect(p.locator('#reading-font')).toHaveValue('serif')
+    await expect(p.locator('#panel-corners')).toHaveValue('square')
     await check('/saved')
     await expect(p.locator('[data-story-id="route-24"]')).toBeVisible()
     stage = 'Portuguese interpretation and evidence'
@@ -235,7 +253,15 @@ async function run() {
       true,
     )
     stage = 'privacy'
-    assert.equal(await p.evaluate(() => localStorage.length + sessionStorage.length), 0)
+    assert.deepEqual(await p.evaluate(() => Object.keys(localStorage)), [
+      'tellurium.appearance.reader',
+    ])
+    assert.deepEqual(await p.evaluate(() => JSON.parse(localStorage.getItem('tellurium.appearance.reader'))), {
+      accent: 'indigo',
+      font: 'serif',
+      corners: 'square',
+    })
+    assert.equal(await p.evaluate(() => sessionStorage.length), 0)
     assert.equal(
       (await p.context().cookies()).some((c) => c.name === 'tellurium_session'),
       false,

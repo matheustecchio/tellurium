@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { api, type User, type Language } from "./api";
+import { api, type Language } from "./api";
 import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
 import { AccountGate, Loading, Failure } from "./UI";
 import { ReleaseNotes } from "./ReleaseNotes";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { personalRssHref } from "./native";
 export function AuthPage({ register = false }: { register?: boolean }) {
   const { locale, theme, t, identity } = useReader();
   const [email, setEmail] = useState("");
@@ -199,11 +201,24 @@ function TopicRow({
   );
 }
 export function SettingsPage() {
-  const { user, locale, theme, t, preferences, identity, choiceError } =
-    useReader();
+  const {
+    user,
+    locale,
+    theme,
+    t,
+    preferences,
+    identity,
+    choiceError,
+    palettes: savedPalettes,
+    readerAppearance,
+    setAppearance,
+  } = useReader();
   const [name, setName] = useState(user?.display_name ?? "");
   const [lang, setLang] = useState(locale);
   const [selectedTheme, setTheme] = useState(theme);
+  const [choices, setChoices] = useState(savedPalettes);
+  const [reader, setReader] = useState(readerAppearance);
+  const rssHref = personalRssHref(locale);
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState(false);
@@ -224,6 +239,7 @@ export function SettingsPage() {
       } else {
         await preferences(lang, selectedTheme);
       }
+      setAppearance(choices, reader);
       setSuccess(true);
     } catch {
       setError(true);
@@ -237,61 +253,66 @@ export function SettingsPage() {
         <p className="eyebrow">Tellurium / {t("account")}</p>
         <h1>{t("preferences")}</h1>
         <p className="deck">{t("preferencesIntro")}</p>
-        {user && <a href="/settings/security">{t("accountSecurity")}</a>}
       </header>
-      <form onSubmit={(event) => void save(event)}>
-        {user && (
-          <>
-            <label htmlFor="name">{t("displayName")}</label>
-            <input
-              id="name"
-              value={name}
-              minLength={1}
-              maxLength={80}
-              required
-              onChange={(event) => setName(event.target.value)}
-            />
-            <p className="meta">{user.email}</p>
-          </>
-        )}
-        <label htmlFor="locale">{t("language")}</label>
-        <select
-          id="locale"
-          value={lang}
-          onChange={(event) => setLang(event.target.value as Language)}
-        >
-          <option value="en">English</option>
-          <option value="pt-BR">Português brasileiro</option>
-        </select>
-        <label htmlFor="theme">{t("theme")}</label>
-        <select
-          id="theme"
-          value={selectedTheme}
-          onChange={(event) => setTheme(event.target.value as User["theme"])}
-        >
-          <option value="system">{t("system")}</option>
-          <option value="light">{t("light")}</option>
-          <option value="dark">{t("dark")}</option>
-        </select>
-        <button className="primary" disabled={pending}>
-          {t(pending ? "busy" : "saveSettings")}
-        </button>
-        {success && <p role="status">{t("settingsSaved")}</p>}
-        {(error || choiceError) && <p role="alert">{t("saveError")}</p>}
-      </form>
-      <p className="meta">
-        {t(user ? "accountDescription" : "anonymousPrefs")}
-      </p>
-      {user ? (
-        <a className="settings-link" href="/settings/analysis">
-          {t("profile")} →
-        </a>
-      ) : (
-        <a className="settings-link" href="/login">
-          {t("signin")} →
-        </a>
-      )}
-      <ReleaseNotes />
+      <div className="settings-workspace">
+        <nav className="settings-sections" aria-label={t("settings")}>
+          <a href="#reader-preferences">{t("preferences")}</a>
+          <a href="#appearance">{t("appearance")}</a>
+          <a href="#app-updates">{t("appUpdates")}</a>
+          <a href="/sources">{t("sources")}</a>
+          {rssHref && <a href={rssHref}>{t("personalRss")}</a>}
+          {user ? (
+            <>
+              <a href="/settings/security">{t("accountSecurity")}</a>
+              <a href="/settings/analysis">{t("profile")}</a>
+            </>
+          ) : (
+            <a href="/login">{t("signin")}</a>
+          )}
+        </nav>
+        <form id="reader-preferences" onSubmit={(event) => void save(event)}>
+          {user && (
+            <>
+              <label htmlFor="name">{t("displayName")}</label>
+              <input
+                id="name"
+                value={name}
+                minLength={1}
+                maxLength={80}
+                required
+                onChange={(event) => setName(event.target.value)}
+              />
+              <p className="meta">{user.email}</p>
+            </>
+          )}
+          <label htmlFor="locale">{t("language")}</label>
+          <select
+            id="locale"
+            value={lang}
+            onChange={(event) => setLang(event.target.value as Language)}
+          >
+            <option value="en">English</option>
+            <option value="pt-BR">Português brasileiro</option>
+          </select>
+          <AppearanceSettings
+            theme={selectedTheme}
+            setTheme={setTheme}
+            choices={choices}
+            setChoices={setChoices}
+            reader={reader}
+            setReader={setReader}
+          />
+          <button className="primary" disabled={pending}>
+            {t(pending ? "busy" : "saveSettings")}
+          </button>
+          {success && <p role="status">{t("settingsSaved")}</p>}
+          {(error || choiceError) && <p role="alert">{t("saveError")}</p>}
+          <p className="meta">
+            {t(user ? "accountDescription" : "anonymousPrefs")}
+          </p>
+        </form>
+        <ReleaseNotes />
+      </div>
     </div>
   );
 }

@@ -1,11 +1,38 @@
-// The browser bundle has no Tauri dependency. These are the only commands
-// exposed by the packaged reader. The Rust client owns all cookies and origins.
+// The browser bundle has no Tauri dependency. Rust owns cookies, news transport
+// and the separately configured updater channel.
+type UpdateAction =
+  | { kind: "status" | "check" | "cancel" }
+  | { kind: "install"; version: string };
+const updateStatuses = [
+  "disabled",
+  "idle",
+  "current",
+  "available",
+  "downloading",
+  "cancelling",
+  "installing",
+  "cancelled",
+  "offline",
+  "failed",
+  "unverified",
+] as const;
+export type DesktopUpdate = {
+  status: (typeof updateStatuses)[number];
+  channel: string | null;
+  version?: string;
+  notes?: string;
+};
+
 interface NativeCommands {
   invoke(
     command: "api_request",
     data: { path: string; method: string; body: string | null },
   ): Promise<{ status: number; body: string }>;
   invoke(command: "open_external", data: { url: string }): Promise<void>;
+  invoke(
+    command: "desktop_update",
+    data: { action: UpdateAction },
+  ): Promise<DesktopUpdate>;
 }
 declare global {
   interface Window {
@@ -19,6 +46,62 @@ export function desktop() {
     location.protocol === "tauri:" ||
     location.hostname === "tauri.localhost"
   );
+}
+
+export function personalRssHref(locale: "en" | "pt-BR"): string | null {
+  return import.meta.env.VITE_PERSONAL_RSS === "true" && !desktop()
+    ? `/personal-rss?lang=${locale}`
+    : null;
+}
+
+const automaticUpdateKey = "tellurium.updates.automatic";
+const disabledUpdate: DesktopUpdate = { status: "disabled", channel: null };
+export const desktopUpdateEvent = "tellurium-desktop-update";
+
+export function automaticUpdateCheck(): boolean {
+  try {
+    return localStorage.getItem(automaticUpdateKey) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function saveAutomaticUpdateCheck(enabled: boolean) {
+  try {
+    if (enabled) localStorage.setItem(automaticUpdateKey, "true");
+    else localStorage.removeItem(automaticUpdateKey);
+  } catch {
+    // The device can still check manually if local storage is unavailable.
+  }
+}
+
+export async function desktopUpdate(
+  action: UpdateAction,
+): Promise<DesktopUpdate> {
+  const core = window.__TAURI__?.core;
+  if (!core) return disabledUpdate;
+  const result = await core.invoke("desktop_update", { action });
+  if (result?.status === "disabled") return disabledUpdate;
+  if (
+    typeof result?.channel !== "string" ||
+    !updateStatuses.includes(result.status) ||
+    (result.status === "available" &&
+      (typeof result.version !== "string" || typeof result.notes !== "string"))
+  )
+    return disabledUpdate;
+  return result;
+}
+
+let startupCheckStarted = false;
+export async function runStartupUpdateCheck() {
+  if (!desktop() || startupCheckStarted || !automaticUpdateCheck()) return;
+  startupCheckStarted = true;
+  try {
+    await desktopUpdate({ kind: "check" });
+    window.dispatchEvent(new Event(desktopUpdateEvent));
+  } catch {
+    // An older shell may expose its release notes without an updater command.
+  }
 }
 
 export async function nativeRequest(

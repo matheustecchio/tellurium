@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "Only the two native reader commands, only in main.",
+  "description": "The main reader window receives no Tauri plugin permissions.",
   "windows": [
     "main"
   ],

@@ -3,6 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import { version } from "../package.json";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+import { runStartupUpdateCheck } from "./native";
 import {
   storyFixture,
   readerFixture,
@@ -70,10 +71,18 @@ const posts = () =>
   fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 it("shows Portuguese release notes and disabled updates in desktop settings", async () => {
   history.replaceState({}, "", "/settings");
-  const invoke = vi.fn().mockResolvedValue({
-    status: 200,
-    body: JSON.stringify({ user: { ...readerFixture, locale: "pt-BR" } }),
-  });
+  const invoke = vi.fn().mockImplementation((command) =>
+    Promise.resolve(
+      command === "desktop_update"
+        ? { status: "disabled", channel: null }
+        : {
+            status: 200,
+            body: JSON.stringify({
+              user: { ...readerFixture, locale: "pt-BR" },
+            }),
+          },
+    ),
+  );
   vi.stubGlobal("__TAURI__", { core: { invoke } });
 
   render(<App />);
@@ -92,11 +101,105 @@ it("shows Portuguese release notes and disabled updates in desktop settings", as
     ),
   ).toBeVisible();
   expect(updates.queryByRole("button")).not.toBeInTheDocument();
-  expect(invoke).toHaveBeenCalledExactlyOnceWith("api_request", {
+  expect(invoke).toHaveBeenCalledWith("api_request", {
     method: "GET",
     path: "/api/v1/session",
     body: null,
   });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("retries a desktop update check and requires an explicit install action", async () => {
+  history.replaceState({}, "", "/settings");
+  let checks = 0;
+  let installs = 0;
+  let cancelDownload: (() => void) | undefined;
+  const available = {
+    status: "available",
+    version: "0.2.0",
+    notes: "Review the new edition.",
+    channel: "updates.example.test",
+  };
+  const invoke = vi.fn().mockImplementation((command, data) => {
+    if (command === "api_request")
+      return Promise.resolve({
+        status: 200,
+        body: JSON.stringify({ user: readerFixture }),
+      });
+    const channel = available.channel;
+    switch (data.action.kind) {
+      case "check":
+        return Promise.resolve(
+          checks++ === 0 ? { status: "offline", channel } : available,
+        );
+      case "install":
+        if (installs++ === 0)
+          return Promise.resolve({ status: "unverified", channel });
+        return new Promise((resolve) => {
+          cancelDownload = () => resolve({ status: "cancelled", channel });
+        });
+      case "cancel":
+        if (cancelDownload) {
+          cancelDownload();
+          return Promise.resolve({ status: "cancelling", channel });
+        }
+        return Promise.resolve({ status: "cancelled", channel });
+      default:
+        return Promise.resolve({ status: "idle", channel });
+    }
+  });
+  vi.stubGlobal("__TAURI__", { core: { invoke } });
+  const user = userEvent.setup();
+  render(<App />);
+  const updates = within(
+    await screen.findByRole("region", { name: "App updates" }),
+  );
+  const automatic = await updates.findByRole("checkbox", {
+    name: "Check for updates at startup",
+  });
+  expect(automatic).not.toBeChecked();
+  expect(checks).toBe(0);
+  await user.click(updates.getByRole("button", { name: "Check for updates" }));
+  expect(
+    await updates.findByText(/update channel could not be reached/i),
+  ).toBeVisible();
+  await user.click(updates.getByRole("button", { name: "Check for updates" }));
+  expect(await updates.findByText("Review the new edition.")).toBeVisible();
+  expect(invoke).not.toHaveBeenCalledWith("desktop_update", {
+    action: { kind: "install", version: "0.2.0" },
+  });
+  await user.click(updates.getByRole("button", { name: "Cancel update" }));
+  expect(await updates.findByText("Update cancelled.")).toBeVisible();
+  await user.click(updates.getByRole("button", { name: "Check for updates" }));
+  await user.click(
+    await updates.findByRole("button", { name: "Download and install" }),
+  );
+  expect(
+    await updates.findByText(/package could not be verified/i),
+  ).toBeVisible();
+  expect(invoke).toHaveBeenCalledWith("desktop_update", {
+    action: { kind: "install", version: "0.2.0" },
+  });
+  await user.click(updates.getByRole("button", { name: "Check for updates" }));
+  await user.click(
+    await updates.findByRole("button", { name: "Download and install" }),
+  );
+  expect(
+    updates.getByRole("button", { name: "Check for updates" }),
+  ).toBeDisabled();
+  await user.click(updates.getByRole("button", { name: "Cancel update" }));
+  expect(await updates.findByText("Update cancelled.")).toBeVisible();
+  await user.click(automatic);
+  expect(localStorage.getItem("tellurium.updates.automatic")).toBe("true");
+  const checksBeforeStartup = checks;
+  await act(async () => {
+    await runStartupUpdateCheck();
+    await runStartupUpdateCheck();
+  });
+  expect(checks).toBe(checksBeforeStartup + 1);
+  expect(installs).toBe(2);
+  await user.click(automatic);
+  expect(localStorage.getItem("tellurium.updates.automatic")).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 

@@ -75,6 +75,25 @@ The frontend browser suite uses mocked responses and its own configured preview;
 the independent `tests/` suite proves real persistence and process integration.
 Both run in CI. Follow the [timetable guide](timetable.md) to try the same stages interactively.
 
+## Upgrading from built-in analysis
+
+Before switching an existing installation, use account export in the previous
+release if a reader wants a copy of their saved analysis context. Provider keys
+are write-only. Manage or revoke them through the provider. Take and verify an
+encrypted backup of the pre-upgrade database. Preserve the matching provider
+encryption key in the secret manager for the agreed recovery period.
+
+Update the API, worker and browser shell together. Have PWA readers activate the
+updated shell and install a matching Windows reader for native use. Earlier
+clients still show in-app analysis controls whose routes this API removes. The
+new release uses the [read-only assistant endpoint](assistant.md).
+
+Migration 0019 assigns story numbers and preserves the legacy provider rows and
+budgets. To roll back, restore the verified pre-upgrade archive to a separate
+private database and use the matching previous binaries and key. Follow the
+[restore and validation runbook](recovery.md#restore-and-validation) before
+cutover. Provider data retirement is a separate operation.
+
 ## Dedicated Compose installation and smoke
 
 Use the [private release rehearsal](private-release.md) for the disposable

@@ -19,6 +19,7 @@ async fn ask(app: &Router, name: &str, arguments: Value) -> (bool, String) {
         .oneshot(
             Request::post("/api/v1/mcp")
                 .header("content-type", "application/json")
+                .header("mcp-protocol-version", "2025-11-25")
                 .header("cookie", "tellurium_session=unused")
                 .body(Body::from(message.to_string()))
                 .unwrap(),
@@ -50,6 +51,24 @@ async fn an_upgrade_numbers_existing_stories_and_never_reuses_a_number() {
     let pool = &database.pool;
     let steps = migrations::migrator();
     steps.run_to(18, pool).await.unwrap();
+    let key_envelope = vec![1_u8; 32];
+    let context_envelope = vec![2_u8; 32];
+    sqlx::query(
+        "INSERT INTO provider_settings(reader_id,provider,model,key_ciphertext,context_ciphertext,key_version)
+         VALUES ('demo','openai-compatible','fixture-model',$1,$2,3)",
+    )
+    .bind(&key_envelope)
+    .bind(&context_envelope)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO analysis_budgets(reader_id,window_started_at,last_attempt_at,attempts)
+         VALUES ('demo',now(),now(),2)",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
     // The newest story sorts first by identifier, so the order has to come from its evidence.
     for (id, published) in [
         ("a-newest", "2026-03-03"),
@@ -99,17 +118,22 @@ async fn an_upgrade_numbers_existing_stories_and_never_reuses_a_number() {
         .unwrap();
     let route = db::story(pool, "route-24").await.unwrap().unwrap();
     assert_eq!(route.summary.number, 4);
-    assert_eq!(db::story_id(pool, 3).await.unwrap(), None);
-    // The upgrade also removes everything the in-app analysis stored.
-    let leftovers: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM (VALUES (to_regclass('provider_settings')),
-                (to_regclass('analysis_budgets')),(to_regclass('story_model_access'))) names(name)
-         WHERE name IS NOT NULL",
+    let reused: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM stories WHERE number=3)")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert!(!reused);
+    let profile: (String, Vec<u8>, Vec<u8>, i32, i16) = sqlx::query_as(
+        "SELECT model,key_ciphertext,context_ciphertext,key_version,attempts
+         FROM provider_settings JOIN analysis_budgets USING (reader_id) WHERE reader_id='demo'",
     )
     .fetch_one(pool)
     .await
     .unwrap();
-    assert_eq!(leftovers, 0);
+    assert_eq!(
+        profile,
+        ("fixture-model".into(), key_envelope, context_envelope, 3, 2)
+    );
     database.close().await;
 }
 
@@ -181,7 +205,7 @@ async fn an_article_follows_the_current_revision_and_cites_only_its_story() {
 }
 
 #[tokio::test]
-async fn an_assistant_reads_visible_stories_and_leaves_no_trace() {
+async fn an_assistant_reads_only_stories_with_external_permission_and_leaves_no_trace() {
     let database = support::Database::new().await;
     let pool = &database.pool;
     let app = api::router(pool.clone());
@@ -221,9 +245,46 @@ async fn an_assistant_reads_visible_stories_and_leaves_no_trace() {
     assert_eq!(list, "No stories found.");
     assert!(ask(&app, "get_story", json!({"number":9999})).await.0);
 
-    // The model grant covers processing by Tellurium. It does not limit what a
-    // reader asks their own assistant to read.
-    sqlx::query("UPDATE sources SET allow_ai=false")
+    // One restricted source is enough to withhold the mixed-source story.
+    sqlx::query("UPDATE sources SET allow_ai=false WHERE id='civic-desk'")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert!(db::story(pool, "market-repair").await.unwrap().is_some());
+    assert!(ask(&app, "get_story", json!({"number":market})).await.0);
+    assert_eq!(
+        ask(&app, "list_stories", json!({"topic":"economy"}))
+            .await
+            .1,
+        "No stories found."
+    );
+    let route = number("route-24").await;
+    assert!(!ask(&app, "get_story", json!({"number":route})).await.0);
+    assert!(ask(&app, "list_stories", json!({}))
+        .await
+        .1
+        .contains(&format!("#{route} · ")));
+
+    sqlx::query("UPDATE sources SET allow_ai=true, model_local_only=true WHERE id='civic-desk'")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert!(
+        db::story(pool, "market-repair")
+            .await
+            .unwrap()
+            .unwrap()
+            .summary
+            .ai_allowed
+    );
+    assert!(ask(&app, "get_story", json!({"number":market})).await.0);
+    assert_eq!(
+        ask(&app, "list_stories", json!({"topic":"economy"}))
+            .await
+            .1,
+        "No stories found."
+    );
+    sqlx::query("UPDATE sources SET model_local_only=false WHERE id='civic-desk'")
         .execute(pool)
         .await
         .unwrap();

@@ -18,7 +18,7 @@ Use Rust stable, rustfmt and clippy with warnings denied, SQLx parameter binding
 
 ## Editorial and privacy boundaries
 
-Treat all source text as untrusted data. No arbitrary scraping, paywall bypasses, third-party imagery or article reproduction. Require explicit permission before storage, display and model processing by Tellurium separately. The [assistant endpoint](docs/assistant.md) serves every displayed story to the assistant a reader chose, whatever the model permission says. Preserve attribution, publication time, event time and provenance. Always distinguish reported facts, uncertainty, context and generated interpretation. Duplicate coverage must never advance a reader cursor. A read acknowledges only the exact revision rendered.
+Treat all source text as untrusted data. No arbitrary scraping, paywall bypasses, third-party imagery or article reproduction. Require explicit permission before storage, display and AI use separately. The [assistant endpoint](docs/assistant.md) only serves stories whose sources allow external model use. Preserve attribution, publication time, event time and provenance. Always distinguish reported facts, uncertainty, context and generated interpretation. Duplicate coverage must never advance a reader cursor. A read acknowledges only the exact revision rendered.
 
 Do not add in-app AI analysis, model calls or provider credentials. Keep reader state, contact data and secrets out of the assistant endpoint, requests to other origins, logs, analytics, browser storage and fixtures. Keep health checks and errors free of sensitive data.
 

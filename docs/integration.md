@@ -32,7 +32,6 @@ Apply forward-only SQL files. Add each new entry to `backend/src/migrations.rs`.
 | 0011–0012 | Event times per source and reviewed USGS time corrections |
 | 0013–0018 | Reviewed editorial and public data sources, and editorial priority |
 | 0019 | Public story numbers, oldest story first, and optional structured articles |
-| 0020 | Removes provider settings, model budgets and the hosted model restriction. **Deletes stored provider keys and contexts** |
 
 ## HTTP and reader state
 

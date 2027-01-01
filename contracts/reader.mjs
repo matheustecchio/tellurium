@@ -94,6 +94,8 @@ console.log('Administrator source pause and recovery passed. Discovery remains d
 const before = await alice('getStory', route)
 const { result } = await guest('callAssistantTool', 'mcp', {
   method: 'POST',
+  clientHeader: false,
+  extraHeaders: { 'MCP-Protocol-Version': '2025-11-25' },
   body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_story', arguments: { number: before.number } } }
 })
 const [{ text }] = result.content

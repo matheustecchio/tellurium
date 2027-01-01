@@ -1,5 +1,5 @@
 //! Read-only Model Context Protocol endpoint for a reader's own assistant.
-//! It serves the public edition only. Cookies are ignored, so a request can
+//! It serves public stories with permission for external model use. Cookies are ignored, so a request can
 //! never see or change an account, a bookmark or a reading position.
 use super::Problem;
 use crate::{db, dto::StorySummary};
@@ -23,6 +23,7 @@ pub(super) const PATH: &str = "/api/v1/mcp";
 const VERSION: &str = "2026-07-28";
 /// Clients of these versions start with `initialize`. The first is preferred.
 const HANDSHAKE_VERSIONS: [&str; 2] = ["2025-11-25", "2025-06-18"];
+const SUPPORTED_VERSIONS: [&str; 3] = [VERSION, HANDSHAKE_VERSIONS[0], HANDSHAKE_VERSIONS[1]];
 const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
 const TOPICS: [&str; 7] = [
@@ -155,7 +156,7 @@ pub(super) async fn handle(
     };
     let mut result = match &call.action {
         Action::Discover => json!({
-            "supportedVersions":[VERSION],"capabilities":{"tools":{}},
+            "supportedVersions":SUPPORTED_VERSIONS,"capabilities":{"tools":{}},
             "instructions":INSTRUCTIONS,"ttlMs":3_600_000,"cacheScope":"public",
         }),
         Action::Initialize(version) => json!({
@@ -244,10 +245,20 @@ fn parse(headers: &HeaderMap, body: &[u8]) -> Result<Option<Call>, Failure> {
     let current = named.is_some() || version == Some(VERSION);
     if current {
         check_current(&id, method, &params, header)?;
-    } else if version.is_some_and(|version| !HANDSHAKE_VERSIONS.contains(&version))
-        && method != "initialize"
-    {
-        return Err(unsupported(&id, version.into()));
+    } else if method != "initialize" {
+        match version {
+            None => {
+                return Err(Failure::rejected(
+                    &id,
+                    HEADER_MISMATCH,
+                    "Missing protocol version header",
+                ));
+            }
+            Some(version) if !HANDSHAKE_VERSIONS.contains(&version) => {
+                return Err(unsupported(&id, version.into()));
+            }
+            Some(_) => {}
+        }
     }
     let action = match method {
         "server/discover" if current => Action::Discover,
@@ -320,7 +331,7 @@ fn check_current<'a>(
 
 fn unsupported(id: &Value, requested: Value) -> Failure {
     Failure {
-        data: Some(json!({"supported":[VERSION],"requested":requested})),
+        data: Some(json!({"supported":SUPPORTED_VERSIONS,"requested":requested})),
         ..Failure::rejected(id, UNSUPPORTED_VERSION, "Unsupported protocol version")
     }
 }
@@ -370,11 +381,7 @@ async fn read_story(pool: &PgPool, input: &StoryInput) -> Result<String, String>
             input.number
         )
     };
-    let id = db::story_id(pool, input.number)
-        .await
-        .map_err(unavailable)?
-        .ok_or_else(missing)?;
-    let story = db::story_for(pool, None, &id, input.language.tag())
+    let story = db::assistant_story(pool, input.number, input.language.tag())
         .await
         .map_err(unavailable)?
         .ok_or_else(missing)?;
@@ -389,7 +396,7 @@ async fn list_stories(pool: &PgPool, input: &StoriesInput) -> Result<String, Str
         view: "latest".into(),
         ..Default::default()
     };
-    let stories: Vec<StorySummary> = db::list_for(pool, None, &query)
+    let stories: Vec<StorySummary> = db::assistant_list(pool, &query)
         .await
         .map_err(unavailable)?;
     Ok(render::list(&stories))

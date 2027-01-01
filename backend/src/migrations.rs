@@ -92,11 +92,6 @@ pub fn migrator() -> Migrator {
             "story numbers and articles",
             include_str!("../migrations/0019_story_numbers_and_articles.sql"),
         ),
-        (
-            20,
-            "remove in app analysis",
-            include_str!("../migrations/0020_remove_in_app_analysis.sql"),
-        ),
     ];
     Migrator::with_migrations(
         files

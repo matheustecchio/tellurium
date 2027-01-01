@@ -94,6 +94,32 @@ private database and use the matching previous binaries and key. Follow the
 [restore and validation runbook](recovery.md#restore-and-validation) before
 cutover. Provider data retirement is a separate operation.
 
+## Retiring legacy provider data
+
+Migration 0020 drops the two legacy analysis tables only when both are empty.
+Schedule this separately from migration 0019. Keep running a release that ends
+at 0019 until the installation owner authorizes retirement.
+
+1. Notify affected readers while they can still use the old release's export.
+   Let them save their analysis context and manage their provider keys directly.
+2. Quiesce all clients and jobs that could write to the database. Verify an
+   encrypted backup and rehearse its restore in quarantine using the 0019
+   release's migration tool. Retain the matching encryption key and archive
+   until their agreed expiry.
+3. Review only aggregate counts in `provider_settings` and `analysis_budgets`.
+   An authorized database operator can remove the approved rows in a separate
+   maintenance transaction. If any row still requires retention, defer the
+   migration. Keep the installation quiescent.
+4. Run the new release's packaged `migrate` executable. Migration 0020 locks
+   both tables and aborts if it finds any remaining rows. Start the new API
+   and worker after the migration succeeds. Verify the public reader and MCP
+   tools, including an externally permitted story and one that stays out of
+   the assistant.
+
+For rollback after retirement, validate the pre-retirement archive in a
+separate private database using the matching 0019 release and key before
+cutover. Follow the [restore runbook](recovery.md#restore-and-validation).
+
 ## Dedicated Compose installation and smoke
 
 Use the [private release rehearsal](private-release.md) for the disposable

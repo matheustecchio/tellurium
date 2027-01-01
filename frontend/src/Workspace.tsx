@@ -64,6 +64,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   const [error, setError] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const rail = useRef<HTMLElement>(null);
+  const toolbar = useRef<HTMLElement>(null);
   const content = useRef<HTMLElement>(null);
   const focusOnNavigate = useRef(false);
   const path = location.pathname;
@@ -108,8 +109,13 @@ export function Workspace({ children }: { children: ReactNode }) {
     }
   }, [route]);
   useEffect(() => {
-    if (menu)
-      rail.current?.querySelector<HTMLAnchorElement>(".rail-nav a")?.focus();
+    if (!menu) return;
+    // Enlarged text grows the toolbar; the mobile menu starts below it.
+    rail.current?.style.setProperty(
+      "--toolbar-height",
+      `${toolbar.current?.offsetHeight}px`,
+    );
+    rail.current?.querySelector<HTMLAnchorElement>(".rail-nav a")?.focus();
   }, [menu]);
 
   function navigate(event: MouseEvent<HTMLDivElement>) {
@@ -303,7 +309,7 @@ export function Workspace({ children }: { children: ReactNode }) {
           </div>
         </nav>
         <div className="app-workspace">
-          <header className="app-toolbar">
+          <header className="app-toolbar" ref={toolbar}>
             <div className="workspace-title">
               <button
                 type="button"

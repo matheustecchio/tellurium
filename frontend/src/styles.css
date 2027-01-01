@@ -962,6 +962,9 @@ dd {
 .settings-paper .page-heading {
   padding-top: 0;
 }
+.settings-paper .meta {
+  overflow-wrap: anywhere;
+}
 .settings-workspace {
   display: grid;
   grid-template-columns: minmax(9rem, 0.6fr) minmax(0, 1.4fr);

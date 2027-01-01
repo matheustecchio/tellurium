@@ -28,10 +28,10 @@ export function account() {
 
 export function client() {
   let cookie
-  return async function request(operation, route, { method = 'GET', body, status = 200, clientHeader = true } = {}) {
+  return async function request(operation, route, { method = 'GET', body, status = 200, clientHeader = true, extraHeaders = {} } = {}) {
     const target = new URL(route, api)
     assert.equal(target.origin, api.origin)
-    const headers = {}
+    const headers = { ...extraHeaders }
     if (cookie) headers.Cookie = cookie
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     if (method !== 'GET' && clientHeader) headers['X-Tellurium-Client'] = '1'

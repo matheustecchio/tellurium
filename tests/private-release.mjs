@@ -148,8 +148,8 @@ function exchange(path, { method = 'GET', value, cookie, ca = cert, acceptHost =
   })
 }
 let session = ''
-async function api(path, expected, method = 'GET', value) {
-  const response = await exchange('/api/v1/' + path, { method, value, cookie: session })
+async function api(path, expected, method = 'GET', value, headers) {
+  const response = await exchange('/api/v1/' + path, { method, value, headers, cookie: session })
   if (response.status !== expected)
     throw Error('unexpected status ' + response.status + ' expected ' + expected)
   check(response.headers['cache-control']?.includes('no-store'))
@@ -327,7 +327,7 @@ async function rehearsal() {
   const { result } = await api('mcp', 200, 'POST', {
     jsonrpc: '2.0', id: 1, method: 'tools/call',
     params: { name: 'get_story', arguments: { number: original.number } },
-  })
+  }, { 'MCP-Protocol-Version': '2025-11-25' })
   check(!result.isError && result.content[0].text.startsWith('# Story #' + original.number + ': '))
   await assertReader()
 

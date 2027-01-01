@@ -13,13 +13,14 @@ have an assistant they trust, with their own context and subscription.
 Remove the analysis and its provider settings from every part of the product.
 Give each story a short public number and offer a read-only
 [assistant endpoint](../assistant.md) that returns stories by number. The
-endpoint serves everything a guest can read. It ignores the separate source
-permission for model use, which covers processing by Tellurium itself.
+endpoint serves visible stories when all of their sources permit external
+model use. It enforces missing grants and local-only restrictions for both
+lookup and listing.
 
 ## Consequences
 
-Tellurium sends nothing to a model and holds no provider secret. Migration 0020
-deletes stored provider keys, contexts and budgets. They cannot be recovered
-without a backup and its original encryption key. The quality of an analysis
-depends on the reader's assistant. Story numbers are permanent, so a number is
-never given to another story, even after a deletion.
+Tellurium sends nothing to a model. Migration 0019 preserves encrypted provider
+settings and budgets saved by earlier versions. Retirement of those records
+requires a separate decision and a verified recovery plan. The quality of an
+analysis depends on the reader's assistant. Story numbers are permanent, so a
+number is never given to another story, even after a deletion.

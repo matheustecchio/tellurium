@@ -408,7 +408,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Read-only Model Context Protocol endpoint for a reader's own assistant. It accepts one JSON-RPC message, ignores cookies and never changes reader state. The get_story and list_stories tools return every visible story. Requests with an Origin header are refused, so web pages cannot use it. It supports protocol version 2026-07-28 without a session, and 2025-11-25 and 2025-06-18 through initialize. */
+        /** @description Read-only Model Context Protocol endpoint for a reader's own assistant. It accepts one JSON-RPC message, ignores cookies and never changes reader state. Every source in a returned story must permit display and external model use. Requests with an Origin header are refused. Version 2026-07-28 uses per-request metadata. Versions 2025-11-25 and 2025-06-18 use initialize. */
         post: operations["callAssistantTool"];
         delete?: never;
         options?: never;
@@ -587,7 +587,7 @@ export interface components {
             /** Format: date-time */
             read_at: string | null;
             synthetic: boolean;
-            /** @description Source terms allow Tellurium itself to process the text with a model. This does not limit an assistant chosen by the reader. */
+            /** @description Source terms allow model use. The assistant endpoint also checks restrictions on external model use. */
             ai_allowed: boolean;
             /** @enum {string} */
             latest_status: "confirmed" | "disputed" | "unknown";
@@ -1319,7 +1319,14 @@ export interface operations {
     callAssistantTool: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Required for requests after legacy initialization, and for all requests using protocol 2026-07-28. */
+                "MCP-Protocol-Version"?: "2026-07-28" | "2025-11-25" | "2025-06-18";
+                /** @description Required for requests using protocol 2026-07-28. Must match the JSON-RPC method. */
+                "Mcp-Method"?: string;
+                /** @description Required for tools/call using protocol 2026-07-28. Must match the tool name in params. */
+                "Mcp-Name"?: string;
+            };
             path?: never;
             cookie?: never;
         };

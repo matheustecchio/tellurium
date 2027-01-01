@@ -91,6 +91,22 @@ pub async fn list_for(
     if query.view == "home" && query.q.is_empty() && query.topic.is_empty() {
         return home(pool, reader, query).await;
     }
+    list_rows(pool, reader, query, false).await
+}
+
+pub(crate) async fn assistant_list(
+    pool: &PgPool,
+    query: &FeedQuery,
+) -> Result<Vec<StorySummary>, sqlx::Error> {
+    list_rows(pool, None, query, true).await
+}
+
+async fn list_rows(
+    pool: &PgPool,
+    reader: Option<&str>,
+    query: &FeedQuery,
+    assistant: bool,
+) -> Result<Vec<StorySummary>, sqlx::Error> {
     sqlx::query_as(summaries!(
         "
         WHERE ($3='' OR strpos(
@@ -102,6 +118,9 @@ pub async fn list_for(
           AND ($5<>'bookmarks' OR b.story_id IS NOT NULL)
           AND ($5<>'history' OR r.story_id IS NOT NULL)
           AND ($5<>'updates' OR r.revision < s.revision)
+          AND (NOT $8 OR EXISTS (
+                SELECT 1 FROM story_model_access access
+                WHERE access.id=s.id AND access.hosted_ai_allowed))
         ORDER BY CASE WHEN $5='home' THEN (f.topic IS NOT NULL)::int ELSE 0 END DESC,
                  CASE WHEN $5='home' AND r.revision<s.revision THEN 1 ELSE 0 END DESC,
                  CASE WHEN $5='history' THEN r.read_at END DESC,
@@ -116,6 +135,7 @@ pub async fn list_for(
     .bind(&query.view)
     .bind(query.limit)
     .bind(query.offset)
+    .bind(assistant)
     .fetch_all(pool)
     .await
 }
@@ -171,19 +191,51 @@ pub async fn story_for(
     id: &str,
     lang: &str,
 ) -> Result<Option<Story>, sqlx::Error> {
+    story_by_key(pool, reader, lang, StoryKey::Id(id)).await
+}
+
+pub(crate) async fn assistant_story(
+    pool: &PgPool,
+    number: i32,
+    lang: &str,
+) -> Result<Option<Story>, sqlx::Error> {
+    story_by_key(pool, None, lang, StoryKey::AssistantNumber(number)).await
+}
+
+enum StoryKey<'a> {
+    Id(&'a str),
+    AssistantNumber(i32),
+}
+
+async fn story_by_key(
+    pool: &PgPool,
+    reader: Option<&str>,
+    lang: &str,
+    key: StoryKey<'_>,
+) -> Result<Option<Story>, sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         .execute(&mut *tx)
         .await?;
-    let summary = sqlx::query_as(summaries!(" WHERE s.id=$3"))
-        .bind(reader)
-        .bind(lang)
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?;
+    let (id, number) = match key {
+        StoryKey::Id(id) => (Some(id), None),
+        StoryKey::AssistantNumber(number) => (None, Some(number)),
+    };
+    let summary: Option<StorySummary> = sqlx::query_as(summaries!(
+        " WHERE s.id=$3 OR (s.number=$4 AND EXISTS (
+                SELECT 1 FROM story_model_access access
+                WHERE access.id=s.id AND access.hosted_ai_allowed))"
+    ))
+    .bind(reader)
+    .bind(lang)
+    .bind(id)
+    .bind(number)
+    .fetch_optional(&mut *tx)
+    .await?;
     let Some(summary) = summary else {
         return Ok(None);
     };
+    let id = &summary.id;
     let (context, article): (String, Option<String>) = sqlx::query_as(
         "
         SELECT CASE WHEN $2='pt-BR' THEN COALESCE(context_pt,context) ELSE context END,
@@ -230,14 +282,6 @@ pub async fn story_for(
         timeline,
         sources,
     }))
-}
-
-/// Find the visible story behind a public number such as #12.
-pub async fn story_id(pool: &PgPool, number: i32) -> Result<Option<String>, sqlx::Error> {
-    sqlx::query_scalar("SELECT id FROM visible_stories WHERE number=$1")
-        .bind(number)
-        .fetch_optional(pool)
-        .await
 }
 
 // Compatibility for the local fixture CLI only. Never call this from HTTP handlers.

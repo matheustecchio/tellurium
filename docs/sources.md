@@ -2,7 +2,7 @@
 
 The executable registry starts in [migration 0003](../backend/migrations/0003_sources.sql). Each row records terms and license links, attribution, separate permissions, review state and date. The sources endpoint exposes policy and sanitized health, including failures, latest success and the next retry. Only an administrator can toggle intake. The operator command below records restrictive decisions. A grant, renewal or expansion of rights requires a separately reviewed migration.
 
-**Model use** records whether the source terms allow Tellurium itself to process the text with a model. Tellurium currently runs none. The column does not limit the [assistant endpoint](assistant.md), which returns every displayed story to the assistant a reader chose, as decided on 2026-12-31.
+**Model use** records whether the source terms allow the text to be processed with a model. Tellurium runs no model. The [assistant endpoint](assistant.md) requires every source in a story to allow both display and external model use. Sources restricted to local model processing stay out of the endpoint.
 
 | Source | Permitted scope | Attribution | Storage | Display | Model use | Initial state |
 | --- | --- | --- | --- | --- | --- | --- |

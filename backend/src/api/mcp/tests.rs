@@ -58,7 +58,10 @@ async fn current_clients_discover_and_list_tools_without_a_handshake() {
     .await;
     assert_eq!(status, 200);
     assert_eq!(value["id"], "a");
-    assert_eq!(value["result"]["supportedVersions"], json!([VERSION]));
+    assert_eq!(
+        value["result"]["supportedVersions"],
+        json!(SUPPORTED_VERSIONS)
+    );
     assert_eq!(value["result"]["resultType"], "complete");
     assert_eq!(
         value["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
@@ -130,6 +133,12 @@ async fn current_requests_reject_missing_metadata_mismatches_and_other_versions(
         let (status, value) = send("POST", &headers, body).await;
         assert_eq!(status, 400);
         assert_eq!(value["error"]["code"], code);
+        if code == -32022 {
+            assert_eq!(
+                value["error"]["data"]["supported"],
+                json!(SUPPORTED_VERSIONS)
+            );
+        }
     }
 }
 
@@ -166,6 +175,14 @@ async fn earlier_clients_negotiate_a_handshake_version() {
     )
     .await;
     assert_eq!(status, 400);
+    let (status, value) = send(
+        "POST",
+        &[],
+        json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}).to_string(),
+    )
+    .await;
+    assert_eq!(status, 400);
+    assert_eq!(value["error"]["code"], -32020);
 }
 
 #[tokio::test]
@@ -233,7 +250,7 @@ async fn tool_arguments_are_checked_before_any_query() {
 fn a_story_is_rendered_with_its_article_unknowns_and_credits() {
     let mut story: crate::dto::Story = serde_json::from_value(json!({
         "id":"rate","number":7,"topic":"economy","title":"Rate holds","summary":"The rate held.",
-        "updated_at":"2026-12-02T11:00:00Z","event_at":null,"revision":2,"unread_count":0,
+        "updated_at":"2026-12-02T11:00:00Z","event_at":"2026-12-01T10:15:00Z","revision":2,"unread_count":0,
         "source_count":1,"read_revision":null,"bookmarked":false,"read_at":null,"synthetic":false,
         "ai_allowed":false,"latest_status":"confirmed","context":"Seasonally adjusted.",
         "article":{"points":["It held."],"unknowns":["The cause."],
@@ -250,12 +267,14 @@ fn a_story_is_rendered_with_its_article_unknowns_and_credits() {
     let text = render::story(&story);
     for part in [
         "# Story #7: Rate holds",
-        "Type: real reporting · Topic: economy · Updated: 2026-12-02 · Status: confirmed",
+        "Type: real reporting · Topic: economy · Updated: 2026-12-02T11:00:00Z · Status: confirmed",
+        "Event time: 2026-12-01T10:15:00Z",
         "## Key points\n- It held.",
         "## Same rate\nNo change.\nSource: Statistics Office",
         "|  | Now |\n| --- | --- |\n| A \\| B | 4.7% |\nSource: Statistics Office",
         "## Context\nSeasonally adjusted.\n\n## Still unknown\n- The cause.",
-        "- 2026-12-02 · confirmed · November. Fewer people. (142,600 → 140,000) [Statistics Office]",
+        "- 2026-12-02T11:00:00Z · confirmed · November. Fewer people. (142,600 → 140,000) [Statistics Office]",
+        "\"Monthly rate\", 2026-12-02T11:00:00Z",
         "https://example.com/rate · Statistics Office · Licence: https://example.com/licence",
     ] {
         assert!(text.contains(part), "missing {part:?} in\n{text}");
@@ -263,13 +282,22 @@ fn a_story_is_rendered_with_its_article_unknowns_and_credits() {
     assert!(text.ends_with("mention what is still unknown."));
     assert_eq!(
         render::list(std::slice::from_ref(&story.summary)),
-        "#7 · Rate holds · economy · 2026-12-02 · real reporting"
+        "#7 · Rate holds · economy · 2026-12-02T11:00:00Z · real reporting"
     );
     story.summary.synthetic = true;
+    story.summary.date_only = true;
+    story.summary.event_at = Some(time::macros::datetime!(2026-12-01 00:00 UTC));
     story.article = None;
+    story.sources[0].date_only = true;
+    story.sources[0].reported_event_at = story.summary.event_at;
+    story.sources[0].event_timing = "date-only".into();
     story.sources[0].url = "/api/v1/evidence/own".into();
     let text = render::story(&story);
     assert!(text.contains("FICTIONAL demonstration story, not real news"));
     assert!(!text.contains("Still unknown") && !text.contains("/api/v1/"));
+    assert!(text.contains("Event date: 2026-12-01\n"));
+    assert!(text.contains("Reported event: 2026-12-01 (date-only)"));
+    assert!(text.contains("2026-12-02 · confirmed"));
+    assert!(!text.contains("T00:00:00Z") && !text.contains("T11:00:00Z"));
     assert_eq!(render::list(&[]), "No stories found.");
 }

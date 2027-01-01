@@ -39,7 +39,7 @@ An anonymous request has no cursor. First visits establish a baseline. The UI ca
 
 ## From story to assistant
 
-Each story gets a permanent public number when it is first stored. A reader can quote it to their own assistant, which reads the story through the [assistant endpoint](assistant.md) at `/api/v1/mcp`. The endpoint renders the same `visible_stories` data as the reader, ignores sessions and has no write path. No server process calls a model.
+Each story gets a permanent public number when it is first stored. A reader can quote it to their own assistant, which reads the story through the [assistant endpoint](assistant.md) at `/api/v1/mcp`. Lookup and listing enforce external model permission on every source of a visible story. The endpoint ignores sessions and has no write path. No server process calls a model.
 
 ## Process and persistence decisions
 

@@ -118,7 +118,7 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     await expect(page.locator('.story-header .story-number')).toHaveText('#' + current.number)
     const snapshot = JSON.stringify(current)
     const ask = (headers = {}) => page.request.post(origin + '/api/v1/mcp', {
-      headers,
+      headers: { 'MCP-Protocol-Version': '2025-11-25', ...headers },
       data: {
         jsonrpc: '2.0', id: 1, method: 'tools/call',
         params: { name: 'get_story', arguments: { number: current.number } },

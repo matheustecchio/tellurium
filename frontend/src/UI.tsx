@@ -68,8 +68,39 @@ export function ExternalLink({
   );
 }
 // Readers quote this number, for example to an assistant connected to Tellurium.
-export function StoryNumber({ story }: { story: Pick<Summary, "number"> }) {
-  return <span className="story-number">#{story.number}</span>;
+function StoryNumber({ story }: { story: Pick<Summary, "number"> }) {
+  const { readerAppearance } = useReader();
+  return readerAppearance.numbers ? (
+    <span className="story-number">#{story.number}</span>
+  ) : null;
+}
+// The topic and the number are separate labels. The origin stays plain text.
+export function StoryLabels({
+  story,
+  children,
+}: {
+  story: Pick<Summary, "number" | "topic" | "synthetic" | "source_kind">;
+  children?: ReactNode;
+}) {
+  const { t } = useReader();
+  return (
+    <div className="kicker">
+      <p className="eyebrow">
+        <span className="story-topic">
+          <TopicName id={story.topic} />
+        </span>{" "}
+        <StoryNumber story={story} />
+      </p>
+      {story.synthetic ? (
+        <span className="synthetic">{t("synthetic")}</span>
+      ) : (
+        story.source_kind === "official" && (
+          <span className="synthetic">{t("official")}</span>
+        )
+      )}
+      {children}
+    </div>
+  );
 }
 export function TopicName({ id }: { id: string }) {
   const { t } = useReader();

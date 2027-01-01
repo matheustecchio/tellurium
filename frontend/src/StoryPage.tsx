@@ -6,14 +6,7 @@ import { Timestamp } from "./Timestamp";
 import { EditorialArt } from "./EditorialArt";
 import { ReadNotice, Citation, Timeline, ValueChange } from "./StoryReporting";
 import { ArticleBody } from "./ArticleBody";
-import {
-  Bookmark,
-  StoryNumber,
-  TopicName,
-  StateLabel,
-  Loading,
-  Failure,
-} from "./UI";
+import { Bookmark, StoryLabels, StateLabel, Loading, Failure } from "./UI";
 export function StoryContent({ story }: { story: Story }) {
   const { t } = useReader();
   useEffect(() => {
@@ -34,12 +27,7 @@ export function StoryContent({ story }: { story: Story }) {
       </a>
       <article>
         <header className="story-header">
-          <p className="eyebrow">
-            <StoryNumber story={story} />
-            <TopicName id={story.topic} />
-            {story.synthetic && <> / {t("synthetic")}</>}
-            {!story.synthetic && <> / {t("official")}</>}
-          </p>
+          <StoryLabels story={story} />
           <h1 id={`title-${story.id}`}>{story.title}</h1>
           <p className="deck">{story.summary}</p>
           <div className="story-toolbar">

@@ -20,13 +20,32 @@ const paths = {
   clock: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2",
   settings:
     "M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M14 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM18 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  check: "m5 13 4 4L19 7",
+  hash: "M4 9h16M4 15h16M10 3 8 21m8-18-2 18",
+  image:
+    "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM10 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm10 6-4-4-9 9",
+  text: "M4 6h16M4 12h16M4 18h9",
+  scroll: "m7 4 5 5 5-5M7 11l5 5 5-5M5 21h14",
+  globe:
+    "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c3.5 4 3.5 14 0 18-3.5-4-3.5-14 0-18Z",
+  palette:
+    "M12 3a9 9 0 1 0 0 18c1.6 0 2-1.2 1.4-2.4-.7-1.3.2-2.6 1.7-2.6H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10ZM7.5 12h.01M9.5 8h.01M14.5 8h.01",
+  drop: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z",
+  corners: "M4 20v-7a9 9 0 0 1 9-9h7",
+  density: "M4 4h16M4 20h16M8 9h8v6H8z",
+  font: "M5 7V4h14v3M12 4v16m-3 0h6",
+  textSize: "m2 18 5-12 5 12M4 14h6m4 4 3.5-8 3.5 8m-6-3h5",
+  book: "M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2Zm0 0v14",
+  shield: "m12 3 8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+  download: "M12 4v11m-5-5 5 5 5-5M5 20h14",
 };
+export type IconName = keyof typeof paths;
 export function Icon({
   name,
   size = 18,
   filled = false,
 }: {
-  name: keyof typeof paths;
+  name: IconName;
   size?: number;
   filled?: boolean;
 }) {

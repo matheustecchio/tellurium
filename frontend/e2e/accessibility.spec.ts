@@ -83,15 +83,12 @@ test("the page title names the section or story after in-app navigation", async 
   await expect(page).toHaveTitle("Latest · Tellurium");
 });
 
-test("toggles and save buttons keep keyboard focus while they write", async ({
-  page,
-}) => {
+test("toggles keep keyboard focus while they write", async ({ page }) => {
   const state = await mockApi(page, { signedIn: true, admin: true });
   await slowWrites(page);
   const cases: [string, () => Locator][] = [
     ["/stories/route-24", () => page.locator(".bookmark button")],
     ["/topics", () => page.locator(".topic-row button").first()],
-    ["/settings", () => page.getByRole("button", { name: "Save settings" })],
     ["/sources", () => page.getByRole("button", { name: /intake/ }).first()],
   ];
   for (const [path, locate] of cases) {
@@ -110,20 +107,18 @@ test("toggles and save buttons keep keyboard focus while they write", async ({
   expect(state.errors).toEqual([]);
 });
 
-test("saving a new language announces the result and keeps focus", async ({
+test("a new language saves itself, announces the result and keeps focus", async ({
   page,
 }) => {
   await mockApi(page, { signedIn: true });
   await page.goto("/settings");
+  await page.locator("#locale").focus();
   await page.locator("#locale").selectOption("pt-BR");
-  await press(page, page.getByRole("button", { name: "Save settings" }));
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(
     page.getByRole("status").filter({ hasText: "Configurações salvas." }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Salvar configurações" }),
-  ).toBeFocused();
+  await expect(page.locator("#locale")).toBeFocused();
   // A change from the toolbar still reaches the settings form.
   await page.locator("#header-lang").selectOption("en");
   await expect(page.locator("#locale")).toHaveValue("en");

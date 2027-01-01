@@ -10,8 +10,8 @@ export const palettes = {
     {
       name: "White",
       colors: [
-        "#f2f3f5",
-        "#ffffff",
+        "#eceef2",
+        "#f6f7f9",
         "#ffffff",
         "#e9ebef",
         "#dedfe3",
@@ -55,7 +55,7 @@ export const palettes = {
         "#eee4df",
         "#ded3d0",
         "#524f67",
-        "#716982",
+        "#675f78",
         "#984361",
       ],
     },
@@ -185,16 +185,46 @@ const fonts = {
   system: '"Segoe UI", system-ui, sans-serif',
   serif: 'Georgia, "Times New Roman", serif',
 } as const;
-const corners = { square: "0px", classic: "9px", soft: "14px" } as const;
+const corners = { square: "0px", classic: "14px", soft: "22px" } as const;
+const textSizes = {
+  standard: "1.0625rem",
+  large: "1.1875rem",
+  larger: "1.3125rem",
+} as const;
 export type ReaderAppearance = {
   accent: "palette" | keyof typeof accents;
   font: keyof typeof fonts;
   corners: keyof typeof corners;
+  density: "comfortable" | "compact";
+  textSize: keyof typeof textSizes;
+  numbers: boolean;
+  images: boolean;
+  summaries: boolean;
+  autoLoad: boolean;
 };
 export const defaultReaderAppearance: ReaderAppearance = {
   accent: "palette",
   font: "system",
   corners: "classic",
+  density: "comfortable",
+  textSize: "standard",
+  numbers: true,
+  images: true,
+  summaries: true,
+  autoLoad: true,
+};
+const readerOptions: {
+  [K in keyof ReaderAppearance]: readonly ReaderAppearance[K][];
+} = {
+  accent: ["palette", "teal", "indigo", "amber"],
+  font: ["system", "serif"],
+  corners: ["square", "classic", "soft"],
+  density: ["comfortable", "compact"],
+  textSize: ["standard", "large", "larger"],
+  numbers: [true, false],
+  images: [true, false],
+  summaries: [true, false],
+  autoLoad: [true, false],
 };
 const media = window.matchMedia?.("(prefers-color-scheme: dark)");
 const readSystem = () => media?.matches === true;
@@ -228,16 +258,13 @@ export function readPalettes(): PaletteChoices {
 export function readReaderAppearance(): ReaderAppearance {
   try {
     const saved = JSON.parse(localStorage.getItem(deviceKey) ?? "null");
-    const { accent, font, corners: shape } = saved ?? {};
-    return {
-      accent: Object.hasOwn(accents, accent)
-        ? accent
-        : defaultReaderAppearance.accent,
-      font: Object.hasOwn(fonts, font) ? font : defaultReaderAppearance.font,
-      corners: Object.hasOwn(corners, shape)
-        ? shape
-        : defaultReaderAppearance.corners,
-    };
+    return Object.fromEntries(
+      Object.entries(defaultReaderAppearance).map(([key, fallback]) => {
+        const options: readonly unknown[] =
+          readerOptions[key as keyof ReaderAppearance];
+        return [key, options.includes(saved?.[key]) ? saved[key] : fallback];
+      }),
+    ) as ReaderAppearance;
   } catch {
     return defaultReaderAppearance;
   }
@@ -267,6 +294,7 @@ export function appearanceTokens(
     muted,
     accent,
     "reading-font": fonts[reader.font],
+    "reading-size": textSizes[reader.textSize],
     "panel-radius": corners[reader.corners],
     active: `color-mix(in srgb, ${ink} 15%, ${rail})`,
     change: `color-mix(in srgb, ${accent} 12%, ${panel})`,
@@ -280,6 +308,8 @@ export function applyAppearance(
 ) {
   const root = document.documentElement;
   root.dataset.palette = choices[scheme];
+  root.dataset.density = reader.density;
+  root.dataset.images = reader.images ? "on" : "off";
   for (const [key, value] of Object.entries(
     appearanceTokens(scheme, choices, reader),
   ))
@@ -299,15 +329,17 @@ export function saveAppearance(
     } else {
       localStorage.setItem(paletteKey, JSON.stringify(choices));
     }
-    if (
-      reader.accent === defaultReaderAppearance.accent &&
-      reader.font === defaultReaderAppearance.font &&
-      reader.corners === defaultReaderAppearance.corners
-    ) {
-      localStorage.removeItem(deviceKey);
-    } else {
-      localStorage.setItem(deviceKey, JSON.stringify(reader));
-    }
+    // Only choices that differ from the defaults are kept.
+    const changed = Object.entries(reader).filter(
+      ([key, value]) =>
+        value !== defaultReaderAppearance[key as keyof ReaderAppearance],
+    );
+    if (changed.length)
+      localStorage.setItem(
+        deviceKey,
+        JSON.stringify(Object.fromEntries(changed)),
+      );
+    else localStorage.removeItem(deviceKey);
   } catch {
     /* A device choice still applies for this session without storage. */
   }

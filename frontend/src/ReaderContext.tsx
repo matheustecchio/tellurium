@@ -18,6 +18,7 @@ import {
   type ReaderAppearance,
 } from "./appearance";
 type Theme = User["theme"];
+type AccountChange = Partial<Parameters<typeof api.account>[0]>;
 function anonymousChoice(key: string) {
   try {
     return localStorage.getItem(`tellurium.${key}`);
@@ -98,7 +99,15 @@ function useReaderState() {
     setReaderAppearance(reader);
     saveAppearance(next, reader);
   }
+  // Account changes save one at a time. A newer change includes the ones still
+  // waiting, and only the newest answer updates the page.
+  const turn = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const draft = useRef<AccountChange>({});
+  const confirmed = useRef<User | null>(null);
   function identity(next: User | null) {
+    turn.current++;
+    draft.current = {};
     if (user?.id !== next?.id) channel.current?.postMessage("changed");
     setUser(next);
     if (next) {
@@ -109,28 +118,43 @@ function useReaderState() {
       setTheme(initialTheme);
     }
   }
-  async function preferences(nextLocale: Language, nextTheme: Theme) {
+  async function saveAccount(change: AccountChange): Promise<boolean> {
     setChoiceError(false);
-    try {
-      if (user) {
-        const next = await api.account({
-          display_name: user.display_name,
-          locale: nextLocale,
-          theme: nextTheme,
-        });
-        identity(next);
-      } else {
-        setLocale(nextLocale);
-        setTheme(nextTheme);
-        try {
-          localStorage.setItem("tellurium.locale", nextLocale);
-          localStorage.setItem("tellurium.theme", nextTheme);
-        } catch {
-          /* Preferences remain usable without browser storage. */
-        }
+    if (change.locale) setLocale(change.locale);
+    if (change.theme) setTheme(change.theme);
+    if (!user) {
+      try {
+        localStorage.setItem("tellurium.locale", change.locale ?? locale);
+        localStorage.setItem("tellurium.theme", change.theme ?? theme);
+      } catch {
+        /* Preferences remain usable without browser storage. */
       }
+      return true;
+    }
+    const current = ++turn.current;
+    if (!Object.keys(draft.current).length) confirmed.current = user;
+    draft.current = { ...draft.current, ...change };
+    const request = queue.current.then(async () => {
+      if (turn.current !== current || !confirmed.current) return;
+      const { display_name, locale, theme } = confirmed.current;
+      confirmed.current = await api.account({
+        display_name,
+        locale,
+        theme,
+        ...draft.current,
+      });
+    });
+    queue.current = request.catch(() => {});
+    try {
+      await request;
+      if (turn.current !== current) return false;
+      identity(confirmed.current);
+      return true;
     } catch {
+      if (turn.current !== current) return false;
+      identity(confirmed.current);
       setChoiceError(true);
+      return false;
     }
   }
   return {
@@ -142,7 +166,7 @@ function useReaderState() {
     theme,
     t: translator(locale),
     identity,
-    preferences,
+    saveAccount,
     palettes,
     readerAppearance,
     setAppearance,

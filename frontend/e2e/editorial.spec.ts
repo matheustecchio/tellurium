@@ -216,12 +216,11 @@ test("account journey: sign up, follow, search, save, read history, settings and
     .getByRole("combobox", { name: "Language", exact: true })
     .last()
     .selectOption("pt-BR");
+  // The language changes at once, so the next label is already Portuguese.
   await page
-    .getByRole("combobox", { name: "Theme", exact: true })
+    .getByRole("combobox", { name: "Tema", exact: true })
     .selectOption("dark");
-  await page
-    .getByRole("button", { name: "Save settings", exact: true })
-    .click();
+  await expect(page.getByText("Configurações salvas.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(
@@ -281,9 +280,7 @@ test("Portuguese dark mobile edition, navigation and evidence remain accessible"
   await page
     .getByRole("combobox", { name: "Tema", exact: true })
     .selectOption("dark");
-  await page
-    .getByRole("button", { name: "Salvar configurações", exact: true })
-    .click();
+  await expect(page.getByText("Configurações salvas.")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/stories/route-24");
   await expect(page.getByText(/Leitura salva/)).toBeVisible();
@@ -375,9 +372,7 @@ test("installable offline shell caches assets and never caches API responses", a
       "Desktop package updates are unavailable in the browser.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(
-    0,
-  );
+  await expect(page.locator("#locale")).toHaveCount(0);
 });
 test("signing out leaves no private session behind the back button", async ({
   page,

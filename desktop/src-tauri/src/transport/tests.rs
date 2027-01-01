@@ -100,6 +100,7 @@ fn rejects_untrusted_inputs() {
         ("POST", "/api/v1/account/export"),
         ("DELETE", "/api/v1/account"),
         ("PUT", "/api/v1/account"),
+        ("PATCH", "/api/v1/account"),
         ("PUT", "/api/v1/topics/transport/follow"),
         ("PUT", "/api/v1/stories/route-24/read"),
         ("PUT", "/api/v1/stories/route-24/bookmark"),
@@ -107,6 +108,7 @@ fn rejects_untrusted_inputs() {
     ] {
         assert!(validate(method, path, None).is_ok());
     }
+    assert!(validate("PATCH", "/api/v1/stories/route-24/bookmark", None).is_err());
     let mut transport = Transport::new("http://127.0.0.1:18186").unwrap();
     assert!(transport.external("https://example.com/source").is_err());
     collect_links(

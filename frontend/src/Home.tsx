@@ -1,4 +1,10 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { api } from "./api";
 import { useResource } from "./useResource";
 import { useReader } from "./ReaderContext";
@@ -6,7 +12,7 @@ import {
   Loading,
   Failure,
   AccountGate,
-  StoryNumber,
+  StoryLabels,
   TopicName,
   Bookmark,
   StateLabel,
@@ -15,6 +21,8 @@ import { Timestamp } from "./Timestamp";
 import { EditorialArt } from "./EditorialArt";
 import type { Summary } from "./api";
 import { Icon } from "./Icon";
+import { pageSize, useFeed } from "./useFeed";
+import { restoreFeedPosition } from "./feedPosition";
 import { ValueChange } from "./StoryReporting";
 type View =
   "home" | "latest" | "following" | "bookmarks" | "history" | "updates";
@@ -49,19 +57,60 @@ function StoryMeta({ story }: { story: Summary }) {
 function Kicker({ story }: { story: Summary }) {
   const { t } = useReader();
   return (
-    <div className="kicker">
-      <p className="eyebrow">
-        <StoryNumber story={story} />
-        <TopicName id={story.topic} />
-        {story.source_kind === "official" && <> · {t("official")}</>}
-      </p>
-      {story.synthetic && <span className="synthetic">{t("synthetic")}</span>}
+    <StoryLabels story={story}>
       {story.unread_count > 0 && (
         <strong className="update-count">
           {t(story.unread_count === 1 ? "oneUpdate" : "updates", {
             n: story.unread_count,
           })}
         </strong>
+      )}
+    </StoryLabels>
+  );
+}
+
+// Loads the next stories shortly before the reader reaches the end. The button
+// covers a failed request and browsers without an observer.
+function FeedEnd({ feed }: { feed: ReturnType<typeof useFeed> }) {
+  const { t, readerAppearance } = useReader();
+  const end = useRef<HTMLDivElement>(null);
+  const { list, status, grew, loadMore } = feed;
+  const load = useEffectEvent(() => void loadMore());
+  const waiting =
+    readerAppearance.autoLoad && !!list?.more && status === "idle";
+  useEffect(() => {
+    if (!waiting || !end.current || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) load();
+      },
+      { rootMargin: "0px 0px 600px" },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [waiting, list?.stories.length]);
+  return (
+    <div className="feed-end" ref={end}>
+      <p className="sr-only" role="status">
+        {status === "loading"
+          ? t("loading")
+          : grew && t("storiesLoaded", { n: list?.stories.length ?? 0 })}
+      </p>
+      {status === "failed" && <p role="alert">{t("loadMoreFailed")}</p>}
+      {list?.more && (
+        <button
+          type="button"
+          aria-disabled={status === "loading"}
+          onClick={() => void loadMore()}
+        >
+          {t(
+            status === "loading"
+              ? "loading"
+              : status === "failed"
+                ? "retry"
+                : "loadMore",
+          )}
+        </button>
       )}
     </div>
   );
@@ -102,7 +151,7 @@ function StoryCard({
   compact?: boolean;
   onBookmarkChange?: () => void;
 }) {
-  const { t } = useReader();
+  const { t, readerAppearance } = useReader();
   return (
     <article
       className={
@@ -125,7 +174,7 @@ function StoryCard({
           </p>
         )}
       </div>
-      <p>{story.summary}</p>
+      {readerAppearance.summaries && <p>{story.summary}</p>}
       <div className="card-footer">
         <StoryMeta story={story} />
         <Bookmark story={story} onChange={onBookmarkChange} />
@@ -190,8 +239,6 @@ function FrontChanges({
     </section>
   );
 }
-const pageSize = 12;
-const lastOffset = Math.floor(10000 / pageSize) * pageSize;
 
 export function Home({
   view = "home",
@@ -206,33 +253,24 @@ export function Home({
   const params = new URLSearchParams(location.search);
   const q = params.get("q")?.slice(0, 120) ?? "";
   const selectedTopic = topic ?? params.get("topic") ?? "";
-  const requestedOffset = Number(params.get("offset"));
-  const offset =
-    Number.isSafeInteger(requestedOffset) && requestedOffset > 0
-      ? Math.min(lastOffset, Math.floor(requestedOffset / pageSize) * pageSize)
-      : 0;
   const [term, setTerm] = useState(q);
   const personal = ["following", "bookmarks", "history", "updates"].includes(
     view,
   );
-  const resource = useResource(
-    () =>
-      personal && !user
-        ? Promise.resolve({ stories: [] })
-        : api.feed({
-            lang: locale,
-            view,
-            q,
-            topic: selectedTopic,
-            limit: pageSize + 1,
-            offset,
-          }),
-    [locale, user?.id, view, q, selectedTopic, offset],
+  const feed = useFeed(
+    personal && !user
+      ? undefined
+      : { lang: locale, view, q, topic: selectedTopic },
+    [locale, user?.id, view, q, selectedTopic],
   );
-  const pageStories = resource.data?.stories.slice(0, pageSize) ?? [];
-  const hasNext =
-    (resource.data?.stories.length ?? 0) > pageSize && offset < lastOffset;
+  const pageStories = feed.list?.stories ?? [];
+  const ready = !!feed.list;
+  useLayoutEffect(() => {
+    if (ready) restoreFeedPosition();
+  }, [ready]);
+  // Only the first page decides the panels, so more stories never move them.
   const changed = pageStories
+    .slice(0, pageSize)
     .filter((story) => story.read_revision !== null && story.unread_count > 0)
     .slice(0, 3);
   // Each story appears once: as the lead, a change, a recent story or below.
@@ -261,11 +299,6 @@ export function Home({
             : view,
     )
   );
-  function pageLink(next: number) {
-    const values = new URLSearchParams(location.search);
-    values.set("offset", String(next));
-    return `${location.pathname}?${values}`;
-  }
   if (personal && !user) return <AccountGate />;
   return (
     <>
@@ -347,10 +380,10 @@ export function Home({
       {search && q && (
         <p className="search-summary">{t("resultsFor", { q })}</p>
       )}
-      {resource.loading ? (
+      {feed.loading ? (
         <Loading />
-      ) : resource.error ? (
-        <Failure retry={resource.retry} />
+      ) : feed.error ? (
+        <Failure retry={feed.retry} />
       ) : !pageStories.length ? (
         <div className="notice" role="status">
           <h2>{t("empty")}</h2>
@@ -369,11 +402,6 @@ export function Home({
                         : "emptyHome",
             )}
           </p>
-          {offset > 0 && (
-            <a className="button" href={pageLink(offset - pageSize)}>
-              {t("previous")}
-            </a>
-          )}
           {view === "following" && (
             <a href="/topics" className="text-button">
               {t("topics")} →
@@ -426,28 +454,15 @@ export function Home({
                   key={story.id}
                   story={story}
                   onBookmarkChange={
-                    view === "bookmarks" ? resource.retry : undefined
+                    view === "bookmarks"
+                      ? () => feed.remove(story.id)
+                      : undefined
                   }
                 />
               ))}
             </div>
           )}
-          <nav
-            className="pagination"
-            aria-label={t("page", { n: offset / pageSize + 1 })}
-          >
-            {offset > 0 && (
-              <a className="button" href={pageLink(offset - pageSize)}>
-                {t("previous")}
-              </a>
-            )}
-            <span>{t("page", { n: offset / pageSize + 1 })}</span>
-            {hasNext && (
-              <a className="button" href={pageLink(offset + pageSize)}>
-                {t("next")}
-              </a>
-            )}
-          </nav>
+          <FeedEnd feed={feed} />
         </>
       )}
     </>

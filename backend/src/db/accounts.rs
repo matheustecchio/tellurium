@@ -18,11 +18,54 @@ pub struct Preferences {
 }
 impl Preferences {
     pub fn valid(&self) -> bool {
-        (1..=80).contains(&self.display_name.chars().count())
-            && !self.display_name.trim().is_empty()
-            && !self.display_name.chars().any(char::is_control)
-            && matches!(self.locale.as_str(), "en" | "pt-BR")
-            && matches!(self.theme.as_str(), "system" | "light" | "dark")
+        valid_name(&self.display_name) && valid_locale(&self.locale) && valid_theme(&self.theme)
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    (1..=80).contains(&name.chars().count())
+        && !name.trim().is_empty()
+        && !name.chars().any(char::is_control)
+}
+fn valid_locale(locale: &str) -> bool {
+    matches!(locale, "en" | "pt-BR")
+}
+fn valid_theme(theme: &str) -> bool {
+    matches!(theme, "system" | "light" | "dark")
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PreferencesPatch {
+    #[serde(default, deserialize_with = "present_string")]
+    display_name: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    locale: Option<String>,
+    #[serde(default, deserialize_with = "present_string")]
+    theme: Option<String>,
+}
+
+fn present_string<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    String::deserialize(deserializer).map(Some)
+}
+
+impl PreferencesPatch {
+    pub fn valid(&self) -> bool {
+        (self.display_name.is_some() || self.locale.is_some() || self.theme.is_some())
+            && self.display_name.as_deref().is_none_or(valid_name)
+            && self.locale.as_deref().is_none_or(valid_locale)
+            && self.theme.as_deref().is_none_or(valid_theme)
+    }
+}
+impl From<Preferences> for PreferencesPatch {
+    fn from(preferences: Preferences) -> Self {
+        Self {
+            display_name: Some(preferences.display_name),
+            locale: Some(preferences.locale),
+            theme: Some(preferences.theme),
+        }
     }
 }
 #[derive(Deserialize)]
@@ -147,16 +190,17 @@ pub async fn logout(pool: &PgPool, hash: &[u8]) -> Result<(), sqlx::Error> {
         .await?;
     Ok(())
 }
-pub async fn update(pool: &PgPool, id: &str, p: &Preferences) -> Result<User, sqlx::Error> {
+pub async fn update(pool: &PgPool, id: &str, p: &PreferencesPatch) -> Result<User, sqlx::Error> {
     sqlx::query_as(
         "
-        UPDATE accounts SET display_name=$2,locale=$3,theme=$4 WHERE id=$1
+        UPDATE accounts SET display_name=COALESCE($2,display_name),
+            locale=COALESCE($3,locale),theme=COALESCE($4,theme) WHERE id=$1
         RETURNING id,email,display_name,locale,theme,is_admin",
     )
     .bind(id)
-    .bind(p.display_name.trim())
-    .bind(&p.locale)
-    .bind(&p.theme)
+    .bind(p.display_name.as_deref().map(str::trim))
+    .bind(p.locale.as_deref())
+    .bind(p.theme.as_deref())
     .fetch_one(pool)
     .await
 }

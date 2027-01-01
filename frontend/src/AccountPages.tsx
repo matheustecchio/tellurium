@@ -1,11 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { api, type Language } from "./api";
+import { api } from "./api";
 import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
 import { AccountGate, Loading, Failure } from "./UI";
-import { ReleaseNotes } from "./ReleaseNotes";
-import { AppearanceSettings } from "./AppearanceSettings";
-import { personalRssHref } from "./native";
 export function AuthPage({ register = false }: { register?: boolean }) {
   const { locale, theme, t, identity } = useReader();
   const [email, setEmail] = useState("");
@@ -206,126 +203,6 @@ function TopicRow({
       )}
       {error && <p role="alert">{t("saveError")}</p>}
     </article>
-  );
-}
-export function SettingsPage() {
-  const {
-    user,
-    locale,
-    theme,
-    t,
-    preferences,
-    identity,
-    choiceError,
-    palettes: savedPalettes,
-    readerAppearance,
-    setAppearance,
-  } = useReader();
-  const [name, setName] = useState(user?.display_name ?? "");
-  const [lang, setLang] = useState(locale);
-  const [selectedTheme, setTheme] = useState(theme);
-  const [choices, setChoices] = useState(savedPalettes);
-  const [reader, setReader] = useState(readerAppearance);
-  const rssHref = personalRssHref(locale);
-  const [pending, setPending] = useState(false);
-  const [success, setSuccess] = useState(false);
-  const [error, setError] = useState(false);
-  // The toolbar can change the language while this form stays mounted.
-  const [shownLocale, setShownLocale] = useState(locale);
-  if (shownLocale !== locale) {
-    setShownLocale(locale);
-    setLang(locale);
-  }
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    setSuccess(false);
-    setError(false);
-    try {
-      if (user) {
-        identity(
-          await api.account({
-            display_name: name,
-            locale: lang,
-            theme: selectedTheme,
-          }),
-        );
-      } else {
-        await preferences(lang, selectedTheme);
-      }
-      setAppearance(choices, reader);
-      setSuccess(true);
-    } catch {
-      setError(true);
-    } finally {
-      setPending(false);
-    }
-  }
-  return (
-    <div className="settings-paper">
-      <header className="page-heading">
-        <p className="eyebrow">Tellurium / {t("account")}</p>
-        <h1>{t("preferences")}</h1>
-        <p className="deck">{t("preferencesIntro")}</p>
-      </header>
-      <div className="settings-workspace">
-        <nav className="settings-sections" aria-label={t("settings")}>
-          <a href="#reader-preferences">{t("preferences")}</a>
-          <a href="#appearance">{t("appearance")}</a>
-          <a href="#app-updates">{t("appUpdates")}</a>
-          <a href="/sources">{t("sources")}</a>
-          {rssHref && <a href={rssHref}>{t("personalRss")}</a>}
-          {user ? (
-            <a href="/settings/security">{t("accountSecurity")}</a>
-          ) : (
-            <a href="/login">{t("signin")}</a>
-          )}
-        </nav>
-        <form id="reader-preferences" onSubmit={(event) => void save(event)}>
-          {user && (
-            <>
-              <label htmlFor="name">{t("displayName")}</label>
-              <input
-                id="name"
-                value={name}
-                minLength={1}
-                maxLength={80}
-                required
-                onChange={(event) => setName(event.target.value)}
-              />
-              <p className="meta">{user.email}</p>
-            </>
-          )}
-          <label htmlFor="locale">{t("language")}</label>
-          <select
-            id="locale"
-            value={lang}
-            onChange={(event) => setLang(event.target.value as Language)}
-          >
-            <option value="en">English</option>
-            <option value="pt-BR">Português brasileiro</option>
-          </select>
-          <AppearanceSettings
-            theme={selectedTheme}
-            setTheme={setTheme}
-            choices={choices}
-            setChoices={setChoices}
-            reader={reader}
-            setReader={setReader}
-          />
-          <button className="primary" aria-disabled={pending}>
-            {t(pending ? "busy" : "saveSettings")}
-          </button>
-          {success && <p role="status">{t("settingsSaved")}</p>}
-          {(error || choiceError) && <p role="alert">{t("saveError")}</p>}
-          <p className="meta">
-            {t(user ? "accountDescription" : "anonymousPrefs")}
-          </p>
-        </form>
-        <ReleaseNotes />
-      </div>
-    </div>
   );
 }
 export function PrivateGate({ children }: { children: React.ReactNode }) {

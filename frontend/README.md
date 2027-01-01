@@ -54,13 +54,15 @@ drift. Do not manually edit or format `src/api-schema.d.ts`.
 | `/stories/:id`            | Full reporting, changes, evidence, and timeline                        |
 | `/sources`                | Public source policy and intake health; guarded admin controls         |
 | `/login`, `/signup`       | Session authentication and ordinary reader registration                |
-| `/settings`               | Account name, EN/pt-BR language and system/light/dark appearance       |
+| `/settings`               | Account, appearance and reading choices that save automatically        |
 
-Feed pagination requests `limit=13` and displays twelve stories. The extra row
-determines whether another page exists. Offsets align to page boundaries. An
-empty page retains a link back if stories disappear. The backend owns ordering,
+The feed loads twelve stories at a time and adds more shortly before the reader
+reaches the end. Each request asks for one extra row to learn whether more exist.
+A "Load more" button covers failed requests and browsers without an intersection
+observer. The history entry keeps the list length and the first visible story, so
+Back returns to the same place. The backend owns ordering,
 follow prioritization, history timestamps and saved-time order. Removing a saved
-story refreshes the saved edition. Topic identifiers stay equal to the contract's
+story takes it off the list in place. Topic identifiers stay equal to the contract's
 stable slugs. The Route 24 deep link remains supported alongside all civic stories.
 
 ## Transport, identity and privacy

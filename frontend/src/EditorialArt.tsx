@@ -17,7 +17,8 @@ const scenes = {
 } as const;
 
 export function EditorialArt({ topic, id }: { topic: string; id: string }) {
-  const { t } = useReader();
+  const { t, readerAppearance } = useReader();
+  if (!readerAppearance.images) return null;
   if (Object.hasOwn(scenes, id)) {
     const [image, caption] = scenes[id as keyof typeof scenes];
     return (

@@ -173,7 +173,8 @@ export interface paths {
         delete: operations["deleteAccount"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description Update only the provided preferences and return the current account. */
+        patch: operations["patchPreferences"];
         trace?: never;
     };
     "/auth/options": {
@@ -483,6 +484,13 @@ export interface components {
             locale: "en" | "pt-BR";
             /** @enum {string} */
             theme: "system" | "light" | "dark";
+        };
+        PreferencesPatch: {
+            display_name?: string;
+            /** @enum {string} */
+            locale?: "en" | "pt-BR";
+            /** @enum {string} */
+            theme?: "system" | "light" | "dark";
         };
         User: components["schemas"]["Preferences"] & {
             id: string;
@@ -977,6 +985,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    patchPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
+                "X-Tellurium-Client": components["parameters"]["Client"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferencesPatch"];
+            };
+        };
+        responses: {
+            /** @description Updated reader settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
             };
             default: components["responses"]["Error"];
         };

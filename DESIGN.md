@@ -45,7 +45,7 @@ Derive every corner from `--panel-radius`: 14 px panels by default, with control
 | Component | Reading behavior |
 | --- | --- |
 | Workspace navigation | The rail keeps the telescope mark beside a named home link. The toolbar identifies the current section and gives access to language and appearance. Use a skip link, visible active state and a labeled control that preserves the user's rail width. |
-| Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. Load more stories as the reader scrolls, keep a button for failures, and return to the same story on Back. |
+| Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. Load more stories as the reader scrolls, keep a button for failures, and restore the loaded feed in batches on Back and look for the reader's previous story. |
 | Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Name previous and new values in reading order. Distinguish first visit, no change and new developments in words. |
 | Timeline and sources | Keep the announcement, scheduled event and publication labels distinct. Display the original precision of each date. Provide a usable citation link or a fictional bulletin with expandable details. |
 | Story numbers and settings | Show the topic and the public number as two separate labels, topic first, so a reader can quote the number to their own assistant. Keep settings short and free of account secrets. |

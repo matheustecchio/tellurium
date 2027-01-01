@@ -116,3 +116,101 @@ test("a reader can load more with a button instead of scrolling", async ({
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(cards).toHaveCount(20);
 });
+
+const manualPaging = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      "tellurium.appearance.reader",
+      JSON.stringify({ autoLoad: false }),
+    ),
+  );
+
+test("removing a saved story during a fetch keeps the next unread saved row", async ({
+  page,
+}) => {
+  await mockApi(page, { signedIn: true });
+  await manualPaging(page);
+  const requests: number[] = [];
+  let rows = Array.from({ length: 20 }, (_, i) => ({
+    ...storyFixture,
+    id: "route-" + (i + 1),
+    number: i + 1,
+    title: "Timetable " + (i + 1),
+    bookmarked: true,
+  }));
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/v1/stories?*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("offset"));
+    requests.push(offset);
+    if (offset > 0) {
+      started.resolve();
+      await release.promise;
+    }
+    await route.fulfill({
+      json: {
+        stories: rows.slice(offset, offset + Number(params.get("limit"))),
+      },
+    });
+  });
+  await page.route("**/api/v1/stories/*/bookmark", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/")[4];
+    rows = rows.filter((item) => item.id !== id);
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/saved");
+  const cards = page.locator("[data-story-id]");
+  await expect(cards).toHaveCount(12);
+  await page
+    .getByRole("button", { name: "Load more" })
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await started.promise;
+  await cards
+    .first()
+    .getByRole("button", { name: "Remove saved story" })
+    .click();
+  await expect(cards).toHaveCount(11);
+  release.resolve();
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+  expect(requests).toEqual([0, 12, 11]);
+  expect(
+    await cards.evaluateAll((elements) =>
+      elements.map((row) => row.getAttribute("data-story-id")),
+    ),
+  ).toEqual(rows.map(({ id }) => id));
+});
+
+test("Back restores a story after the first 96 entries with manual loading", async ({
+  page,
+}) => {
+  await manualPaging(page);
+  const { items, requests, cards } = await feed(page, 115);
+  await page.route("**/api/v1/stories/route-102?*", (route) =>
+    route.fulfill({ json: items.find(({ id }) => id === "route-102") }),
+  );
+  await page.goto("/latest");
+  await expect(cards).toHaveCount(12);
+  for (let count = 24; count <= 108; count += 12) {
+    await page
+      .getByRole("button", { name: "Load more" })
+      .evaluate((button: HTMLButtonElement) => button.click());
+    await expect(cards).toHaveCount(count);
+  }
+  const link = page.getByRole("link", { name: "Timetable 102" });
+  await link.scrollIntoViewIfNeeded();
+  const top = () => link.evaluate((item) => item.getBoundingClientRect().top);
+  const before = await top();
+  await link.click();
+  await expect(page).toHaveURL(/\/stories\/route-102$/);
+  items.unshift(
+    ...Array.from({ length: 24 }, (_, i) => ({ ...items[0], id: "new-" + i })),
+  );
+  requests.length = 0;
+  await page.goBack();
+  await expect(cards.first()).toHaveAttribute("data-story-id", "new-0");
+  expect(requests).toEqual(["0+97", "96+13", "108+97"]);
+  await expect
+    .poll(async () => Math.abs((await top()) - before))
+    .toBeLessThan(4);
+});

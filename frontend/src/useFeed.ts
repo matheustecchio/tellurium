@@ -4,8 +4,9 @@ import { useResource } from "./useResource";
 
 export const pageSize = 12;
 const maxOffset = 10000;
-// One request restores up to this many stories. Scrolling loads the rest.
-const maxRestored = 96;
+const maxLength = (Math.floor(maxOffset / pageSize) + 1) * pageSize;
+// Keep restore requests within the feed API's 100-row limit, including lookahead.
+const restoreBatch = 96;
 
 type Query = NonNullable<Parameters<typeof api.feed>[0]>;
 type List = { stories: Summary[]; next: number; more: boolean };
@@ -26,10 +27,41 @@ async function fetchPage(
   };
 }
 
-// The history entry keeps the length, so Back returns to the same list.
-function restoredSize() {
-  const pages = Math.ceil(Number(history.state?.stories) / pageSize);
-  return pages > 1 ? Math.min(maxRestored, pages * pageSize) : pageSize;
+function appendPage(list: List, page: List): List {
+  // A story that moved between requests keeps its first place.
+  const known = new Set(list.stories.map(({ id }) => id));
+  return {
+    ...page,
+    stories: [
+      ...list.stories,
+      ...page.stories.filter(({ id }) => !known.has(id)),
+    ],
+  };
+}
+
+async function restoreList(query: Query): Promise<List> {
+  const pages = Math.ceil(Number(history.state?.stories) / pageSize) || 1;
+  const length = Math.max(pageSize, Math.min(maxLength, pages * pageSize));
+  const anchor = history.state?.position?.id;
+  let list = await fetchPage(query, 0, Math.min(length, restoreBatch));
+  while (list.more && list.next < length) {
+    const page = await fetchPage(
+      query,
+      list.next,
+      Math.min(length - list.next, restoreBatch),
+    );
+    list = appendPage(list, page);
+  }
+  // New entries can move the anchor beyond the previous length.
+  if (anchor && list.more && !list.stories.some(({ id }) => id === anchor)) {
+    const page = await fetchPage(
+      query,
+      list.next,
+      Math.min(maxLength - list.next, restoreBatch),
+    );
+    list = appendPage(list, page);
+  }
+  return list;
 }
 
 export function useFeed(
@@ -39,7 +71,7 @@ export function useFeed(
   const first = useResource<List>(
     () =>
       query
-        ? fetchPage(query, 0, restoredSize())
+        ? restoreList(query)
         : Promise.resolve({ stories: [], next: 0, more: false }),
     identity,
   );
@@ -48,7 +80,7 @@ export function useFeed(
     list: List;
     status: Status;
   }>();
-  const pending = useRef<List>(undefined);
+  const pending = useRef<{ first: List; offset: number }>(undefined);
   const base = first.data;
   const current = grown && grown.first === base ? grown : undefined;
   const list = current?.list ?? base;
@@ -67,37 +99,45 @@ export function useFeed(
       status,
     }));
   }
+
   async function loadMore() {
-    if (!base || !query || !list?.more || pending.current === base) return;
-    pending.current = base;
+    if (!base || !query || !list?.more || pending.current?.first === base)
+      return;
+    const request = { first: base, offset: list.next };
+    pending.current = request;
     change((value) => value, "loading");
     try {
-      const page = await fetchPage(query, list.next, pageSize);
-      change((value) => {
-        // A story that moved between requests keeps its first place.
-        const known = new Set(value.stories.map(({ id }) => id));
-        return {
-          ...page,
-          stories: [
-            ...value.stories,
-            ...page.stories.filter(({ id }) => !known.has(id)),
-          ],
-        };
-      }, "idle");
+      while (pending.current === request) {
+        const offset = request.offset;
+        const page = await fetchPage(query, offset, pageSize).catch(
+          (error: unknown) => {
+            if (offset === request.offset) throw error;
+          },
+        );
+        if (pending.current !== request) return;
+        // A removal shifted the next page while this response was in flight.
+        if (!page || offset !== request.offset) continue;
+        change((value) => appendPage(value, page), "idle");
+        return;
+      }
     } catch {
-      change((value) => value, "failed");
+      if (pending.current === request) change((value) => value, "failed");
     } finally {
-      pending.current = undefined;
+      if (pending.current === request) pending.current = undefined;
     }
   }
+
   function remove(id: string) {
+    const request = pending.current;
+    const loading = request && request.first === base;
+    if (loading) request.offset--;
     change(
       (value) => ({
         ...value,
         stories: value.stories.filter((story) => story.id !== id),
         next: value.next - 1,
       }),
-      current?.status ?? "idle",
+      loading ? "loading" : (current?.status ?? "idle"),
     );
   }
   return {

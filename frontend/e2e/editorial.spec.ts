@@ -398,9 +398,11 @@ test("installable offline shell caches assets and never caches API responses", a
     display: "standalone",
     icons: expect.arrayContaining([
       expect.objectContaining({ sizes: "192x192" }),
+      expect.objectContaining({ sizes: "512x512", purpose: "any" }),
       expect.objectContaining({
+        src: "/icon-maskable-512.png",
         sizes: "512x512",
-        purpose: expect.stringContaining("maskable"),
+        purpose: "maskable",
       }),
     ]),
   });

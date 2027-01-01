@@ -29,5 +29,5 @@ for (const asset of assets) {
   const response = await get(asset)
   assert.ok(!response.headers.get('content-type')?.includes('text/html'), 'Assets must not resolve to the SPA fallback')
 }
-for (const path of ['/sw.js', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']) await get(path)
+for (const path of ['/sw.js', '/manifest.webmanifest', '/favicon.ico', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']) await get(path)
 console.log('Compose API proxy, worker reporting, Route 24, deep link and production assets passed.')

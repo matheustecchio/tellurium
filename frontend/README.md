@@ -134,9 +134,10 @@ reading measures. Manrope 700/800 is self-hosted from Fontsource; body text uses
 Segoe UI/system fonts. A dominant lead and narrower developments column become
 one mobile reading sequence. Changes lead the story before its large illustration.
 Six original vector treatments distinguish transport, climate, economy, culture,
-technology and science. The Earth-observation satellite remains a replaceable asset in
-`Illustrations.tsx`, independent of the wordmark; there are no external images or
-image-generation calls.
+technology and science. The telescope mark is drawn in `src/brand/telescope.svg`,
+independent of the wordmark; there are no external images or image-generation
+calls. After changing it, run `npm run generate:icons` (once
+`npx playwright install chromium` has run) to rebuild every icon.
 
 `i18n.ts` is a typed EN/pt-BR dictionary for the complete interface, including
 errors, consent, accessibility labels, permission states and singular/plural copy.
@@ -151,7 +152,7 @@ have explicit states.
 
 ## Installable offline shell
 
-`public/manifest.webmanifest`, original 192/512 PNG satellite icons and the service
+`public/manifest.webmanifest`, original telescope favicon and 192/512 PNG icons, including a maskable one, and the service
 worker make the app installable on supported browsers from their install menu.
 The worker is registered only in production. Vite's build step inserts the exact
 hashed JS/CSS/font assets into a shell-only precache. **API requests and non-GET

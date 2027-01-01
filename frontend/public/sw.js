@@ -5,8 +5,10 @@ const SHELL = /*__PRECACHE__*/ [
   "/index.html",
   "/offline.html",
   "/manifest.webmanifest",
+  "/favicon.ico",
   "/icon-192.png",
   "/icon-512.png",
+  "/icon-maskable-512.png",
 ];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));

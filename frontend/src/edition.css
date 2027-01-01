@@ -20,10 +20,6 @@ body {
   font-size: 2.625rem;
   letter-spacing: -2.1px;
 }
-.brand .satellite {
-  width: 80px;
-  height: auto;
-}
 .brand small {
   font-size: 0.9375rem;
   line-height: 1.4;
@@ -540,9 +536,6 @@ body {
     font-size: 2rem;
     gap: 6px;
   }
-  .brand .satellite {
-    width: 60px;
-  }
   .brand small {
     font-size: 0.75rem;
   }
@@ -641,9 +634,6 @@ body {
   .brand {
     font-size: 1.875rem;
   }
-  .brand .satellite {
-    width: 52px;
-  }
   .lead-main h1 {
     font-size: clamp(1.75rem, 7vw, 2.25rem);
     line-height: 1.14;
@@ -699,9 +689,6 @@ body {
     letter-spacing: -1.3px;
     gap: 3px;
   }
-  .brand .satellite {
-    width: 46px;
-  }
   .brand small {
     font-size: 0.625rem;
     margin-top: 1px;
@@ -741,9 +728,6 @@ body {
 @media (max-width: 370px) {
   .page {
     padding-inline: 14px;
-  }
-  .brand .satellite {
-    width: 34px;
   }
   .brand {
     font-size: 1.375rem;

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "preview": "vite preview --host 127.0.0.1",
+    "generate:icons": "node scripts/generate-icons.mjs",
     "generate:api": "openapi-typescript ../contracts/openapi.yaml -o src/api-schema.d.ts",
     "build": "tsc -b && vite build",
     "test": "vitest run",

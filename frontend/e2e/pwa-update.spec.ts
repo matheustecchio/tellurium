@@ -9,6 +9,7 @@ import { mockApi } from "./mock-api";
 const mime: Record<string, string> = {
   ".css": "text/css",
   ".js": "text/javascript",
+  ".ico": "image/x-icon",
   ".png": "image/png",
   ".svg": "image/svg+xml",
   ".woff": "font/woff",
@@ -53,8 +54,10 @@ async function privateReleaseServer() {
           [
             "/manifest.webmanifest",
             "/offline.html",
+            "/favicon.ico",
             "/icon-192.png",
             "/icon-512.png",
+            "/icon-maskable-512.png",
           ].includes(path)
         ) {
           const body = await readFile(resolve(dist, "." + path));

@@ -2,7 +2,8 @@
 
 ## Identity
 
-Show the Tellurium wordmark in Manrope 800 with the exact tagline “Beyond the headlines.” in supporting contexts. Pair it with a replaceable Earth-observation satellite with a teal optical aperture, graphite body and two clearly legible solar arrays. The reference telescope informs its optical detail, stroke weight and positive/negative color treatments. A tripod telescope remains an alternative. Keep the asset independent of typography. No letter monograms.
+Show the Tellurium wordmark in Manrope 800 with the exact tagline “Beyond the headlines.” in supporting contexts. Pair it with the ground telescope mark: a tilted, segmented tube with a teal
+objective on a two-legged mount. Keep the mark independent of typography. No letter monograms.
 
 ## Editorial layout
 
@@ -25,7 +26,7 @@ Use semantic custom properties in [styles.css](frontend/src/styles.css). Load [w
 | Panel borders | `--line` | #DEDFE3 | #333333 |
 | Change highlight | `--change` | 12% accent over panel | 12% accent over panel |
 
-Use the brand teal #0D9488 for the optical details of the satellite. The deeper accent improves legibility for links on white. Keep small text on a surface with sufficient contrast.
+Use the brand teal #0D9488 for the lens of the telescope mark. The deeper accent improves legibility for links on white. Keep small text on a surface with sufficient contrast.
 
 ## Type and spacing
 
@@ -39,7 +40,7 @@ Use the brand teal #0D9488 for the optical details of the satellite. The deeper 
 
 | Component | Reading behavior |
 | --- | --- |
-| Workspace navigation | The rail keeps the satellite beside a named home link. The toolbar identifies the current section and gives access to language and appearance. Use a skip link, visible active state and a labeled control that preserves the user's rail width. |
+| Workspace navigation | The rail keeps the telescope mark beside a named home link. The toolbar identifies the current section and gives access to language and appearance. Use a skip link, visible active state and a labeled control that preserves the user's rail width. |
 | Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. |
 | Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Name previous and new values in reading order. Distinguish first visit, no change and new developments in words. |
 | Timeline and sources | Keep the announcement, scheduled event and publication labels distinct. Display the original precision of each date. Provide a usable citation link or a fictional bulletin with expandable details. |
@@ -64,12 +65,42 @@ the corresponding saved palette and accent when the OS changes. Settings group
 reading preferences, appearance, sources, account security, AI and software
 updates. The personal RSS entry appears in the local browser edition.
 
+## Mark
+
+On 2026-12-31 the maintainer, Matheus, chose the ground telescope over the
+Earth-observation satellite for [#13](https://github.com/matheustecchio/tellurium/issues/13).
+On the same day the maintainer replaced the comparison drawing with a geometric
+redraw of the telescope, which is the approved mark.
+The [symbol comparison](docs/brand-review.md) keeps both candidates and the
+earlier recommendation as a record.
+
+[telescope.svg](frontend/src/brand/telescope.svg) is the only source for the
+mark. The reader inlines it through `TelescopeMark` in
+[Illustrations.tsx](frontend/src/Illustrations.tsx), and
+`npm run generate:icons` in `frontend/` renders the favicon, PWA icons and
+[desktop resources](desktop/README.md) from it. Commit the SVG and the
+regenerated files together. Do not edit the raster files by hand.
+
+Usage rules:
+
+- Keep the drawing, its proportions and its tilt. Do not mirror it, add
+  letters or effects, or combine it with other artwork.
+- Draw the body and tripod in the current ink color and the objective in
+  #0D9488 with its #5EEAD4 rim. Icons use white on graphite #171A1C, with
+  rounded corners except on the maskable icon.
+- At 24 px and smaller, the generator drops the pivot hole and thickens the
+  legs. Both variants come from the same source.
+- Keep the maskable icon's mark inside a circle with a radius of 40% of the
+  canvas.
+- Beside the named home link the mark is decorative and hidden from assistive
+  technology.
+
+Rights: the telescope is original vector work created in this repository. It
+traces no third-party artwork or reference image and is distributed under the
+repository [LICENSE](LICENSE).
+
 ## Artwork and review
 
-Use the [symbol comparison](docs/brand-review.md) to review the satellite and
-telescope candidates. The working satellite is a replaceable asset pending the
-maintainer decision in [#13](https://github.com/matheustecchio/tellurium/issues/13).
+The front page uses original, topic-specific vector illustrations through [EditorialArt.tsx](frontend/src/EditorialArt.tsx) and the Route 24 illustration. Illustrations convey subject matter. They are never documentary evidence. Credit and evaluate the rights to any future third-party media separately.
 
-The replaceable mark lives in [Illustrations.tsx](frontend/src/Illustrations.tsx). Update the PWA icons and [desktop resources](desktop/README.md) together if it changes. The front page uses original, topic-specific vector illustrations through [EditorialArt.tsx](frontend/src/EditorialArt.tsx) and the Route 24 illustration. Illustrations convey subject matter. They are never documentary evidence. Credit and evaluate the rights to any future third-party media separately.
-
-Compare the [desktop edition](docs/proof/front-page.png), [narrow edition](docs/proof/edition-mobile.png) and [changed departure](docs/proof/material-change.png) when reviewing hierarchy. The final mark is tracked in [#13](https://github.com/matheustecchio/tellurium/issues/13).
+Compare the [desktop edition](docs/proof/front-page.png), [narrow edition](docs/proof/edition-mobile.png) and [changed departure](docs/proof/material-change.png) when reviewing hierarchy. These screenshots predate the telescope mark.

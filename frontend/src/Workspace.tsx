@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Icon } from "./Icon";
-import { Satellite } from "./Illustrations";
+import { TelescopeMark } from "./Illustrations";
 import { useReader } from "./ReaderContext";
 import { ShellUpdate } from "./ShellUpdate";
 import { ReleaseNotes } from "./ReleaseNotes";
@@ -217,7 +217,7 @@ export function Workspace({ children }: { children: ReactNode }) {
         >
           <div className="rail-brand">
             <a href="/" aria-label={`Tellurium ${t("tagline")}`}>
-              <Satellite />
+              <TelescopeMark />
               <span className="rail-label">Tellurium</span>
             </a>
             <button

@@ -1,0 +1,16 @@
+<!--
+  Tellurium telescope: the approved mark and the only source for its icons.
+  Original vector work created in this repository; see DESIGN.md.
+  After editing, run: npm run generate:icons (from frontend/).
+  data-small="hide" and data-small-stroke apply to icons of 24 px and smaller.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="13.3 8.5 82 82">
+  <g transform="rotate(-32 50 44)">
+    <path d="M14 39 34 37v16l-20-2zM37 35l25-3v26l-25-3z" fill="var(--ink, #171a1c)" />
+    <rect x="65" y="28" width="17" height="34" rx="4" fill="#0d9488" />
+    <rect x="85" y="28" width="4" height="34" rx="2" fill="#5eead4" />
+  </g>
+  <path d="M48 56 33 85m15-29 17 29" fill="none" stroke="var(--ink, #171a1c)" stroke-width="7" stroke-linecap="round" data-small-stroke="9" />
+  <circle cx="48" cy="52" r="8" fill="var(--ink, #171a1c)" />
+  <circle cx="48" cy="52" r="3" fill="var(--paper, #fff)" data-small="hide" />
+</svg>

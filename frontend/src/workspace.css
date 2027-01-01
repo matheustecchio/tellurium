@@ -72,10 +72,15 @@
   font-size: 0.875rem;
   font-weight: 700;
 }
-.rail-brand .satellite {
+.rail-brand .telescope-mark {
+  --paper: var(--rail);
   width: 28px;
-  height: auto;
   flex: none;
+}
+.telescope-mark svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .app-rail .rail-toggle,
 .app-toolbar button,

@@ -74,7 +74,7 @@ function Lead({ story }: { story: Summary }) {
       <div className="lead-main">
         {story.synthetic && <EditorialArt id={story.id} topic={story.topic} />}
         <Kicker story={story} />
-        <h1>
+        <h1 id={`title-${story.id}`}>
           <a href={storyPath(story)}>{story.title}</a>
         </h1>
       </div>
@@ -112,7 +112,7 @@ function StoryCard({
       <div className="card-heading">
         {story.synthetic && <EditorialArt id={story.id} topic={story.topic} />}
         <Kicker story={story} />
-        <h2>
+        <h2 id={`title-${story.id}`}>
           <a href={storyPath(story)}>{story.title}</a>
         </h2>
         {!story.synthetic && story.event_at && (

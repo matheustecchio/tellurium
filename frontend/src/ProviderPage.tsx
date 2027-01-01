@@ -114,6 +114,7 @@ function ProviderForm({ initial }: { initial: Provider }) {
     }
   }
   async function clear() {
+    if (pending) return;
     setPending(true);
     setMessage(undefined);
     setError(false);
@@ -219,10 +220,14 @@ function ProviderForm({ initial }: { initial: Provider }) {
         />
         <p className="meta">{t("noHistoryAssumed")}</p>
         <div className="form-actions">
-          <button className="primary" disabled={pending}>
+          <button className="primary" aria-disabled={pending}>
             {t(pending ? "busy" : "saveProvider")}
           </button>
-          <button type="button" disabled={pending} onClick={() => void clear()}>
+          <button
+            type="button"
+            aria-disabled={pending}
+            onClick={() => void clear()}
+          >
             {t("removeProvider")}
           </button>
         </div>

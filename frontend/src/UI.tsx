@@ -84,6 +84,7 @@ export function Bookmark({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   async function toggle() {
+    if (pending) return;
     setPending(true);
     setError(false);
     try {
@@ -100,8 +101,9 @@ export function Bookmark({
     <div className="bookmark">
       <button
         aria-pressed={saved}
+        aria-describedby={`title-${story.id}`}
         title={t(saved ? "unsave" : "save")}
-        disabled={pending}
+        aria-disabled={pending}
         onClick={() => void toggle()}
       >
         <Icon name="bookmark" filled={saved} size={17} />{" "}
@@ -110,7 +112,12 @@ export function Bookmark({
       {error && <p role="alert">{t("saveError")}</p>}
     </div>
   ) : (
-    <a className="quiet-link" href="/login" title={t("save")}>
+    <a
+      className="quiet-link"
+      href="/login"
+      title={t("save")}
+      aria-describedby={`title-${story.id}`}
+    >
       <Icon name="bookmark" size={17} /> <span>{t("save")}</span>
     </a>
   );

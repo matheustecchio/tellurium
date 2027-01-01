@@ -1,4 +1,4 @@
-import { useEffect, useState, useId } from "react";
+import { useEffect, useState, useId, useRef } from "react";
 import { api, type Story, type Evidence } from "./api";
 import { useReader } from "./ReaderContext";
 import { ExternalLink } from "./UI";
@@ -8,6 +8,7 @@ export function ReadNotice({ story }: { story: Story }) {
   const { user, t } = useReader();
   const [state, setState] = useState<"saving" | "saved" | "failed">("saving");
   const [attempt, setAttempt] = useState(0);
+  const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -24,7 +25,7 @@ export function ReadNotice({ story }: { story: Story }) {
     };
   }, [user, story.id, story.revision, attempt]);
   return (
-    <p className="read-status" role="status">
+    <p className="read-status" role="status" ref={status} tabIndex={-1}>
       {t(
         !user
           ? "guestRead"
@@ -35,7 +36,13 @@ export function ReadNotice({ story }: { story: Story }) {
               : "savingRead",
       )}{" "}
       {user && state === "failed" && (
-        <button onClick={() => setAttempt((a) => a + 1)}>
+        <button
+          onClick={() => {
+            // A successful retry removes this button.
+            status.current?.focus();
+            setAttempt((a) => a + 1);
+          }}
+        >
           {t("retryRead")}
         </button>
       )}
@@ -49,6 +56,7 @@ export function Citation({ id, label }: { id: string; label?: string }) {
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
   const region = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   async function load() {
     setPending(true);
     setError(false);
@@ -64,6 +72,7 @@ export function Citation({ id, label }: { id: string; label?: string }) {
   return (
     <div className="citation">
       <button
+        ref={trigger}
         className="text-button"
         aria-expanded={open}
         aria-controls={region}
@@ -90,7 +99,15 @@ export function Citation({ id, label }: { id: string; label?: string }) {
         ) : error ? (
           <p role="alert">
             {t("sourceError")}{" "}
-            <button onClick={() => void load()}>{t("retry")}</button>
+            <button
+              onClick={() => {
+                // Retrying removes this button.
+                trigger.current?.focus();
+                void load();
+              }}
+            >
+              {t("retry")}
+            </button>
           </p>
         ) : (
           source && (

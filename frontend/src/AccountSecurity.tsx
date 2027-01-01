@@ -18,6 +18,7 @@ export function ContactPage({ verify = false }: { verify?: boolean }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setError(false);
     try {
@@ -73,6 +74,7 @@ export function ContactPage({ verify = false }: { verify?: boolean }) {
               <label htmlFor="contact-code">{t("contactCode")}</label>
               <input
                 id="contact-code"
+                autoFocus={!verify}
                 autoComplete="one-time-code"
                 spellCheck={false}
                 required
@@ -107,7 +109,7 @@ export function ContactPage({ verify = false }: { verify?: boolean }) {
             </>
           )}
           {error && <p role="alert">{t("contactError")}</p>}
-          <button className="primary" disabled={pending}>
+          <button className="primary" aria-disabled={pending}>
             {t(
               pending
                 ? "busy"
@@ -152,6 +154,7 @@ export function SecurityPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setSaved(false);
     setError(false);
@@ -269,7 +272,7 @@ export function SecurityPage() {
         )}
         {error && <p role="alert">{t("securityError")}</p>}
         {saved && <p role="status">{t("securitySaved")}</p>}
-        <button className="primary" disabled={pending}>
+        <button className="primary" aria-disabled={pending}>
           {t(pending ? "busy" : "applySecurity")}
         </button>
       </form>

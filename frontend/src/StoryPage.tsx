@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { api, type Story } from "./api";
 import { useReader } from "./ReaderContext";
 import { useResource } from "./useResource";
@@ -8,6 +9,13 @@ import { AnalysisPanel } from "./AnalysisPanel";
 import { Bookmark, TopicName, StateLabel, Loading, Failure } from "./UI";
 export function StoryContent({ story }: { story: Story }) {
   const { t } = useReader();
+  useEffect(() => {
+    const section = document.title;
+    document.title = `${story.title} · Tellurium`;
+    return () => {
+      document.title = section;
+    };
+  }, [story.title]);
   const unread = story.timeline.filter(
     (item) =>
       story.read_revision !== null && item.revision > story.read_revision,
@@ -24,7 +32,7 @@ export function StoryContent({ story }: { story: Story }) {
             {story.synthetic && <> / {t("synthetic")}</>}
             {!story.synthetic && <> / {t("official")}</>}
           </p>
-          <h1>{story.title}</h1>
+          <h1 id={`title-${story.id}`}>{story.title}</h1>
           <p className="deck">{story.summary}</p>
           <div className="story-toolbar">
             <div className="story-details">

@@ -41,6 +41,7 @@ function SourceRecord({ source }: { source: Source }) {
   const [message, setMessage] = useState(false);
   const [error, setError] = useState(false);
   async function toggle() {
+    if (pending) return;
     setPending(true);
     setError(false);
     setMessage(false);
@@ -138,12 +139,12 @@ function SourceRecord({ source }: { source: Source }) {
       </div>
       {user?.is_admin && (
         <button
+          aria-disabled={pending}
           disabled={
-            pending ||
-            (!enabled &&
-              (source.review_status !== "approved" ||
-                !source.allow_display ||
-                !source.allow_storage))
+            !enabled &&
+            (source.review_status !== "approved" ||
+              !source.allow_display ||
+              !source.allow_storage)
           }
           onClick={() => void toggle()}
         >

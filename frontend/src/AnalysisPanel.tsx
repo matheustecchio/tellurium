@@ -59,8 +59,16 @@ export function AnalysisPanel({ story }: { story: Story }) {
   const [stale, setStale] = useState(false);
   const activeRequest = useRef<AbortController | null>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [pickerVersion, setPickerVersion] = useState(0);
   useEffect(() => () => activeRequest.current?.abort(), []);
+  // The pressed switch button is removed; move on to the request it changed.
+  const switched = useRef(false);
+  useEffect(() => {
+    if (!switched.current) return;
+    switched.current = false;
+    trigger.current?.focus();
+  }, [choice]);
   useEffect(() => {
     if (!user) return;
     let active = true;
@@ -94,6 +102,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
   const canChooseLocal =
     configError || config?.provider === "openai-compatible" || useRuntime;
   function switchProvider(value: typeof choice) {
+    switched.current = true;
     setChoice(value);
     edit("");
     setStale(false);
@@ -169,6 +178,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
     activeRequest.current = null;
     setPending(false);
     setError("analysisCancelled");
+    trigger.current?.focus();
   }
   return (
     <section className="analysis" aria-labelledby="analysis-title">
@@ -314,6 +324,7 @@ export function AnalysisPanel({ story }: { story: Story }) {
             )}
           </label>
           <button
+            ref={trigger}
             className="primary"
             data-action="request-analysis"
             aria-disabled={!consent || pending || !eligible || stale}

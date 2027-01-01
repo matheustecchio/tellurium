@@ -51,11 +51,10 @@ drift. Do not manually edit or format `src/api-schema.d.ts`.
 | `/topics`, `/topics/:id`  | Follow controls and a topic edition                                    |
 | `/search?q=...&topic=...` | Query and topic filters using the API                                  |
 | `/saved`, `/history`      | Server-owned saves and chronological reading history                   |
-| `/stories/:id`            | Full reporting, changes, evidence, timeline and optional analysis      |
+| `/stories/:id`            | Full reporting, changes, evidence, and timeline                        |
 | `/sources`                | Public source policy and intake health; guarded admin controls         |
 | `/login`, `/signup`       | Session authentication and ordinary reader registration                |
 | `/settings`               | Account name, EN/pt-BR language and system/light/dark appearance       |
-| `/settings/analysis`      | Private provider, write-only key and optional saved context            |
 
 Feed pagination requests `limit=13` and displays twelve stories. The extra row
 determines whether another page exists. Offsets align to page boundaries. An
@@ -75,57 +74,32 @@ noopener/noreferrer. In the desktop bundle, `src/native.ts` routes requests thro
 
 `ReaderContext` obtains session identity from the server. Pages wait for session resolution to avoid loading two editions or acknowledging a guest snapshot under a new account. Public reporting remains available to guests.
 Changing identity or editorial language remounts the reading surface, discarding
-private context and analysis. Signing out clears identity and performs a fresh
+private views. Signing out clears identity and performs a fresh
 navigation. Pagehide unmounts the React tree; a persisted pageshow reloads, so the
 browser back/forward cache cannot revive a previous account or reading snapshot. A same-origin BroadcastChannel sends a content-free invalidation on sign-in or sign-out. Other open tabs discard private UI and offer a return link without automatically acknowledging any story under a new account. Offline launches show a retry action before access to private routes.
 
 Only anonymous `tellurium.locale` and `tellurium.theme` preferences may persist in
-localStorage. There is no browser storage of API responses, accounts, credentials,
-context, analysis or read state. Password/key inputs are cleared when submitted.
+localStorage. There is no browser storage of API responses, accounts, credentials
+or read state. Password inputs are cleared when submitted.
 The server alone controls sessions, encryption, roles and source/operator policy.
 
-## Reading and analysis invariants
+## Reading invariants
 
 A story is a snapshot. React commits its reporting before `ReadNotice` acknowledges
 that exact revision. **Guests never call the read endpoint.** Authenticated failures
 leave the facts visible and offer a retry. The arrival snapshot remains unchanged
 for the whole visit: saving a read does not hide the visible change. The next visit
-fetches a fresh snapshot. A first visit is an explicit baseline; duplicate evidence
+fetches a fresh snapshot. The change panel appears only
+when there is a change since the last visit; duplicate evidence
 stays a citation rather than a new material development. Timeline items retain
 previous/new values, status and event time; evidence shows publication time,
 attribution and the local record separately. Strings render as text, never HTML.
 
-Analysis is visually separate. Guests use deterministic/local-v1. Authenticated
-readers first load their **actual** provider, model and destination; if configuration
-cannot be checked, external policy is unavailable or the story disallows AI, the
-request stays disabled. Every analysis POST includes the rendered revision,
-provider, model, disclosed endpoint for external requests, affirmative consent and only the explicitly supplied context.
-No external provider is contacted by the browser. A 409 clears context/consent and
-requires a fresh story/configuration before another attempt. There is no silent
-retry of external analysis.
+The reader has no AI analysis. Every story shows its public number, which readers
+can quote to [their own assistant](../docs/assistant.md).
 
-Saved context is an editable suggestion button, never implicitly inserted. Samples
-are optional, editable and specific to the topic. Edits revoke consent and clear results.
-Withdrawing consent also clears the context. Sending a request immediately clears
-the draft and consumes the checkbox, even on failure. Every subsequent call requires
-a new opt-in. The saved suggestion is unchanged. Identity/story changes and sign-out
-discard the panel.
-Provider changes never alter reported facts. Results label interpretation and name
-the actual provider/model, context use and evidence. Arrival time is not inferred
-from Route 24's departure time.
-
-Provider settings expose encrypted-storage and external-enable guards. A blank
-key is omitted to preserve the server's write-only credential; an empty saved
-context explicitly erases it. Removing key/context uses DELETE and restores local
-analysis. If encrypted settings cannot be opened, a separate confirmation enables erasure without decryption. Server policy errors remain visible and retryable. Source intake controls
-appear only for an admin, with approval/storage/display guards; official intake
-still requires server operator opt-in. No UI can promote an administrator.
-
-### Selected note excerpts
-
-The story analysis panel accepts pasted text or an excerpt from one explicitly chosen Markdown or plain text file. The file picker reads a UTF-8 file of up to 64 KiB in the viewer. The temporary selector hides leading YAML or TOML front matter and common Markdown link targets, embeds and reference definitions. Select text with a mouse, touch or the keyboard, then choose **Use selected text** to copy it into the editable context preview. Edits to the selector never write back to the file. The preview shows its character count alongside the model and destination disclosure. The viewer omits the file name, path metadata and unselected text. The request includes the editable preview as shown after fresh consent for that story revision.
-
-The viewer holds the file text and excerpt in memory. Closing the selector discards the file text. Sending, withdrawing consent, switching providers, changing stories or signing out clears private draft state. The file picker never looks up links, browses a vault, writes a setting or requests broader desktop filesystem capabilities. Saving a reusable profile is a separate action in analysis settings. The existing model projection treats selected text as untrusted context.
+Source intake controls appear only for an admin, with approval/storage/display guards;
+official intake still requires server operator opt-in. No UI can promote an administrator.
 
 ## Design and language
 
@@ -140,14 +114,14 @@ calls. After changing it, run `npm run generate:icons` (once
 `npx playwright install chromium` has run) to rebuild every icon.
 
 `i18n.ts` is a typed EN/pt-BR dictionary for the complete interface, including
-errors, consent, accessibility labels, permission states and singular/plural copy.
+errors, accessibility labels, permission states and singular/plural copy.
 Intl formats human-readable and UTC timestamps. Editorial requests send `lang`;
 the server owns translated reporting and per-field fallback. Source names, models,
 URLs, provenance IDs and clock values are preserved verbatim. HTML lang and theme
 follow the reader preference; anonymous preferences are local-only. System theme
 uses prefers-color-scheme. Keyboard focus, reduced motion, native controls, inline
 citations, clipped-until-focused skip navigation and responsive evidence support
-accessible reading. Loading, empty, offline, API, source, read and analysis failures
+accessible reading. Loading, empty, offline, API, source and read failures
 have explicit states.
 
 Controls that write use `aria-disabled` and ignore repeated activation, so
@@ -184,14 +158,12 @@ expose manual checks and a per-device startup preference through the
 
 Vitest/Testing Library tests cover guest isolation, exact revision acknowledgement,
 retained changes, duplicate evidence, read/source retries, text safety, empty views,
-consent/context isolation, actual destination disclosure, stale configuration,
-source AI policy, transport guards, dictionary completeness and anonymous storage.
+transport guards, dictionary completeness and anonymous storage.
 Playwright runs the **production** preview with isolated API interception and
 synthetic-only data. It covers 320/768/1024/1440 layouts, keyboard skipping, no
 overflow, axe checks, account creation/login/logout, follows, query filters, saves,
-history, settings, EN/pt-BR, dark mode, write-only keys, private profile suggestions,
-admin policy controls and offline API-cache isolation. Tests never claim to prove
-PostgreSQL persistence, live-source permissions or a real provider call.
+history, settings, EN/pt-BR, dark mode, admin policy controls and offline API-cache isolation. Tests never claim to prove
+PostgreSQL persistence, or live-source permissions.
 
 Prefer accessible names in the chosen language; stable integration selectors are:
 
@@ -200,18 +172,14 @@ Prefer accessible names in the chosen language; stable integration selectors are
 | Lead / story card                 | `[data-story-id="route-24"] h1 a` / `.story-card[data-story-id]` |
 | Changes / timeline / local source | `.changes`, `.timeline`, `.source-detail`                        |
 | Reading result                    | `.read-status[role="status"]`                                    |
-| Analysis context / consent        | `#analysis-context`, `.analysis input[type="checkbox"]`          |
-| Note file and excerpt selector    | `#analysis-note-file`, `#analysis-note-selection`                |
-| Disclosed configuration / request | `.provider-disclosure`, `.analysis button.primary`               |
 | Topic follow / source intake row  | `[data-topic-id]`, `[data-source-id]`                            |
 | Locale / account preferences      | `#header-lang`, `#name`, `#locale`, `#theme`                     |
-| Provider controls                 | `#provider`, `#model`, `#api-key`, `#profile-context`            |
 | Search                            | `#search-q`, `#search-topic`, `form[role="search"]`              |
 
 `e2e/mock-api.ts` and `src/fixtures.ts` are imported by tests only. Screenshots and
 failure traces are ignored outputs in `test-results/`. For combined checks, use
-isolated accounts, the backend fixture worker and the deterministic provider;
+isolated accounts and the backend fixture worker;
 keep the initial/duplicate/material-change sequence controlled by the harness.
 Check a returning reader's 08:15 → 08:35 snapshot before leaving, then revisit to
 verify the marker clears while the timeline remains. Verify session isolation and
-source/admin/provider failures against the real backend separately.
+source/admin failures against the real backend separately.

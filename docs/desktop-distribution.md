@@ -158,7 +158,7 @@ Still missing for a signed x64 release:
 - Signature, signer, timestamp and digest verification in a clean environment,
   including a rejected mismatch
 - Signed clean install, in-app upgrade, interrupted update, rollback and removal
-- Login, history, locale, analysis consent, approved source opening, keyboard
+- Login, history, locale, approved source opening, keyboard
   use and session clearance on restart in the installed signed package
 - Settings, local reader data and publisher registry across the upgrade
 - Launcher and taskbar icon at more than one display scale
@@ -266,8 +266,8 @@ Keep key material, passwords and the signing configuration outside the checkout.
    launcher and taskbar icon at 100% and 150% scale.
 6. **Use the reader.** Set the origin for the user with
    `[Environment]::SetEnvironmentVariable('TELLURIUM_API_ORIGIN', '<origin>', 'User')`
-   and sign out of Windows and back in. Check login, history, locale, explicit
-   analysis consent, an approved source link, a refused unapproved link and
+   and sign out of Windows and back in. Check login, history, locale,
+   an approved source link, a refused unapproved link and
    keyboard use. Change appearance and language, save a story, follow a topic,
    enable the startup update check and note the publisher registry entries.
    Restart the app: the session is cleared and device settings remain. Snapshot

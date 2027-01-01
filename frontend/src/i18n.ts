@@ -103,7 +103,6 @@ const en = {
   allReporting: "All reporting",
   forYou: "Your edition",
   firstVisit: "Your first visit sets the baseline.",
-  upToDate: "You’re up to date.",
   follow: "Follow",
   unfollow: "Following · Unfollow",
   browseTopic: "Browse topic",
@@ -127,11 +126,8 @@ const en = {
   back: "Back to the edition",
   since: "Since your last reading",
   changes: "Here’s what changed.",
-  fresh: "A fresh perspective.",
-  baseline: "This first visit is your baseline. The full timeline is below.",
   retained:
     "These changes stay visible for this visit, even after your reading is saved.",
-  noChanges: "No new material developments since your last reading.",
   guestRead:
     "Sign in to keep your reading place. The complete reporting is available below.",
   savingRead: "Saving this reading…",
@@ -139,11 +135,13 @@ const en = {
   readFailed: "Reading could not be saved.",
   retryRead: "Retry saving",
   notEstablished: "Not previously established",
-  timeline: "The story so far",
+  keyPoints: "In brief",
+  numbers: "The numbers",
+  unknowns: "What is still unknown",
+  timeline: "Timeline",
   latestFirst: "Latest first",
   noTimeline: "No developments have been recorded yet.",
-  biggerPicture: "The bigger picture",
-  contextTitle: "The context",
+  contextTitle: "Context",
   sourceFile: "The source file",
   sourceIntro: "Inspect the evidence behind this story.",
   noSources: "No source records available.",
@@ -154,87 +152,6 @@ const en = {
   sourceError: "Source unavailable.",
   factualNote:
     "Event time and publication time are distinct. Source claims are shown as reported.",
-  analysisTitle: "What could this mean for you?",
-  interpretation: "Interpretation",
-  analysisIntro:
-    "Optional interpretation, separate from reporting. Your context changes the analysis, never the facts.",
-  optionalContext: "Your context (optional)",
-  contextHint:
-    "This field previews the exact context sent to the Tellurium API when you request analysis. Sending clears it and resets consent.",
-  sample: "Try a sample",
-  teacher: "Teacher",
-  teacherText:
-    "I teach science and want to discuss how our class can test a claim.",
-  trader: "Market trader",
-  traderText: "I repair bikes and would like to run a stall at the market.",
-  historian: "Researcher",
-  historianText:
-    "I research local history and want to cite the recording accurately.",
-  privacy: "Library member",
-  privacyText:
-    "I use the library catalogue and care about the privacy of my account.",
-  walker: "Local walker",
-  walkerText: "I walk along the quay on the way to work most mornings.",
-  commuter: "Commuter",
-  cyclist: "Cyclist",
-  clear: "Clear",
-  commuterText: "I commute on Route 24 and need to arrive by 09:00.",
-  cyclistText: "I cycle to work instead of taking Route 24.",
-  useProfile: "Use saved context as an editable suggestion",
-  destination: "Destination",
-  chooseLocalAnalysis: "Use analysis on this server",
-  chooseConfiguredAnalysis: "Use configured provider",
-  chooseLocalRuntime: "Use model on the API host",
-  chooseExcerpt: "Choose an excerpt from a file",
-  noteSelection: "Note text on this device",
-  noteSelectionHint:
-    "Select only the text you want to use, then copy the selection into your context. The file stays in this viewer.",
-  useExcerptSelection: "Use selected text",
-  cancelExcerpt: "Close note without using it",
-  excerptFileLarge: "Choose a note no larger than 64 KiB.",
-  excerptFileFormat:
-    "Choose a UTF-8 Markdown or plain text note with readable content.",
-  excerptSelection: "Select between 1 and 2,000 characters in the note.",
-  excerptCharacters: "characters",
-  localRuntimeDisclosure:
-    "This address belongs to the Tellurium API host. The analysis uses its CPU or GPU and memory. If the API runs on another machine, the selected inputs leave this device.",
-  runtimeConsent:
-    "I agree to send the cited story developments and the context above to this model on the API host for this analysis.",
-  cancelAnalysis: "Cancel analysis",
-  analysisCancelled:
-    "Analysis cancelled. A request already delivered may still run.",
-  localModelMissing:
-    "Ask the operator to load the displayed model on the API host.",
-  localRuntimeTimeout:
-    "The model exceeded its time limit. Try a smaller model or use built-in analysis.",
-  localRuntimeUnavailable:
-    "Ask the operator to check the model service on the API host.",
-  localRuntimeFormat:
-    "This model could not return a supported cited interpretation. Try built-in analysis.",
-  localRuntimeBusy:
-    "The model is busy. Wait before submitting another request.",
-  localDestination: "Local server · no external provider",
-  provider: "Provider",
-  model: "Model",
-  consent:
-    "I agree to send this story and the context above to the displayed provider for this analysis.",
-  localConsent:
-    "I agree to use this story and the context above on the Tellurium server for this analysis.",
-  requestAnalysis: "Request analysis",
-  preparing: "Preparing interpretation…",
-  analysisError:
-    "Analysis is unavailable. Try again; if reporting or configuration changed, reload the story.",
-  analysisBlocked:
-    "The source policy does not permit analysis of this reporting.",
-  providerUnavailable:
-    "Provider configuration could not be verified. Analysis is disabled until it can be checked.",
-  generated: "Generated interpretation",
-  usedContext: "Uses only the context supplied in this request.",
-  noContext: "No personal context used.",
-  personalImplication: "Possible impact",
-  questionToCheck: "Check with the source",
-  analysisEvidence: "Analysis evidence",
-  arrivalUnknown: "A departure time does not establish an arrival time.",
   account: "Account",
   preferences: "Reading preferences",
   appearance: "Appearance",
@@ -288,27 +205,6 @@ const en = {
     "Read in English or Brazilian Portuguese with light, dark or system appearance.",
   releaseNotePlatforms:
     "Read in the browser, install the web app or use the Windows desktop reader.",
-  profile: "Private context & analysis",
-  profileIntro:
-    "Credentials and saved context are stored on the server when encrypted storage is available. Nothing here enters an analysis without your explicit request.",
-  apiKey: "API key (write-only)",
-  keyHint:
-    "Leave blank to keep the current key. Keys are never returned by the server.",
-  hasKey: "A key is configured.",
-  noKey: "No key is configured.",
-  savedContext: "Saved context (optional)",
-  storageUnavailable:
-    "Encrypted storage is unavailable. Keys and personal context cannot be saved.",
-  externalDisabled: "External analysis is disabled by the operator.",
-  saveProvider: "Save analysis settings",
-  recoveryHint:
-    "Try again first. If your settings can no longer be decrypted, you can delete the saved key and context and set them up again.",
-  confirmRecovery: "I understand that removing these settings is permanent.",
-  removeProvider: "Remove key and saved context",
-  providerSaved: "Analysis settings saved.",
-  providerCleared: "Key and saved context removed. Local analysis restored.",
-  noHistoryAssumed:
-    "Providers do not receive your chat history. Saved context is only an editable suggestion.",
   sourceRegistry: "The source register",
   sourceRegistryIntro:
     "Permissions, attribution and intake health. Pausing intake preserves the existing archive.",
@@ -368,7 +264,6 @@ const en = {
   scheduledEventTime: "Scheduled event time",
   estimatedEventTime: "Estimated event time",
   correctedEventTime: "Corrected event time",
-  analysisReady: "Interpretation ready. Sending again requires new consent.",
   shellUpdateReady: "An updated edition is available.",
   shellUpdating: "Opening the updated edition…",
   shellUpdateFailed: "The updated edition could not be opened. Try again.",
@@ -387,12 +282,10 @@ const en = {
   collapseNavigation: "Collapse navigation",
   welcome: "Welcome, {name}",
   finish: "End of this edition",
-  destinationDisabled: "External destination is not available.",
   newTab: "opens in a new tab",
   policy: "Permissions",
   health: "Intake health",
   blankContext: "No saved context",
-  changeConsent: "Changing consent clears the previous interpretation.",
 };
 const pt: Record<keyof typeof en, string> = {
   ferryArt: "Uma balsa cruza o rio ao pôr do sol",
@@ -498,7 +391,6 @@ const pt: Record<keyof typeof en, string> = {
   allReporting: "Todas as reportagens",
   forYou: "Sua edição",
   firstVisit: "Sua primeira visita define o ponto de partida.",
-  upToDate: "Você está em dia.",
   follow: "Seguir",
   unfollow: "Seguindo · Deixar de seguir",
   browseTopic: "Explorar tema",
@@ -522,12 +414,8 @@ const pt: Record<keyof typeof en, string> = {
   back: "Voltar à edição",
   since: "Desde sua última leitura",
   changes: "Veja o que mudou.",
-  fresh: "Um novo ponto de partida.",
-  baseline:
-    "Esta primeira visita é seu ponto de partida. A linha do tempo completa está abaixo.",
   retained:
     "As mudanças continuam visíveis nesta visita, mesmo depois de salvar sua leitura.",
-  noChanges: "Nenhum novo acontecimento relevante desde sua última leitura.",
   guestRead:
     "Entre para guardar seu ponto de leitura. A reportagem completa está disponível abaixo.",
   savingRead: "Salvando esta leitura…",
@@ -536,11 +424,13 @@ const pt: Record<keyof typeof en, string> = {
   readFailed: "Não foi possível salvar a leitura.",
   retryRead: "Tentar salvar novamente",
   notEstablished: "Não estabelecido anteriormente",
-  timeline: "A história até aqui",
+  keyPoints: "Em resumo",
+  numbers: "Os números",
+  unknowns: "O que ainda não se sabe",
+  timeline: "Linha do tempo",
   latestFirst: "Mais recente primeiro",
   noTimeline: "Nenhum acontecimento registrado ainda.",
-  biggerPicture: "O panorama",
-  contextTitle: "O contexto",
+  contextTitle: "Contexto",
   sourceFile: "As fontes da história",
   sourceIntro: "Confira as evidências por trás desta história.",
   noSources: "Nenhum registro de fonte disponível.",
@@ -551,87 +441,6 @@ const pt: Record<keyof typeof en, string> = {
   sourceError: "Fonte indisponível.",
   factualNote:
     "O momento do evento e o da publicação são distintos. As afirmações das fontes são apresentadas como relatadas.",
-  analysisTitle: "O que isso pode significar para você?",
-  interpretation: "Interpretação",
-  analysisIntro:
-    "Interpretação opcional, separada da reportagem. Seu contexto muda a análise, nunca os fatos.",
-  optionalContext: "Seu contexto (opcional)",
-  contextHint:
-    "Este campo mostra o contexto exato que será enviado à API do Tellurium quando você solicitar a análise. O envio limpa o campo e exige novo consentimento.",
-  sample: "Experimente um exemplo",
-  teacher: "Docente",
-  teacherText:
-    "Dou aulas de ciências e quero discutir com a turma como testar uma hipótese.",
-  trader: "Feirante",
-  traderText: "Conserto bicicletas e gostaria de montar uma banca na feira.",
-  historian: "Pesquisa histórica",
-  historianText:
-    "Pesquiso a história local e quero citar a gravação com precisão.",
-  privacy: "Leitor da biblioteca",
-  privacyText:
-    "Uso o catálogo da biblioteca e me preocupo com a privacidade da minha conta.",
-  walker: "Pedestre",
-  walkerText: "Costumo caminhar pelo cais de manhã a caminho do trabalho.",
-  commuter: "Passageiro",
-  cyclist: "Ciclista",
-  clear: "Limpar",
-  commuterText: "Uso a linha 24 para trabalhar e preciso chegar até 09:00.",
-  cyclistText: "Vou de bicicleta ao trabalho em vez de usar a linha 24.",
-  useProfile: "Usar o contexto salvo como sugestão editável",
-  destination: "Destino",
-  chooseLocalAnalysis: "Usar análise neste servidor",
-  chooseConfiguredAnalysis: "Usar provedor configurado",
-  chooseLocalRuntime: "Usar modelo na máquina da API",
-  chooseExcerpt: "Selecionar trecho de um arquivo",
-  noteSelection: "Texto da nota neste dispositivo",
-  noteSelectionHint:
-    "Selecione apenas o texto que quer usar e copie a seleção para o seu contexto. O arquivo fica neste leitor.",
-  useExcerptSelection: "Usar texto selecionado",
-  cancelExcerpt: "Fechar nota sem usar o texto",
-  excerptFileLarge: "Escolha uma nota de até 64 KiB.",
-  excerptFileFormat:
-    "Escolha uma nota Markdown ou de texto simples em UTF-8 com conteúdo legível.",
-  excerptSelection: "Selecione de 1 a 2.000 caracteres na nota.",
-  excerptCharacters: "caracteres",
-  localRuntimeDisclosure:
-    "Este endereço pertence à máquina da API do Tellurium. A análise usa a CPU ou GPU e a memória dessa máquina. Se a API estiver em outra máquina, os dados selecionados saem deste dispositivo.",
-  runtimeConsent:
-    "Concordo em enviar os acontecimentos citados e o contexto acima ao modelo na máquina da API para esta análise.",
-  cancelAnalysis: "Cancelar análise",
-  analysisCancelled:
-    "Análise cancelada. Uma solicitação já entregue ainda pode estar em execução.",
-  localModelMissing:
-    "Peça ao operador para carregar o modelo exibido na máquina da API.",
-  localRuntimeTimeout:
-    "O modelo excedeu o tempo limite. Tente um modelo menor ou use a análise integrada.",
-  localRuntimeUnavailable:
-    "Peça ao operador para verificar o serviço do modelo na máquina da API.",
-  localRuntimeFormat:
-    "O modelo não retornou uma interpretação com citações no formato esperado. Tente a análise integrada.",
-  localRuntimeBusy:
-    "O modelo está ocupado. Aguarde antes de enviar outra solicitação.",
-  localDestination: "Servidor local · sem provedor externo",
-  provider: "Provedor",
-  model: "Modelo",
-  consent:
-    "Concordo em enviar esta história e o contexto acima ao provedor exibido para esta análise.",
-  localConsent:
-    "Concordo em usar esta história e o contexto acima no servidor do Tellurium para esta análise.",
-  requestAnalysis: "Solicitar análise",
-  preparing: "Preparando a interpretação…",
-  analysisError:
-    "Análise indisponível. Tente novamente; se a reportagem ou a configuração mudou, recarregue a história.",
-  analysisBlocked:
-    "A política das fontes não permite analisar esta reportagem.",
-  providerUnavailable:
-    "Não foi possível verificar a configuração do provedor. A análise está desativada até a verificação.",
-  generated: "Interpretação gerada",
-  usedContext: "Usa apenas o contexto enviado nesta solicitação.",
-  noContext: "Nenhum contexto pessoal utilizado.",
-  personalImplication: "Possível impacto",
-  questionToCheck: "Confira com a fonte",
-  analysisEvidence: "Evidências da análise",
-  arrivalUnknown: "O horário de partida não estabelece o horário de chegada.",
   account: "Conta",
   preferences: "Preferências de leitura",
   appearance: "Aparência",
@@ -687,28 +496,6 @@ const pt: Record<keyof typeof en, string> = {
     "Leia em português brasileiro ou inglês com tema claro, escuro ou do sistema.",
   releaseNotePlatforms:
     "Leia no navegador, instale o aplicativo web ou use o leitor para Windows.",
-  profile: "Contexto privado e análise",
-  profileIntro:
-    "Credenciais e contexto salvo ficam no servidor quando há armazenamento criptografado. Nada entra em uma análise sem sua solicitação explícita.",
-  apiKey: "Chave de API (somente envio)",
-  keyHint:
-    "Deixe em branco para manter a chave atual. O servidor nunca devolve as chaves.",
-  hasKey: "Uma chave está configurada.",
-  noKey: "Nenhuma chave configurada.",
-  savedContext: "Contexto salvo (opcional)",
-  storageUnavailable:
-    "Armazenamento criptografado indisponível. Não é possível salvar chaves ou contexto pessoal.",
-  externalDisabled: "A análise externa está desativada pelo operador.",
-  saveProvider: "Salvar configurações de análise",
-  recoveryHint:
-    "Tente novamente. Se não for mais possível decifrar suas configurações, você pode apagar a chave e o contexto salvos e configurá-los outra vez.",
-  confirmRecovery: "Entendo que a exclusão dessas configurações é permanente.",
-  removeProvider: "Remover chave e contexto salvo",
-  providerSaved: "Configurações de análise salvas.",
-  providerCleared:
-    "Chave e contexto salvo removidos. Análise local restaurada.",
-  noHistoryAssumed:
-    "Provedores não recebem seu histórico de conversas. O contexto salvo é apenas uma sugestão editável.",
   sourceRegistry: "O registro de fontes",
   sourceRegistryIntro:
     "Permissões, atribuição e saúde da coleta. Pausar a coleta preserva o acervo existente.",
@@ -768,7 +555,6 @@ const pt: Record<keyof typeof en, string> = {
   scheduledEventTime: "Horário previsto do evento",
   estimatedEventTime: "Horário estimado do evento",
   correctedEventTime: "Horário corrigido do evento",
-  analysisReady: "Interpretação pronta. Um novo envio exige nova autorização.",
   shellUpdateReady: "Uma edição atualizada está disponível.",
   shellUpdating: "Abrindo a edição atualizada…",
   shellUpdateFailed:
@@ -788,12 +574,10 @@ const pt: Record<keyof typeof en, string> = {
   collapseNavigation: "Recolher navegação",
   welcome: "Bem-vindo, {name}",
   finish: "Fim desta edição",
-  destinationDisabled: "O destino externo não está disponível.",
   newTab: "abre em nova aba",
   policy: "Permissões",
   health: "Saúde da coleta",
   blankContext: "Nenhum contexto salvo",
-  changeConsent: "Alterar o consentimento limpa a interpretação anterior.",
 };
 export type Message = keyof typeof en;
 export const messages = { en, "pt-BR": pt };

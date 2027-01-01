@@ -61,7 +61,7 @@ pub(crate) fn report(b: Bulletin) -> Result<crate::ingestion::Report, sqlx::Erro
         context: "Fictional Route 24 journey from Harbour Square to Northbank on 2026-03-17. Arrival time is unknown.".into(),
         context_pt: "Viagem fictícia da linha 24 de Harbour Square a Northbank em 17/03/2026. O horário de chegada é desconhecido.".into(),
         value: b.value.into(), value_pt: b.value.into(), status: "confirmed".into(), published, publication_date_only: false,
-        editorial_priority: Default::default(),
+        editorial_priority: Default::default(), article: None,
         event: Some(event), event_timing: if b.id == "route-24-change" { EventTiming::Corrected } else { EventTiming::Scheduled },
         url: format!("/api/v1/evidence/{}", b.id), synthetic: true,
     })
@@ -135,6 +135,7 @@ pub fn reports() -> Vec<crate::ingestion::Report> {
                 published,
                 publication_date_only: false,
                 editorial_priority: Default::default(),
+                article: None,
                 event: Some(time::macros::datetime!(2026-03-18 07:30 UTC)),
                 event_timing: EventTiming::Observed,
                 url: format!("/api/v1/evidence/{id}"),

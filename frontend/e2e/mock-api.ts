@@ -2,11 +2,10 @@ import { expect, type Page } from "@playwright/test";
 import {
   civicFixtures,
   readerFixture,
-  providerFixture,
   sourceFixture,
   topicFixtures,
 } from "../src/fixtures";
-import type { User, Provider, Language } from "../src/api";
+import type { User, Language } from "../src/api";
 export async function mockApi(
   page: Page,
   options: { signedIn?: boolean; admin?: boolean; locale?: Language } = {},
@@ -18,11 +17,9 @@ export async function mockApi(
         locale: options.locale ?? "en",
       }
     : null;
-  let provider: Provider = { ...providerFixture };
   const bookmarks = new Set<string>();
   const follows = new Set<string>();
   const reads = new Map<string, number>();
-  const analysis: unknown[] = [];
   const writes: { path: string; body: unknown }[] = [];
   const sources = [
     { ...sourceFixture },
@@ -99,25 +96,6 @@ export async function mockApi(
         return respond({ code: "unauthorized", message: "Sign in" }, 401);
       user = { ...user, ...body };
       return respond(user);
-    }
-    if (path === "/provider") {
-      if (!user)
-        return respond({ code: "unauthorized", message: "Sign in" }, 401);
-      if (method === "PUT") {
-        provider = {
-          ...provider,
-          provider: body.provider,
-          model: body.model,
-          ...(body.context !== undefined ? { context: body.context } : {}),
-          has_key: body.api_key ? true : provider.has_key,
-        };
-        return respond(provider);
-      }
-      if (method === "DELETE") {
-        provider = { ...providerFixture };
-        return empty();
-      }
-      return respond(provider);
     }
     if (path === "/topics")
       return respond({
@@ -199,38 +177,15 @@ export async function mockApi(
         else bookmarks.delete(id);
         return empty();
       }
-      if (path.endsWith("/analysis")) {
-        analysis.push(body);
-        expect(body.revision).toBe(story.revision);
-        expect(body.provider).toBe(user ? provider.provider : "deterministic");
-        expect(body.model).toBe(user ? provider.model : "local-v1");
-        expect(body.consent).toBe(true);
-        return respond({
-          provider: body.provider,
-          model: body.model,
-          text:
-            locale === "en"
-              ? "Interpretation only. Arrival time remains unknown."
-              : "Somente interpretação. O horário de chegada continua desconhecido.",
-          reporting: "Reported · Departure change · 08:15 → 08:35",
-          question: null,
-          evidence_ids: [story.sources[0].id],
-          used_context: !!body.context,
-        });
-      }
       return respond(story);
     }
     throw new Error(`Unexpected mock API route: ${method} ${path}`);
   });
   return {
-    analysis,
     writes,
     errors,
     bookmarks,
     follows,
     reads,
-    setProvider: (value: Provider) => {
-      provider = value;
-    },
   };
 }

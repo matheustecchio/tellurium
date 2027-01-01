@@ -4,7 +4,14 @@ import { useReader } from "./ReaderContext";
 import { ExternalLink } from "./UI";
 import { Timestamp } from "./Timestamp";
 import { formatDate } from "./i18n";
-export function ReadNotice({ story }: { story: Story }) {
+// A quiet notice is only spoken, unless saving fails and needs a retry.
+export function ReadNotice({
+  story,
+  quiet = false,
+}: {
+  story: Story;
+  quiet?: boolean;
+}) {
   const { user, t } = useReader();
   const [state, setState] = useState<"saving" | "saved" | "failed">("saving");
   const [attempt, setAttempt] = useState(0);
@@ -25,7 +32,12 @@ export function ReadNotice({ story }: { story: Story }) {
     };
   }, [user, story.id, story.revision, attempt]);
   return (
-    <p className="read-status" role="status" ref={status} tabIndex={-1}>
+    <p
+      className={`read-status${quiet && state !== "failed" ? " sr-only" : ""}`}
+      role="status"
+      ref={status}
+      tabIndex={-1}
+    >
       {t(
         !user
           ? "guestRead"

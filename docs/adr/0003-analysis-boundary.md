@@ -1,6 +1,6 @@
 # ADR 0003 · Treat interpretation as a separate, consented operation
 
-Accepted for 0.1.0.
+Accepted for 0.1.0. Replaced by [ADR 0007](0007-reader-assistant.md) on 2026-12-31.
 
 ## Context
 

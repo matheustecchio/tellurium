@@ -5,8 +5,15 @@ import { useResource } from "./useResource";
 import { Timestamp } from "./Timestamp";
 import { EditorialArt } from "./EditorialArt";
 import { ReadNotice, Citation, Timeline, ValueChange } from "./StoryReporting";
-import { AnalysisPanel } from "./AnalysisPanel";
-import { Bookmark, TopicName, StateLabel, Loading, Failure } from "./UI";
+import { ArticleBody } from "./ArticleBody";
+import {
+  Bookmark,
+  StoryNumber,
+  TopicName,
+  StateLabel,
+  Loading,
+  Failure,
+} from "./UI";
 export function StoryContent({ story }: { story: Story }) {
   const { t } = useReader();
   useEffect(() => {
@@ -28,6 +35,7 @@ export function StoryContent({ story }: { story: Story }) {
       <article>
         <header className="story-header">
           <p className="eyebrow">
+            <StoryNumber story={story} />
             <TopicName id={story.topic} />
             {story.synthetic && <> / {t("synthetic")}</>}
             {!story.synthetic && <> / {t("official")}</>}
@@ -63,53 +71,52 @@ export function StoryContent({ story }: { story: Story }) {
         </header>
         <div className="story-grid">
           <div className="story-body">
-            <section className="changes">
-              <p className="eyebrow">{t("since")}</p>
-              <h2>
-                {t(
-                  story.read_revision === null
-                    ? "fresh"
-                    : unread.length
-                      ? "changes"
-                      : "upToDate",
-                )}
-              </h2>
-              <p>
-                {t(
-                  story.read_revision === null
-                    ? "baseline"
-                    : unread.length
-                      ? "retained"
-                      : "noChanges",
-                )}
-              </p>
-              {unread.map((item) => (
-                <div key={item.revision}>
-                  <h3>{item.title}</h3>
-                  <ValueChange
-                    previous={
-                      item.time_only
-                        ? item.previous_value
-                        : (item.previous_value ?? t("notEstablished"))
-                    }
-                    value={item.new_value}
-                    timeOnly={item.time_only}
-                  />
-                  <Citation id={item.evidence_id} />
-                </div>
-              ))}
-              <ReadNotice story={story} />
-            </section>
+            {unread.length === 0 ? (
+              <ReadNotice story={story} quiet />
+            ) : (
+              <section className="changes">
+                <p className="eyebrow">{t("since")}</p>
+                <h2>{t("changes")}</h2>
+                <p>{t("retained")}</p>
+                {unread.map((item) => (
+                  <div key={item.revision}>
+                    <h3>{item.title}</h3>
+                    <ValueChange
+                      previous={
+                        item.time_only
+                          ? item.previous_value
+                          : (item.previous_value ?? t("notEstablished"))
+                      }
+                      value={item.new_value}
+                      timeOnly={item.time_only}
+                    />
+                    <Citation id={item.evidence_id} />
+                  </div>
+                ))}
+                <ReadNotice story={story} />
+              </section>
+            )}
             {story.synthetic && (
               <EditorialArt id={story.id} topic={story.topic} />
             )}
-            <Timeline story={story} />
+            {story.article && (
+              <ArticleBody story={story} article={story.article} />
+            )}
             <section className="background">
-              <p className="eyebrow">{t("biggerPicture")}</p>
               <h2>{t("contextTitle")}</h2>
               <p>{story.context}</p>
+              {!!story.article?.unknowns.length && (
+                <>
+                  <h3>{t("unknowns")}</h3>
+                  <ul>
+                    {story.article.unknowns.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </section>
-            <AnalysisPanel key={story.revision} story={story} />
+            <Timeline story={story} />
           </div>
           <aside className="story-aside">
             <h2>{t("sourceFile")}</h2>

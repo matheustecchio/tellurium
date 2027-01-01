@@ -1,5 +1,5 @@
-pub mod analysis;
 pub mod api;
+pub mod article;
 pub mod db;
 pub mod dto;
 pub mod ingestion;

@@ -11,11 +11,6 @@ const updates = async () => (await request('listStories', 'stories?view=updates'
 const read = (revision, status = 204) => request('markRead', route + '/read', {
   method: 'PUT', body: { revision }, status
 })
-const analysis = (context, consent = true, status = 200) =>
-  request('analyzeStory', route + '/analysis', {
-    method: 'POST', body: { context, consent }, status
-  })
-
 await request('health', 'health')
 const before = await request('listStories', 'stories')
 assert.ok(!before.stories.some(s => s.id === 'route-24'), 'Use an empty fixture database')
@@ -69,19 +64,6 @@ assert.equal(stories.filter(item => item.id === 'route-24').length, 1)
 assert.equal(stories.find(item => item.id === 'route-24').unread_count, 1)
 console.log('19:05  One cited change, 08:15 to 08:35, despite replay and a stale read')
 
-await analysis('I commute by bus.', false, 400)
-const bus = await analysis('I commute on Route 24 and need to arrive by 09:00.')
-const bike = await analysis('I cycle to work.')
-assert.notEqual(bus.text, bike.text)
-assert.equal(bus.reporting, bike.reporting)
-assert.ok(bus.reporting.includes('08:15') && bus.reporting.includes('08:35'))
-assert.ok(!bus.text.includes('I commute on Route 24'))
-assert.ok(!bike.text.includes('I cycle to work'))
-assert.deepEqual(bus.evidence_ids, bike.evidence_ids)
-for (const result of [bus, bike]) {
-  assert.ok(result.used_context)
-  assert.ok(result.evidence_ids.includes(source.id))
-}
 assert.deepEqual(await story(), updated)
 await read(2)
 await read(1)

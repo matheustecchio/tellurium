@@ -87,6 +87,11 @@ pub fn migrator() -> Migrator {
             "esri briefs",
             include_str!("../migrations/0018_esri_briefs.sql"),
         ),
+        (
+            19,
+            "story numbers and articles",
+            include_str!("../migrations/0019_story_numbers_and_articles.sql"),
+        ),
     ];
     Migrator::with_migrations(
         files

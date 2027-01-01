@@ -8,7 +8,7 @@ The integration lead owns [OpenAPI](../contracts/openapi.yaml), [migrations](../
 | --- | --- | --- |
 | Reader accounts | `backend/src/api.rs`, `api/`, `db.rs`, `db/`, `bin/api.rs`, `bin/admin.rs` | `router(pool)`, session resolution, snapshot reads, follows, bookmarks, public and private feeds |
 | Ingestion | `backend/src/ingestion.rs`, `ingestion/`, `seed.rs`, `bin/fixture.rs`, `bin/worker.rs`, `backend/fixtures/` | `Report`, `ingest_reports`, `cycle`, registry health and synthetic records |
-| Analysis | `backend/src/analysis.rs`, `analysis/` | `AnalysisProvider`, `settings`, `save`, `clear`, `analyze_for` and sanitized `ProviderError` |
+| Assistant endpoint | `backend/src/api/mcp.rs`, `api/mcp/` | `get_story` and `list_stories` over the Model Context Protocol, read-only and without a session |
 | Web | `frontend/` | Generated API types, React routes, translations, offline shell, browser tests |
 | Desktop | `desktop/` with the shared `frontend/src/native.ts` adapter | Packaged Vite assets, `api_request`, `open_external` |
 | Verification | `tests/`, `.github/workflows/`, `docs/operations.md` | Dedicated schema, independent HTTP, Chromium, desktop and container checks |
@@ -29,18 +29,21 @@ Apply forward-only SQL files. Add each new entry to `backend/src/migrations.rs`.
 | 0008 | Source review expiry, restrictions, audit decisions, retired story IDs and restoration quarantine |
 | 0009 | Durable worker attempts, exclusive source leases and policy version fencing |
 | 0010 | Verified contact timestamp, purpose-bound challenges and database account limits |
+| 0011–0012 | Event times per source and reviewed USGS time corrections |
+| 0013–0018 | Reviewed editorial and public data sources, and editorial priority |
+| 0019 | Public story numbers, oldest story first, and optional structured articles |
 
 ## HTTP and reader state
 
-The API uses snake case and UTC RFC 3339 timestamps. A date-only flag preserves source precision. Use `lang=en` or `lang=pt-BR` on localized routes. Read and write ownership comes from the opaque session. Guests can read public stories and request local interpretation. Account-specific feeds, writes and settings require authentication. Every write includes `X-Tellurium-Client: 1`. There is no cross-origin credential mode. Responses set `Cache-Control: private, no-store`. Use secure session cookies for HTTPS.
+The API uses snake case and UTC RFC 3339 timestamps. A date-only flag preserves source precision. Use `lang=en` or `lang=pt-BR` on localized routes. Read and write ownership comes from the opaque session. Guests can read public stories. Account-specific feeds, writes and settings require authentication. Every write includes `X-Tellurium-Client: 1`. The read-only `POST /api/v1/mcp` is the one exception. There is no cross-origin credential mode. Responses set `Cache-Control: private, no-store`. Use secure session cookies for HTTPS.
 
 `PUT /api/v1/stories/{id}/read` acknowledges only the revision rendered. `GET /api/v1/stories?view=updates` selects previously read stories with material developments. The timestamp of the last acknowledgement is separate from the revision. See [the timetable](timetable.md) for executable acceptance criteria.
 
-## Worker and analysis
+## Worker and assistants
 
 The [worker](../backend/INGESTION.md) and fixture CLI share the normalization and evidence path. The default edition uses `INGESTION_MODE=fixtures`. Official mode additionally requires operator flags and an enabled, reviewed source. The [registry](sources.md) controls storage, display and model use independently.
 
-The browser presents the actual model and destination before consent. Changing context clears the previous result and consent. The client submits only the reviewed text, rendered revision, provider, model and, for external requests, the exact disclosed endpoint. The server verifies the endpoint without routing to user input. The [provider guide](../backend/PROVIDERS.md) describes the storage key, model response validation and attempt budget.
+A story number and its article are part of the shared contract. The reader shows the number, and the [assistant endpoint](assistant.md) finds the story by it. The desktop transport review of 2026-12-31 removed the analysis and provider routes from the allowlist and kept the assistant endpoint out of it.
 
 ## Validation
 

@@ -30,10 +30,9 @@ emulation. The 320 px viewport stands for a 1280 px window at 400% zoom, and
 | Rail expanded, collapsed and in a 1024 x 420 window | `workspace.spec.ts`, `accessibility.spec.ts` | English |
 | Mobile menu focus, Escape, outside tap and focus leaving it | `mobile.spec.ts`, `accessibility.spec.ts` | English |
 | Toolbar, language selector and section titles | `mobile.spec.ts`, `accessibility.spec.ts` | Menu in both, titles in English |
-| Settings sections, save results and provider removal | `editorial.spec.ts`, `accessibility.spec.ts` | English, with a save that switches to Portuguese |
+| Settings sections, save results | `editorial.spec.ts`, `accessibility.spec.ts` | English, with a save that switches to Portuguese |
 | Topic and save controls: names, descriptions and retained focus | `accessibility.spec.ts` | English |
 | Before and after values, source expansion and retry | `editorial.spec.ts`, `accessibility.spec.ts` | Values in both, retry in English |
-| Analysis consent, clearing, cancel and provider switch | `editorial.spec.ts`, `accessibility.spec.ts` | English |
 | Sign-out leaving no private context or cached content | `mobile.spec.ts` | English |
 | Landmarks, axe, 320 px, dark, forced colors, reduced motion | `accessibility.spec.ts` | Both |
 | 200% text at 390 and 320 px | `mobile.spec.ts`, `accessibility.spec.ts` | Both |
@@ -49,8 +48,6 @@ showed an outline on every stop.
 - All four speech results are blocked until a person listens.
 - Real browser zoom, Windows contrast themes and Windows text size have not been
   checked on this layout.
-- External provider disclosure has browser coverage with a synthetic endpoint.
-  The guided run keeps external analysis disabled, so it cannot be heard there.
 
 ### Known limitations
 
@@ -97,8 +94,8 @@ audio that contains private information.
 The Chromium session uses the tour window. The app session uses the app. Press
 Enter in the terminal to reach tour step 2, then step 3, then step 4. Do not
 open the story in the tour window before step 4. In the app, open Route 24 after
-step 3. Do rows 13 to 16 while the tour waits at step 5, because pressing Enter
-there removes the test data. For a Chromium session, row 16 needs a second
+step 3. Do rows 9 to 11 while the tour waits at step 5, because pressing Enter
+there removes the test data. For a Chromium session, row 11 needs a second
 synthetic account created in Edge at `http://127.0.0.1:4187`.
 
 ### Listen and record
@@ -116,14 +113,9 @@ the keys pressed, the expected announcement and the words heard.
 | 6 | At tour step 2, open What changed | "You're caught up" / "Está tudo em dia" |
 | 7 | At step 4, read Route 24 by headings and lines | "Previous value 08:15. New value 08:35." / "Valor anterior 08:15. Novo valor 08:35." Arrival is stated as not established |
 | 8 | Expand the bulletin under the change with Enter, collapsing it first if it is open | Focus stays on the button. "Source details from Harbour Transit are available." / "Detalhes da fonte Harbour Transit disponíveis." once, then publisher, title, attribution and publication time |
-| 9 | Tab to the analysis controls | Provider, model and destination before consent. The request button is unavailable |
-| 10 | Choose a sample, check consent, then clear the context | Clearing empties the field, unchecks consent and leaves the request unavailable |
-| 11 | Enter an invented sentence, consent and request | "Interpretation ready. Sending again requires new consent." / "Interpretação pronta. Um novo envio exige nova autorização." once. Focus stays on the button and the field is empty |
-| 12 | Read the result | Reporting, possible impact and cited evidence are separate from the source reporting |
-| 13 | At step 5, open the Culture story about the river archive | A disputed entry, an open question and a confirmed entry can be told apart. Each cited source can be expanded |
-| 14 | In Settings, save with no change | "Settings saved." / "Configurações salvas." Focus stays on the save button |
-| 15 | Open Private context & analysis, save an invented context, then remove it | "Analysis settings saved." and "Key and saved context removed. Local analysis restored." / "Configurações de análise salvas." and "Chave e contexto salvo removidos. Análise local restaurada." |
-| 16 | On Route 24, type a context, then sign out from the rail and reopen the story | No private context, result or hidden field is read. The other reader keeps its own reading place |
+| 9 | At step 5, open the Culture story about the river archive | A disputed entry, an open question and a confirmed entry can be told apart. Each cited source can be expanded |
+| 10 | In Settings, save with no change | "Settings saved." / "Configurações salvas." Focus stays on the save button |
+| 11 | On Route 24, sign out from the rail and reopen the story | No reading state of the previous reader is read. The other reader keeps its own reading place |
 
 Rows 14 and 15 use messages that appear together with their status region.
 Listen for them specifically, because the browser tests cannot show that

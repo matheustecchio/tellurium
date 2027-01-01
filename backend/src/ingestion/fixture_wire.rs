@@ -1,6 +1,7 @@
 //! Normalize fictional follow-up bulletins independently of their headlines.
 //! Only known entities, classifications and source identities can be joined.
 use super::{EventTiming, Report};
+use crate::article::Articles;
 use serde::Deserialize;
 use time::OffsetDateTime;
 
@@ -21,6 +22,7 @@ struct Bulletin {
     title: [String; 2],
     summary: [String; 2],
     value: [String; 2],
+    article: Option<Articles>,
 }
 
 fn normalize(value: &str) -> String {
@@ -70,6 +72,7 @@ fn accept(item: Bulletin, known: &[Report]) -> Option<Report> {
         summary_pt,
         value,
         value_pt,
+        article: item.article,
         published: item.published,
         event: Some(item.event),
         event_timing: item.event_timing,

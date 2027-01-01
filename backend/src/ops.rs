@@ -14,7 +14,6 @@ static CLIENT_ERRORS: AtomicU64 = AtomicU64::new(0);
 static SERVER_ERRORS: AtomicU64 = AtomicU64::new(0);
 static ELAPSED_MS: AtomicU64 = AtomicU64::new(0);
 static SLOW_REQUESTS: AtomicU64 = AtomicU64::new(0);
-static PROVIDER_FAILURES: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn observe(status: u16, elapsed: Duration) {
     REQUESTS.fetch_add(1, Relaxed);
@@ -27,10 +26,6 @@ pub(crate) fn observe(status: u16, elapsed: Duration) {
     } else if status >= 400 {
         CLIENT_ERRORS.fetch_add(1, Relaxed);
     }
-}
-
-pub(crate) fn provider_failure() {
-    PROVIDER_FAILURES.fetch_add(1, Relaxed);
 }
 
 pub fn loopback_address(value: &str) -> Result<SocketAddr, &'static str> {
@@ -96,7 +91,6 @@ async fn status(State(pool): State<PgPool>) -> impl IntoResponse {
              "http":{"requests":REQUESTS.load(Relaxed),"client_errors":CLIENT_ERRORS.load(Relaxed),
                "server_errors":SERVER_ERRORS.load(Relaxed),"elapsed_ms":ELAPSED_MS.load(Relaxed),
                "requests_at_least_one_second":SLOW_REQUESTS.load(Relaxed)},
-             "provider":{"failures":PROVIDER_FAILURES.load(Relaxed)},
              "database":{"probe_ok":ingestion.is_some(),"pool_capacity":capacity,"pool_connections":size,
                "pool_idle":idle,"pool_saturated":size==capacity && idle==0},
              "ingestion":ingestion,

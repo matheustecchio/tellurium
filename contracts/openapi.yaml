@@ -74,28 +74,6 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         default: { $ref: '#/components/responses/Error' }
-  /stories/{id}/analysis:
-    parameters: [{ $ref: '#/components/parameters/Id' }]
-    post:
-      operationId: analyzeStory
-      parameters: [{ $ref: '#/components/parameters/Client' }, { $ref: '#/components/parameters/Lang' }]
-      description: Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match. An explicit deterministic/local-v1 selection with the exact revision and fresh consent runs on the Tellurium server without using or modifying saved provider settings. Omit endpoint for this selection.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AnalysisRequest'
-      responses:
-        '200':
-          description: Interpretation only. Citations resolve to story evidence.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Analysis'
-        '400': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        default: { $ref: '#/components/responses/Error' }
   /evidence/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
@@ -388,40 +366,42 @@ paths:
       responses:
         '204': { description: Source state updated. }
         default: { $ref: '#/components/responses/Error' }
-  /provider:
-    get:
-      operationId: getProvider
-      security: [{ session: [] }]
-      responses:
-        '200':
-          description: Private configuration and editable context. Credentials are write-only.
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ProviderSettings' }
-        default: { $ref: '#/components/responses/Error' }
-    put:
-      operationId: updateProvider
-      security: [{ session: [] }]
-      parameters: [{ $ref: '#/components/parameters/Client' }]
+  /mcp:
+    post:
+      operationId: callAssistantTool
+      description: Read-only Model Context Protocol endpoint for a reader's own assistant. It accepts one JSON-RPC message, ignores cookies and never changes reader state. Every source in a returned story must permit display and external model use. Requests with an Origin header are refused. Version 2026-07-28 uses per-request metadata. Versions 2025-11-25 and 2025-06-18 use initialize.
+      parameters:
+        - in: header
+          name: MCP-Protocol-Version
+          description: Required for requests after legacy initialization, and for all requests using protocol 2026-07-28.
+          schema: { type: string, enum: ['2026-07-28', '2025-11-25', '2025-06-18'] }
+        - in: header
+          name: Mcp-Method
+          description: Required for requests using protocol 2026-07-28. Must match the JSON-RPC method.
+          schema: { type: string }
+        - in: header
+          name: Mcp-Name
+          description: Required for tools/call using protocol 2026-07-28. Must match the tool name in params.
+          schema: { type: string }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ProviderInput' }
+            schema: { $ref: '#/components/schemas/AssistantRequest' }
       responses:
         '200':
-          description: Saved provider details. Never contains the credential.
+          description: The JSON-RPC answer. A tool reports its own failure in the result.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ProviderSettings' }
-        default: { $ref: '#/components/responses/Error' }
-    delete:
-      operationId: clearProvider
-      security: [{ session: [] }]
-      parameters: [{ $ref: '#/components/parameters/Client' }]
-      responses:
-        '204': { description: Removed the saved key and profile and reverted to local deterministic analysis. }
-        default: { $ref: '#/components/responses/Error' }
+              schema: { $ref: '#/components/schemas/AssistantResponse' }
+        '202': { description: Notification accepted. }
+        '403': { $ref: '#/components/responses/Error' }
+        '405': { $ref: '#/components/responses/Error' }
+        default:
+          description: The message was rejected.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AssistantResponse' }
 components:
   securitySchemes:
     session: { type: apiKey, in: cookie, name: tellurium_session }
@@ -515,12 +495,11 @@ components:
               current: { type: boolean }
     AccountExport:
       type: object
-      required: [account, reading, sessions, provider]
+      required: [account, reading, sessions]
       properties:
         account: { $ref: '#/components/schemas/User' }
         reading: { type: object, additionalProperties: true }
         sessions: { type: array, items: { type: object, additionalProperties: true } }
-        provider: { type: object, nullable: true, additionalProperties: true }
     Credentials:
       type: object
       required: [email, password]
@@ -589,37 +568,28 @@ components:
         failure_count: { type: integer, minimum: 0 }
         next_attempt_at: { type: string, format: date-time, nullable: true }
         items_processed: { type: integer, minimum: 0 }
-    ProviderName:
-      type: string
-      enum: [deterministic, openai-compatible]
-    ProviderInput:
+    AssistantRequest:
       type: object
-      required: [provider, model]
+      required: [jsonrpc, method]
       properties:
-        provider: { $ref: '#/components/schemas/ProviderName' }
-        model: { type: string, minLength: 1, maxLength: 120 }
-        api_key: { type: string, writeOnly: true, maxLength: 4096, description: Omit to keep the current key. }
-        context: { type: string, maxLength: 2000, description: Omit to preserve. An empty string erases saved context. }
-    ProviderSettings:
+        jsonrpc: { type: string, enum: ['2.0'] }
+        id: { description: A string or an integer. A notification has none., oneOf: [{ type: string }, { type: integer }] }
+        method: { type: string, example: tools/call }
+        params: { type: object, additionalProperties: true }
+    AssistantResponse:
       type: object
-      additionalProperties: false
-      required: [provider, model, has_key, context, endpoint, storage_available, external_enabled]
+      required: [jsonrpc, id]
       properties:
-        provider: { $ref: '#/components/schemas/ProviderName' }
-        model: { type: string }
-        has_key: { type: boolean }
-        context: { type: string }
-        endpoint: { type: string, nullable: true, description: HTTPS origin set by the operator. }
-        storage_available: { type: boolean }
-        external_enabled: { type: boolean }
-        local_runtime:
+        jsonrpc: { type: string, enum: ['2.0'] }
+        id: { description: Repeats the request id. It is null when the request had none that could be read. }
+        result: { type: object, additionalProperties: true }
+        error:
           type: object
-          additionalProperties: false
-          description: A per-request alternative available on the API host. The address refers to that host's loopback.
-          required: [model, endpoint]
+          required: [code, message]
           properties:
-            model: { type: string }
-            endpoint: { type: string, format: uri }
+            code: { type: integer }
+            message: { type: string }
+            data: { type: object, additionalProperties: true }
     Problem:
       type: object
       required: [code, message]
@@ -638,9 +608,10 @@ components:
       enum: [fixture, official, discovery, editorial]
     StorySummary:
       type: object
-      required: [id, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status, date_only]
+      required: [id, number, topic, title, summary, updated_at, event_at, revision, unread_count, source_count, read_revision, bookmarked, read_at, synthetic, ai_allowed, latest_status, date_only]
       properties:
         id: { type: string, example: route-24 }
+        number: { type: integer, minimum: 1, description: 'Short public number, shown as #1. It is assigned once and never reused.' }
         topic: { type: string, example: transport }
         title: { type: string }
         summary: { type: string }
@@ -653,7 +624,7 @@ components:
         bookmarked: { type: boolean }
         read_at: { type: string, format: date-time, nullable: true }
         synthetic: { type: boolean }
-        ai_allowed: { type: boolean }
+        ai_allowed: { type: boolean, description: Source terms allow model use. The assistant endpoint also checks restrictions on external model use. }
         latest_status: { type: string, enum: [confirmed, disputed, unknown] }
         source_kind:
           $ref: '#/components/schemas/SourceKind'
@@ -665,12 +636,40 @@ components:
           required: [context, timeline, sources]
           properties:
             context: { type: string }
+            article: { $ref: '#/components/schemas/Article' }
             timeline:
               type: array
               items: { $ref: '#/components/schemas/Development' }
             sources:
               type: array
               items: { $ref: '#/components/schemas/Evidence' }
+    Article:
+      type: object
+      additionalProperties: false
+      description: Optional structured article for the current revision. Every source is an evidence identifier of this story.
+      required: [points, sections, unknowns]
+      properties:
+        points: { type: array, minItems: 1, items: { type: string } }
+        sections:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [heading, paragraphs, sources]
+            properties:
+              heading: { type: string }
+              paragraphs: { type: array, minItems: 1, items: { type: string } }
+              sources: { type: array, minItems: 1, items: { type: string } }
+        table:
+          type: object
+          additionalProperties: false
+          required: [columns, rows, source]
+          properties:
+            columns: { type: array, minItems: 1, items: { type: string } }
+            rows: { type: array, minItems: 1, description: Each row has a label and then one value per column., items: { type: array, minItems: 2, items: { type: string } } }
+            source: { type: string }
+        unknowns: { type: array, items: { type: string } }
     Development:
       type: object
       required: [revision, title, detail, status, previous_value, new_value, evidence_id, occurred_at]
@@ -699,27 +698,3 @@ components:
         date_only: { type: boolean, description: Source supplies only a date. Ignore the UTC midnight placeholder. }
         reported_event_at: { type: string, format: date-time, nullable: true, description: 'The event time stated by this source, separate from publication time.' }
         event_timing: { type: string, enum: [scheduled, observed, estimated, date-only, corrected, undated, unrecorded] }
-    AnalysisRequest:
-      type: object
-      additionalProperties: false
-      required: [consent]
-      properties:
-        context: { type: string, maxLength: 2000 }
-        consent: { type: boolean }
-        revision: { type: integer, minimum: 1, description: Rendered story revision. Required for runtime and external analysis. }
-        provider: { type: string, enum: [deterministic, openai-compatible, local-runtime] }
-        model: { type: string, minLength: 1, maxLength: 120 }
-        endpoint: { type: string, format: uri, description: Required for runtime and external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations. }
-    Analysis:
-      type: object
-      required: [provider, model, reporting, text, question, evidence_ids, used_context]
-      properties:
-        provider: { type: string, example: deterministic }
-        model: { type: string }
-        reporting: { type: string, description: Cited observation rendered by the server. }
-        text: { type: string, description: Tentative interpretation only. }
-        question: { type: string, nullable: true, description: Optional item for the reader to verify with a source. }
-        evidence_ids:
-          type: array
-          items: { type: string }
-        used_context: { type: boolean }

@@ -8,12 +8,18 @@
     "event": "2026-03-18T19:40:00Z",
     "published": "2026-03-18T20:10:00Z",
     "status": "confirmed",
-    "title": ["The mystery signal at Northbank Observatory", "O sinal misterioso do Observatório de Northbank"],
+    "title": [
+      "The mystery signal at Northbank Observatory",
+      "O sinal misterioso do Observatório de Northbank"
+    ],
     "summary": [
       "Students thought they had heard a meteor. A second antenna and a maintenance log led them to a transmitter on the other side of the hill.",
       "Estudantes acharam que tinham captado um meteoro. Uma segunda antena e um registro de manutenção levaram a equipe até um transmissor do outro lado da colina."
     ],
-    "value": ["Transmitter log matches the echo", "Registro do transmissor coincide com o eco"]
+    "value": [
+      "Transmitter log matches the echo",
+      "Registro do transmissor coincide com o eco"
+    ]
   },
   {
     "id": "observatory-confirmation",
@@ -23,12 +29,18 @@
     "event": "2026-03-18T19:40:00Z",
     "published": "2026-03-18T20:25:00Z",
     "status": "confirmed",
-    "title": ["School confirms the source of the echo", "Escola confirma a origem do eco"],
+    "title": [
+      "School confirms the source of the echo",
+      "Escola confirma a origem do eco"
+    ],
     "summary": [
       "The school compared the timestamp with the maintenance record and confirmed the local transmission.",
       "A escola comparou o horário do sinal com o registro de manutenção e confirmou a transmissão local."
     ],
-    "value": ["Transmitter log matches the echo", "Registro do transmissor coincide com o eco"]
+    "value": [
+      "Transmitter log matches the echo",
+      "Registro do transmissor coincide com o eco"
+    ]
   },
   {
     "id": "archive-date-review",
@@ -38,12 +50,18 @@
     "event": "2026-03-18T17:15:00Z",
     "published": "2026-03-18T17:35:00Z",
     "status": "disputed",
-    "title": ["Two dates for one recording of the last ferry", "Duas datas para a gravação da última balsa"],
+    "title": [
+      "Two dates for one recording of the last ferry",
+      "Duas datas para a gravação da última balsa"
+    ],
     "summary": [
       "A handwritten label points to 1962. The archive index says 1964. Curators have put both accounts on display along the river walk.",
       "Uma etiqueta manuscrita aponta para 1962. O índice do arquivo indica 1964. Os curadores decidiram expor as duas versões na caminhada à beira do rio."
     ],
-    "value": ["Reel label and catalogue disagree", "Etiqueta e catálogo divergem"]
+    "value": [
+      "Reel label and catalogue disagree",
+      "Etiqueta e catálogo divergem"
+    ]
   },
   {
     "id": "market-opening-list",
@@ -53,12 +71,112 @@
     "event": "2026-03-18T15:15:00Z",
     "published": "2026-03-18T15:50:00Z",
     "status": "confirmed",
-    "title": ["A second life for broken things at the market", "Uma nova vida para objetos quebrados na feira"],
+    "title": [
+      "A second life for broken things at the market",
+      "Uma nova vida para objetos quebrados na feira"
+    ],
     "summary": [
       "Ten repair stalls will share a tool library on Saturdays. The market has waived its stall fee for the first month.",
       "Dez bancas de conserto vão compartilhar ferramentas aos sábados. A administração dispensou a taxa das bancas no primeiro mês."
     ],
-    "value": ["Shared tool library approved", "Empréstimo coletivo de ferramentas aprovado"]
+    "value": [
+      "Shared tool library approved",
+      "Empréstimo coletivo de ferramentas aprovado"
+    ],
+    "article": {
+      "en": {
+        "points": [
+          "Ten repair stalls have a confirmed place, two more than in the first list.",
+          "The stalls will share a tool library on Saturdays.",
+          "The market waived the stall fee for the first month."
+        ],
+        "sections": [
+          {
+            "heading": "From eight stalls to ten",
+            "paragraphs": [
+              "The market office first confirmed eight reservations. After it removed duplicate applications from the waiting list, two more stalls received a place."
+            ],
+            "sources": [
+              "market-repair-3"
+            ]
+          },
+          {
+            "heading": "Shared tools on Saturdays",
+            "paragraphs": [
+              "The ten stalls will borrow from the same tool library on Saturdays. The market office has not published its opening hours.",
+              "The fee waiver covers the space for one month."
+            ],
+            "sources": [
+              "market-opening-list"
+            ]
+          }
+        ],
+        "table": {
+          "columns": [
+            "First list",
+            "Final list"
+          ],
+          "rows": [
+            [
+              "Confirmed stalls",
+              "8",
+              "10"
+            ]
+          ],
+          "source": "market-repair-3"
+        },
+        "unknowns": [
+          "No sales figures have been released.",
+          "The market has not said what the stalls will pay after the first month."
+        ]
+      },
+      "pt-BR": {
+        "points": [
+          "Dez bancas de conserto têm vaga confirmada, duas a mais que na primeira lista.",
+          "As bancas vão compartilhar ferramentas aos sábados.",
+          "A administração dispensou a taxa das bancas no primeiro mês."
+        ],
+        "sections": [
+          {
+            "heading": "De oito para dez bancas",
+            "paragraphs": [
+              "A administração do mercado confirmou primeiro oito reservas. Depois de retirar inscrições repetidas da lista de espera, outras duas bancas ganharam vaga."
+            ],
+            "sources": [
+              "market-repair-3"
+            ]
+          },
+          {
+            "heading": "Ferramentas compartilhadas aos sábados",
+            "paragraphs": [
+              "As dez bancas vão usar o mesmo empréstimo de ferramentas aos sábados. A administração ainda não divulgou o horário.",
+              "A isenção da taxa vale para o espaço, por um mês."
+            ],
+            "sources": [
+              "market-opening-list"
+            ]
+          }
+        ],
+        "table": {
+          "columns": [
+            "Primeira lista",
+            "Lista final"
+          ],
+          "rows": [
+            [
+              "Bancas confirmadas",
+              "8",
+              "10"
+            ]
+          ],
+          "source": "market-repair-3"
+        },
+        "unknowns": [
+          "Não foram divulgados dados de vendas.",
+          "O mercado não informou quanto as bancas vão pagar depois do primeiro mês."
+        ]
+      }
+    }
   },
   {
     "id": "mesh-access-review",
@@ -68,11 +186,17 @@
     "event": "2026-03-18T13:40:00Z",
     "published": "2026-03-18T14:00:00Z",
     "status": "unknown",
-    "title": ["Library network reaches every reading desk", "Rede da biblioteca chega a todas as mesas de leitura"],
+    "title": [
+      "Library network reaches every reading desk",
+      "Rede da biblioteca chega a todas as mesas de leitura"
+    ],
     "summary": [
       "The local catalogue now works at every tested desk. A privacy review is still due before readers can sign in to their accounts.",
       "O catálogo local funciona em todas as mesas testadas. A avaliação de privacidade ainda precisa ser concluída antes do acesso às contas dos leitores."
     ],
-    "value": ["Account access pending review", "Acesso às contas aguarda avaliação"]
+    "value": [
+      "Account access pending review",
+      "Acesso às contas aguarda avaliação"
+    ]
   }
 ]

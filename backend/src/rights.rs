@@ -75,11 +75,7 @@ pub async fn inventory(pool: &PgPool, source: &str) -> Result<Inventory, sqlx::E
 
 async fn maintenance(pool: &PgPool) -> Result<Transaction<'_, Postgres>, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    // Drain in-flight external analysis before updating the policy. Then wait
-    // for the active ingestion cycle and exclude new writes during maintenance.
-    sqlx::query("SELECT pg_advisory_xact_lock(24002)")
-        .execute(&mut *tx)
-        .await?;
+    // Wait for the active ingestion cycle and exclude new writes during maintenance.
     sqlx::query("SELECT pg_advisory_xact_lock(24001)")
         .execute(&mut *tx)
         .await?;

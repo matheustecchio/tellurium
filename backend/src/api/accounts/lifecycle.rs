@@ -413,10 +413,8 @@ pub(in crate::api) async fn export(
     let state: Value = serde_json::from_str(&state).map_err(|_| Problem::unavailable())?;
     let sessions = session_list(&mut *tx, &user.id, Some(&current)).await?;
     tx.commit().await?;
-    let provider=crate::analysis::settings(&pool,&user.id).await.ok().map(|settings|
-        json!({"provider":settings.provider,"model":settings.model,"context":settings.context}));
     Ok(Json(
-        json!({"account":user,"reading":state,"sessions":sessions,"provider":provider}),
+        json!({"account":user,"reading":state,"sessions":sessions}),
     ))
 }
 

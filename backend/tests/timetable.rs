@@ -150,56 +150,6 @@ async fn postgres_timetable_and_http_contract() {
             .1["unread_count"],
         1
     );
-    for input in [
-        json!({"context":"private","consent":false}),
-        json!({"context":"x".repeat(2001),"consent":true}),
-        json!({}),
-    ] {
-        assert_eq!(
-            request(&app, "POST", "/stories/route-24/analysis", input)
-                .await
-                .0,
-            400
-        );
-    }
-    let commuter = request(
-        &app,
-        "POST",
-        "/stories/route-24/analysis",
-        json!({"context":"I need to arrive by 09:00","consent":true}),
-    )
-    .await;
-    let cyclist = request(
-        &app,
-        "POST",
-        "/stories/route-24/analysis",
-        json!({"context":"I cycle","consent":true}),
-    )
-    .await;
-    assert_eq!(commuter.0, 200);
-    assert!(!commuter.1["text"]
-        .as_str()
-        .unwrap()
-        .contains("I need to arrive by 09:00"));
-    assert!(!cyclist.1["text"].as_str().unwrap().contains("I cycle"));
-    assert!(commuter.1["text"].as_str().unwrap().contains("20 minutes"));
-    assert!(cyclist.1["text"]
-        .as_str()
-        .unwrap()
-        .contains("no direct effect"));
-    assert_ne!(commuter.1["text"], cyclist.1["text"]);
-    assert_eq!(commuter.1["evidence_ids"], cyclist.1["evidence_ids"]);
-    assert_eq!(
-        request(
-            &app,
-            "POST",
-            "/stories/route-24/analysis",
-            json!({"consent":false})
-        )
-        .await
-        .1["used_context"],
-        false
-    );
     let mut snapshot = request(&app, "GET", "/stories/route-24", Value::Null)
         .await
         .1;

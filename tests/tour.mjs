@@ -64,8 +64,8 @@ export async function tour({ runFixture, runWorker, automatic, portuguese }) {
     await change.locator('.citation button').click()
     await expect(change.locator('.source-detail')).toContainText('Harbour Transit')
     await pause(
-      'Inspect the bulletin. Below the timeline you can compare Commuter and Cyclist or edit a sample. Analysis is local and requires your consent. Use invented details only.',
-      'Confira o boletim. Abaixo da linha do tempo, compare Passageiro e Ciclista ou edite um exemplo. A análise é local e exige sua autorização. Use apenas dados fictícios.',
+      'Inspect the bulletin.',
+      'Confira o boletim.',
     )
 
     await runWorker()

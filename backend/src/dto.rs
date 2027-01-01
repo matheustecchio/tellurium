@@ -1,8 +1,11 @@
+use crate::article::Article;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 #[derive(Serialize, Deserialize, sqlx::FromRow)]
 pub struct StorySummary {
     pub id: String,
+    /// Short public number. The database assigns it once and never reuses it.
+    pub number: i32,
     pub topic: String,
     pub title: String,
     pub summary: String,
@@ -63,27 +66,8 @@ pub struct Story {
     #[serde(flatten)]
     pub summary: StorySummary,
     pub context: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub article: Option<Article>,
     pub timeline: Vec<Development>,
     pub sources: Vec<Evidence>,
-}
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AnalysisRequest {
-    #[serde(default)]
-    pub context: String,
-    pub consent: bool,
-    pub revision: Option<i32>,
-    pub provider: Option<String>,
-    pub model: Option<String>,
-    pub endpoint: Option<String>,
-}
-#[derive(Serialize)]
-pub struct Analysis {
-    pub provider: String,
-    pub model: String,
-    pub reporting: String,
-    pub text: String,
-    pub question: Option<String>,
-    pub evidence_ids: Vec<String>,
-    pub used_context: bool,
 }

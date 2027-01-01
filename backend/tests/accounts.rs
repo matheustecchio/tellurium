@@ -834,32 +834,6 @@ async fn accounts_are_private_revocable_and_isolated() {
     assert_eq!(
         call(
             &app,
-            "POST",
-            "/stories/route-24/analysis",
-            json!({"consent":false}),
-            None,
-            true
-        )
-        .await
-        .0,
-        200
-    );
-    assert_eq!(
-        call(
-            &app,
-            "POST",
-            "/stories/route-24/analysis",
-            json!({"consent":true,"revision":1}),
-            None,
-            true
-        )
-        .await
-        .0,
-        409
-    );
-    assert_eq!(
-        call(
-            &app,
             "PUT",
             "/sources/harbour-transit",
             json!({"enabled":false}),
@@ -979,23 +953,6 @@ async fn accounts_are_private_revocable_and_isolated() {
         assert_eq!(source["kind"], "official");
     }
     assert!(!sources.to_string().contains("credential diagnostic"));
-    sqlx::query("UPDATE sources SET allow_ai=false WHERE id='harbour-transit'")
-        .execute(&pool)
-        .await
-        .unwrap();
-    assert_eq!(
-        call(
-            &app,
-            "POST",
-            "/stories/route-24/analysis",
-            json!({"consent":false}),
-            None,
-            true
-        )
-        .await
-        .0,
-        403
-    );
     sqlx::query("UPDATE sources SET allow_display=false,enabled=false WHERE id='harbour-transit'")
         .execute(&pool)
         .await

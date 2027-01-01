@@ -76,12 +76,16 @@ fn rejects_untrusted_inputs() {
         ("GET", "/api/v1/%73ession", None),
         ("POST", "/api/v1/stories", None),
         ("GET", "/api/v1/session", Some("{}")),
-        ("PUT", "/api/v1/provider", Some("invalid")),
+        ("PUT", "/api/v1/account", Some("invalid")),
         ("GET", "/api/v1/session#x", None),
+        // Assistants connect to the server directly, never through the reader.
+        ("POST", "/api/v1/mcp", None),
+        ("POST", "/api/v1/stories/route-24/analysis", None),
+        ("GET", "/api/v1/provider", None),
     ] {
         assert!(validate(method, path, body).is_err());
     }
-    assert!(validate("PUT", "/api/v1/provider", Some(&"x".repeat(MAX_BODY + 1))).is_err());
+    assert!(validate("PUT", "/api/v1/account", Some(&"x".repeat(MAX_BODY + 1))).is_err());
     assert!(validate("GET", "/api/v1/stories?lang=pt-BR&q=route%2024", None).is_ok());
     assert!(validate("GET", "/api/v1/stories?view=updates", None).is_ok());
     for (method, path) in [
@@ -99,9 +103,7 @@ fn rejects_untrusted_inputs() {
         ("PUT", "/api/v1/topics/transport/follow"),
         ("PUT", "/api/v1/stories/route-24/read"),
         ("PUT", "/api/v1/stories/route-24/bookmark"),
-        ("POST", "/api/v1/stories/route-24/analysis"),
         ("PUT", "/api/v1/sources/source-1"),
-        ("DELETE", "/api/v1/provider"),
     ] {
         assert!(validate(method, path, None).is_ok());
     }
@@ -145,7 +147,6 @@ fn accepts_only_contract_queries_for_each_route() {
         ("GET", "/api/v1/stories/route-24?lang=en"),
         ("GET", "/api/v1/evidence/change?lang=pt-BR"),
         ("GET", "/api/v1/topics?lang=en"),
-        ("POST", "/api/v1/stories/route-24/analysis?lang=pt-BR"),
     ] {
         assert!(validate(method, path, None).is_ok(), "{path}");
     }
@@ -160,10 +161,9 @@ fn accepts_only_contract_queries_for_each_route() {
         ("GET", "/api/v1/stories?view=other"),
         ("GET", "/api/v1/stories?unexpected=value"),
         ("GET", "/api/v1/sources?lang=en"),
-        ("PUT", "/api/v1/provider?context=value"),
+        ("PUT", "/api/v1/account?context=value"),
         ("POST", "/api/v1/auth/logout?lang=en"),
-        ("POST", "/api/v1/stories/route-24/analysis?q=bus"),
-        ("DELETE", "/api/v1/provider?lang=en"),
+        ("DELETE", "/api/v1/account?lang=en"),
     ] {
         assert!(validate(method, path, None).is_err(), "{path}");
     }

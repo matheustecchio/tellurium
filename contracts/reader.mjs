@@ -91,31 +91,17 @@ try {
 }
 console.log('Administrator source pause and recovery passed. Discovery remains disabled.')
 
-await guest('getProvider', 'provider', { status: 401 })
-const info = await alice('getProvider', 'provider')
-assert.equal(info.provider, 'deterministic')
-assert.equal(info.external_enabled, false, 'Run with external providers disabled')
-const profile = 'I cycle to work.'
-if (info.storage_available) {
-  const changed = await alice('updateProvider', 'provider', {
-    method: 'PUT', body: { provider: 'deterministic', model: 'local-v1', context: profile }
-  })
-  assert.ok(changed.context === profile)
-  assert.ok(!(await bob('getProvider', 'provider')).context)
-}
-const analyze = (params, status = 200) =>
-  alice('analyzeStory', route + '/analysis', {
-    method: 'POST', body: { consent: true, revision: 2, provider: 'deterministic', model: 'local-v1', ...params }, status
-  })
-await analyze({ context: profile, consent: false }, 400)
-await analyze({ revision: 1 }, 409)
-assert.equal((await analyze({})).used_context, false)
-const personal = await analyze({ context: profile })
-assert.ok(personal.used_context)
-assert.ok(personal.evidence_ids.every(id => timetable.sources.some(source => source.id === id)))
-assert.ok(!personal.text.includes(profile))
-await alice('clearProvider', 'provider', { method: 'DELETE', status: 204 })
-assert.ok(!(await alice('getProvider', 'provider')).context)
+const before = await alice('getStory', route)
+const { result } = await guest('callAssistantTool', 'mcp', {
+  method: 'POST',
+  clientHeader: false,
+  extraHeaders: { 'MCP-Protocol-Version': '2025-11-25' },
+  body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_story', arguments: { number: before.number } } }
+})
+const [{ text }] = result.content
+assert.ok(text.startsWith('# Story #' + before.number + ': ' + before.title))
+assert.ok(before.sources.every(source => text.includes(source.publisher)))
+assert.deepEqual(await alice('getStory', route), before)
 await alice('logout', 'auth/logout', { method: 'POST', status: 204 })
 await bob('logout', 'auth/logout', { method: 'POST', status: 204 })
-console.log('Private settings, opt-in context, revision checks, citations and logout passed.')
+console.log('Assistant reading by story number, unchanged reader state and logout passed.')

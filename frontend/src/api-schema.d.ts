@@ -75,25 +75,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stories/{id}/analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Guests use the deterministic provider. Send only explicit request context with consent. A stale revision or configuration returns 409. External calls require affirmative consent and an exact model and provider match. An explicit deterministic/local-v1 selection with the exact revision and fresh consent runs on the Tellurium server without using or modifying saved provider settings. Omit endpoint for this selection. */
-        post: operations["analyzeStory"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/evidence/{id}": {
         parameters: {
             query?: never;
@@ -418,17 +399,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/provider": {
+    "/mcp": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["getProvider"];
-        put: operations["updateProvider"];
-        post?: never;
-        delete: operations["clearProvider"];
+        get?: never;
+        put?: never;
+        /** @description Read-only Model Context Protocol endpoint for a reader's own assistant. It accepts one JSON-RPC message, ignores cookies and never changes reader state. Every source in a returned story must permit display and external model use. Requests with an Origin header are refused. Version 2026-07-28 uses per-request metadata. Versions 2025-11-25 and 2025-06-18 use initialize. */
+        post: operations["callAssistantTool"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -487,9 +469,6 @@ export interface components {
             sessions: {
                 [key: string]: unknown;
             }[];
-            provider: {
-                [key: string]: unknown;
-            } | null;
         };
         Credentials: {
             /** Format: email */
@@ -549,30 +528,31 @@ export interface components {
             next_attempt_at: string | null;
             items_processed: number;
         };
-        /** @enum {string} */
-        ProviderName: "deterministic" | "openai-compatible";
-        ProviderInput: {
-            provider: components["schemas"]["ProviderName"];
-            model: string;
-            /** @description Omit to keep the current key. */
-            api_key?: string;
-            /** @description Omit to preserve. An empty string erases saved context. */
-            context?: string;
+        AssistantRequest: {
+            /** @enum {string} */
+            jsonrpc: "2.0";
+            /** @description A string or an integer. A notification has none. */
+            id?: string | number;
+            /** @example tools/call */
+            method: string;
+            params?: {
+                [key: string]: unknown;
+            };
         };
-        ProviderSettings: {
-            provider: components["schemas"]["ProviderName"];
-            model: string;
-            has_key: boolean;
-            context: string;
-            /** @description HTTPS origin set by the operator. */
-            endpoint: string | null;
-            storage_available: boolean;
-            external_enabled: boolean;
-            /** @description A per-request alternative available on the API host. The address refers to that host's loopback. */
-            local_runtime?: {
-                model: string;
-                /** Format: uri */
-                endpoint: string;
+        AssistantResponse: {
+            /** @enum {string} */
+            jsonrpc: "2.0";
+            /** @description Repeats the request id. It is null when the request had none that could be read. */
+            id: unknown;
+            result?: {
+                [key: string]: unknown;
+            };
+            error?: {
+                code: number;
+                message: string;
+                data?: {
+                    [key: string]: unknown;
+                };
             };
         };
         Problem: {
@@ -587,6 +567,8 @@ export interface components {
         StorySummary: {
             /** @example route-24 */
             id: string;
+            /** @description Short public number, shown as #1. It is assigned once and never reused. */
+            number: number;
             /** @example transport */
             topic: string;
             title: string;
@@ -605,6 +587,7 @@ export interface components {
             /** Format: date-time */
             read_at: string | null;
             synthetic: boolean;
+            /** @description Source terms allow model use. The assistant endpoint also checks restrictions on external model use. */
             ai_allowed: boolean;
             /** @enum {string} */
             latest_status: "confirmed" | "disputed" | "unknown";
@@ -614,8 +597,25 @@ export interface components {
         };
         Story: components["schemas"]["StorySummary"] & {
             context: string;
+            article?: components["schemas"]["Article"];
             timeline: components["schemas"]["Development"][];
             sources: components["schemas"]["Evidence"][];
+        };
+        /** @description Optional structured article for the current revision. Every source is an evidence identifier of this story. */
+        Article: {
+            points: string[];
+            sections: {
+                heading: string;
+                paragraphs: string[];
+                sources: string[];
+            }[];
+            table?: {
+                columns: string[];
+                /** @description Each row has a label and then one value per column. */
+                rows: string[][];
+                source: string;
+            };
+            unknowns: string[];
         };
         Development: {
             revision: number;
@@ -656,33 +656,6 @@ export interface components {
             reported_event_at?: string | null;
             /** @enum {string} */
             event_timing?: "scheduled" | "observed" | "estimated" | "date-only" | "corrected" | "undated" | "unrecorded";
-        };
-        AnalysisRequest: {
-            context?: string;
-            consent: boolean;
-            /** @description Rendered story revision. Required for runtime and external analysis. */
-            revision?: number;
-            /** @enum {string} */
-            provider?: "deterministic" | "openai-compatible" | "local-runtime";
-            model?: string;
-            /**
-             * Format: uri
-             * @description Required for runtime and external analysis. Exact disclosed endpoint for consent verification only. The server chooses all destinations.
-             */
-            endpoint?: string;
-        };
-        Analysis: {
-            /** @example deterministic */
-            provider: string;
-            model: string;
-            /** @description Cited observation rendered by the server. */
-            reporting: string;
-            /** @description Tentative interpretation only. */
-            text: string;
-            /** @description Optional item for the reader to verify with a source. */
-            question: string | null;
-            evidence_ids: string[];
-            used_context: boolean;
         };
     };
     responses: {
@@ -814,41 +787,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            400: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            default: components["responses"]["Error"];
-        };
-    };
-    analyzeStory: {
-        parameters: {
-            query?: {
-                /** @description Preferred editorial language with English fallback. */
-                lang?: components["parameters"]["Lang"];
-            };
-            header: {
-                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
-                "X-Tellurium-Client": components["parameters"]["Client"];
-            };
-            path: {
-                id: components["parameters"]["Id"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AnalysisRequest"];
-            };
-        };
-        responses: {
-            /** @description Interpretation only. Citations resolve to story evidence. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Analysis"];
-                };
             };
             400: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -1378,75 +1316,53 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getProvider: {
+    callAssistantTool: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Private configuration and editable context. Credentials are write-only. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProviderSettings"];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    updateProvider: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
-                "X-Tellurium-Client": components["parameters"]["Client"];
+            header?: {
+                /** @description Required for requests after legacy initialization, and for all requests using protocol 2026-07-28. */
+                "MCP-Protocol-Version"?: "2026-07-28" | "2025-11-25" | "2025-06-18";
+                /** @description Required for requests using protocol 2026-07-28. Must match the JSON-RPC method. */
+                "Mcp-Method"?: string;
+                /** @description Required for tools/call using protocol 2026-07-28. Must match the tool name in params. */
+                "Mcp-Name"?: string;
             };
             path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProviderInput"];
+                "application/json": components["schemas"]["AssistantRequest"];
             };
         };
         responses: {
-            /** @description Saved provider details. Never contains the credential. */
+            /** @description The JSON-RPC answer. A tool reports its own failure in the result. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProviderSettings"];
+                    "application/json": components["schemas"]["AssistantResponse"];
                 };
             };
-            default: components["responses"]["Error"];
-        };
-    };
-    clearProvider: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description Require a non-simple request on writes. The server does not allow cross-origin requests. */
-                "X-Tellurium-Client": components["parameters"]["Client"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed the saved key and profile and reverted to local deterministic analysis. */
-            204: {
+            /** @description Notification accepted. */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            default: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            405: components["responses"]["Error"];
+            /** @description The message was rejected. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantResponse"];
+                };
+            };
         };
     };
 }

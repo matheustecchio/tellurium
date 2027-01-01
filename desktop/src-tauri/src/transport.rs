@@ -206,12 +206,7 @@ fn valid_query(parts: &[&str], query: &str) -> bool {
         return true;
     }
     let feed = matches!(parts, ["stories"]);
-    if !feed
-        && !matches!(
-            parts,
-            ["topics"] | ["stories" | "evidence", _] | ["stories", _, "analysis"]
-        )
-    {
+    if !feed && !matches!(parts, ["topics"] | ["stories" | "evidence", _]) {
         return false;
     }
     let mut keys = HashSet::new();
@@ -267,7 +262,7 @@ fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static
         (method, parts.as_slice()),
         (
             "GET",
-            ["health" | "stories" | "session" | "topics" | "sources" | "provider"]
+            ["health" | "stories" | "session" | "topics" | "sources"]
         ) | ("GET", ["stories" | "evidence", _])
             | ("GET", ["auth", "options"])
             | ("GET", ["account", "sessions"])
@@ -280,12 +275,11 @@ fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static
             )
             | ("POST", ["account", "password" | "export"])
             | ("POST", ["account", "sessions", "revoke-others"])
-            | ("POST", ["stories", _, "analysis"])
-            | ("PUT", ["account" | "provider"])
+            | ("PUT", ["account"])
             | ("PUT", ["stories", _, "read" | "bookmark"])
             | ("PUT", ["topics", _, "follow"])
             | ("PUT", ["sources", _])
-            | ("DELETE", ["provider" | "account"])
+            | ("DELETE", ["account"])
     );
     if !allowed || !valid_query(&parts, query) || (method == "GET" && body.is_some()) {
         return Err(ERROR);

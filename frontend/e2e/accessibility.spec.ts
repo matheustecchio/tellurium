@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { providerFixture } from "../src/fixtures";
 import { mockApi } from "./mock-api";
+import { readerFixture } from "../src/fixtures";
 
 // Keep a write pending long enough for a disabled control to lose focus.
 async function slowWrites(page: Page) {
@@ -212,8 +213,21 @@ for (const locale of ["en", "pt-BR"] as const) {
   test(`${locale} text at 200% reflows without horizontal scrolling`, async ({
     page,
   }) => {
+    const email =
+      "documentationfixturewithanintentionallylonglocalpart@example.invalid";
     await page.setViewportSize({ width: 390, height: 844 });
     await mockApi(page, { signedIn: true, locale });
+    await page.route("**/api/v1/session", (route) =>
+      route.fulfill({
+        json: {
+          user: {
+            ...readerFixture,
+            locale,
+            email,
+          },
+        },
+      }),
+    );
     await page.route("**/api/v1/account/sessions", (route) =>
       route.fulfill({ json: { sessions: [] } }),
     );
@@ -228,6 +242,8 @@ for (const locale of ["en", "pt-BR"] as const) {
       ]) {
         await page.goto(path);
         await expect(page.locator("#main h1")).toBeVisible();
+        if (path === "/settings")
+          await expect(page.getByText(email)).toBeVisible();
         await page.addStyleTag({ content: "html { font-size: 200%; }" });
         await expect
           .poll(

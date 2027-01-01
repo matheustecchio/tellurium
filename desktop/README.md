@@ -1,6 +1,6 @@
 # Tellurium desktop
 
-Tauri 2 packages the existing bilingual React reader from `frontend/dist`; there is no second UI. The satellite icons are derived from `frontend/public/icon-512.png`. To replace the identity, replace that PWA source and regenerate the four packaged sizes with the locally locked Tauri CLI (`npm run tauri -- icon ../frontend/public/icon-512.png --output src-tauri/icons` from `desktop/`). Keep only the four paths listed in `tauri.conf.json`.
+Tauri 2 packages the existing bilingual React reader from `frontend/dist`; there is no second UI. The telescope icons are generated from `frontend/src/brand/telescope.svg` by `npm run generate:icons` in `frontend/`, after `npm ci` and `npx playwright install chromium` there. The command writes the four files listed in `tauri.conf.json` along with the web icons.
 
 ## Windows prerequisites and build
 

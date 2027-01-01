@@ -1,36 +1,13 @@
 import { useId } from "react";
 import { useReader } from "./ReaderContext";
-export function Satellite() {
+import telescope from "./brand/telescope.svg?raw";
+export function TelescopeMark() {
   return (
-    <svg className="satellite" viewBox="0 0 100 76" aria-hidden="true">
-      <g
-        transform="rotate(-25 50 38)"
-        stroke="var(--ink, #171a1c)"
-        strokeWidth="3"
-        strokeLinejoin="round"
-      >
-        <path d="M8 25h23v27H8zM69 25h23v27H69z" fill="#66706c" />
-        <path
-          d="M16 25v27m8-27v27m-16-18h23m38 0h23m-23 9h23m-15-18v27m8-27v27"
-          stroke="#fff"
-          strokeWidth="1"
-        />
-        <path d="M31 38h38" />
-        <rect
-          x="37"
-          y="23"
-          width="26"
-          height="32"
-          rx="5"
-          fill="var(--ink, #171a1c)"
-        />
-        <path d="M42 24V14h16v10" fill="#0d9488" />
-        <ellipse cx="50" cy="14" rx="8" ry="4" fill="#5eead4" />
-        <circle cx="50" cy="40" r="8" fill="#0d9488" />
-        <circle cx="50" cy="40" r="4" fill="#fff" />
-        <path d="M50 55v8m-6 4 6-4 6 4" fill="none" />
-      </g>
-    </svg>
+    <span
+      className="telescope-mark"
+      aria-hidden="true"
+      dangerouslySetInnerHTML={{ __html: telescope }}
+    />
   );
 }
 export function RouteIllustration() {

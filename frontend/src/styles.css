@@ -88,10 +88,6 @@ button.primary:hover:not(:disabled):not([aria-disabled="true"]) {
     sans-serif;
   letter-spacing: -2px;
 }
-.brand .satellite {
-  width: 88px;
-  height: 76px;
-}
 .brand small {
   display: block;
   font:
@@ -265,11 +261,6 @@ small {
 }
 .editor-note {
   padding: 24px 0;
-}
-.editor-note .satellite {
-  width: 84px;
-  height: 64px;
-  margin: 0 0 16px;
 }
 .editor-note h3 {
   font-size: 1rem;
@@ -592,10 +583,6 @@ main {
     gap: 4px;
     letter-spacing: -1.5px;
   }
-  .brand .satellite {
-    width: 64px;
-    height: 56px;
-  }
   .brand small {
     font-size: 0.75rem;
   }
@@ -646,11 +633,6 @@ main {
     display: grid;
     grid-template-columns: 76px 1fr;
     column-gap: 20px;
-  }
-  .editor-note .satellite {
-    grid-row: span 2;
-    width: 76px;
-    margin: 0;
   }
   .editor-note p {
     margin: 8px 0 0;
@@ -1452,9 +1434,6 @@ main:focus-visible {
   }
   .brand {
     min-width: 0;
-  }
-  .brand .satellite {
-    flex-shrink: 0;
   }
   .edition-line span:last-child {
     display: block;

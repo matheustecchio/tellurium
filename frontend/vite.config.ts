@@ -38,8 +38,10 @@ export default defineConfig({
           "/index.html",
           "/offline.html",
           "/manifest.webmanifest",
+          "/favicon.ico",
           "/icon-192.png",
           "/icon-512.png",
+          "/icon-maskable-512.png",
           ...assets,
         ];
         const template = readFileSync(resolve("public/sw.js"), "utf8");

@@ -1,3 +1,4 @@
+import { readerFixture } from "../src/fixtures";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockApi } from "./mock-api";
@@ -59,7 +60,7 @@ test("device choices apply at once, follow system mode and can be restored", asy
   await mockApi(page, { signedIn: true });
   const accountWrites: unknown[] = [];
   page.on("request", (request) => {
-    if (request.method() === "PUT" && request.url().endsWith("/account"))
+    if (request.method() === "PATCH" && request.url().endsWith("/account"))
       accountWrites.push(request.postDataJSON());
   });
   const stored = () =>
@@ -73,9 +74,7 @@ test("device choices apply at once, follow system mode and can be restored", asy
   await page.getByLabel("Story text size").selectOption("larger");
   await page.getByLabel("Theme", { exact: true }).selectOption("system");
   // Only the theme belongs to the account. The other choices never leave here.
-  await expect
-    .poll(() => accountWrites)
-    .toEqual([{ display_name: "Test Reader", locale: "en", theme: "system" }]);
+  await expect.poll(() => accountWrites).toEqual([{ theme: "system" }]);
   const preview = page.getByRole("region", { name: "Appearance preview" });
   await expect(preview).toHaveAttribute("data-scheme", "light");
   await expect(preview).toHaveCSS("border-radius", "0px");
@@ -176,8 +175,8 @@ test("quick account changes save in order and the last choice wins", async ({
   await expect(page.getByText("Configurações salvas.")).toBeVisible();
   await expect(page.locator("#theme")).toHaveValue("light");
   expect(writes).toEqual([
-    { display_name: "Test Reader", locale: "en", theme: "dark" },
-    { display_name: "Test Reader", locale: "pt-BR", theme: "light" },
+    { theme: "dark" },
+    { locale: "pt-BR", theme: "light" },
   ]);
 
   // The name waits for a pause, and an empty one is never sent.
@@ -227,4 +226,32 @@ test("settings and workspace agree on the personal RSS link", async ({
   } else {
     await expect(links).toHaveCount(0);
   }
+});
+
+test("changing one setting leaves a newer change from another tab in place", async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  let profile = { ...readerFixture, locale: "en", theme: "system" };
+  for (const window of [page, other]) {
+    await mockApi(window, { signedIn: true });
+    await window.route("**/api/v1/session", (route) =>
+      route.fulfill({ json: { user: profile } }),
+    );
+    await window.route("**/api/v1/account", (route) => {
+      expect(route.request().method()).toBe("PATCH");
+      profile = { ...profile, ...route.request().postDataJSON() };
+      return route.fulfill({ json: profile });
+    });
+    await window.goto("/settings");
+    await expect(window.locator("#name")).toHaveValue(profile.display_name);
+  }
+  await page.locator("#name").fill("New reader name");
+  await page.locator("#name").blur();
+  await expect.poll(() => profile.display_name).toBe("New reader name");
+  await other.locator("#theme").selectOption("dark");
+  await expect.poll(() => profile.theme).toBe("dark");
+  expect(profile.display_name).toBe("New reader name");
+  await expect(other.locator("#name")).toHaveValue("New reader name");
 });

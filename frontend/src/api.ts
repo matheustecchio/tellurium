@@ -109,8 +109,8 @@ export const api = {
   deleteAccount: (input: Schema<"DeleteAccount">) =>
     write<void>("/account", "DELETE", input),
   logout: () => write<void>("/auth/logout", "POST"),
-  account: (input: Schema<"Preferences">) =>
-    write<User>("/account", "PUT", input),
+  patchPreferences: (input: Schema<"PreferencesPatch">) =>
+    write<User>("/account", "PATCH", input),
   topics: (lang: Language) =>
     webRequest<{ topics: Topic[] }>(`/topics${query({ lang })}`),
   follow: (id: string, enabled: boolean) =>

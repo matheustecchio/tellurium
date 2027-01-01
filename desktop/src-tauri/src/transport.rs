@@ -275,7 +275,7 @@ fn validate(method: &str, path: &str, body: Option<&str>) -> Result<(), &'static
             )
             | ("POST", ["account", "password" | "export"])
             | ("POST", ["account", "sessions", "revoke-others"])
-            | ("PUT", ["account"])
+            | ("PUT" | "PATCH", ["account"])
             | ("PUT", ["stories", _, "read" | "bookmark"])
             | ("PUT", ["topics", _, "follow"])
             | ("PUT", ["sources", _])

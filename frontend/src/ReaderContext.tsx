@@ -18,7 +18,7 @@ import {
   type ReaderAppearance,
 } from "./appearance";
 type Theme = User["theme"];
-type AccountChange = Partial<Parameters<typeof api.account>[0]>;
+type AccountChange = Parameters<typeof api.patchPreferences>[0];
 function anonymousChoice(key: string) {
   try {
     return localStorage.getItem(`tellurium.${key}`);
@@ -39,6 +39,11 @@ function useReaderState() {
   const [sessionError, setSessionError] = useState(false);
   const [sessionChanged, setSessionChanged] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
+  const sessionVersion = useRef(0);
+  const turn = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const draft = useRef<AccountChange>({});
+  const confirmed = useRef<User | null>(null);
   useEffect(() => {
     // Only the invalidation signal crosses tabs. A background story must not
     // be reopened automatically, since that could acknowledge it for a new reader.
@@ -47,6 +52,10 @@ function useReaderState() {
     channel.current = changes;
     changes.onmessage = ({ data }) => {
       if (data !== "changed") return;
+      sessionVersion.current++;
+      turn.current++;
+      draft.current = {};
+      confirmed.current = null;
       setSessionChanged(true);
       setUser(null);
     };
@@ -64,11 +73,13 @@ function useReaderState() {
   const [choiceError, setChoiceError] = useState(false);
   useEffect(() => {
     let active = true;
+    const session = sessionVersion.current;
     api
       .session()
       .then((result) => {
-        if (active) {
+        if (active && sessionVersion.current === session) {
           const next = result.user as User | null;
+          confirmed.current = next;
           setUser(next);
           if (next) {
             setLocale(next.locale);
@@ -99,16 +110,14 @@ function useReaderState() {
     setReaderAppearance(reader);
     saveAppearance(next, reader);
   }
-  // Account changes save one at a time. A newer change includes the ones still
-  // waiting, and only the newest answer updates the page.
-  const turn = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const draft = useRef<AccountChange>({});
-  const confirmed = useRef<User | null>(null);
   function identity(next: User | null) {
     turn.current++;
     draft.current = {};
-    if (user?.id !== next?.id) channel.current?.postMessage("changed");
+    if (confirmed.current?.id !== next?.id) {
+      sessionVersion.current++;
+      channel.current?.postMessage("changed");
+    }
+    confirmed.current = next;
     setUser(next);
     if (next) {
       setLocale(next.locale);
@@ -132,17 +141,23 @@ function useReaderState() {
       return true;
     }
     const current = ++turn.current;
-    if (!Object.keys(draft.current).length) confirmed.current = user;
+    const session = sessionVersion.current;
     draft.current = { ...draft.current, ...change };
+    // Only unsent fields are coalesced. A successful patch must never be
+    // replayed by a later save that changes another field.
     const request = queue.current.then(async () => {
-      if (turn.current !== current || !confirmed.current) return;
-      const { display_name, locale, theme } = confirmed.current;
-      confirmed.current = await api.account({
-        display_name,
-        locale,
-        theme,
-        ...draft.current,
-      });
+      if (turn.current !== current) return;
+      const pending = draft.current;
+      draft.current = {};
+      try {
+        const updated = await api.patchPreferences(pending);
+        if (sessionVersion.current === session) confirmed.current = updated;
+      } catch (error) {
+        if (sessionVersion.current === session && turn.current !== current) {
+          draft.current = { ...pending, ...draft.current };
+        }
+        throw error;
+      }
     });
     queue.current = request.catch(() => {});
     try {

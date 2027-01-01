@@ -1,6 +1,7 @@
 import {
   useEffect,
   useEffectEvent,
+  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -132,34 +133,43 @@ function Group({
 }
 
 function NameField({ user, onSave }: { user: User; onSave: SaveName }) {
-  const [name, setName] = useState(user.display_name);
-  const next = name.trim();
-  const changed = next !== "" && next !== user.display_name;
-  const save = useEffectEvent(() => {
-    if (changed) onSave(next);
-  });
-  // Wait for a pause in typing instead of saving every letter.
+  const [draft, setDraft] = useState<string | null>(null);
+  const saving = useRef<string | null>(null);
+  const next = draft?.trim();
+  if (draft === user.display_name) setDraft(null);
+
+  function save() {
+    if (!next || next === user.display_name || next === saving.current) return;
+    saving.current = next;
+    void onSave(next).finally(() => {
+      if (saving.current === next) saving.current = null;
+    });
+  }
+  const saveAfterPause = useEffectEvent(save);
   useEffect(() => {
-    const timer = setTimeout(save, 700);
+    if (draft === null) return;
+    const timer = setTimeout(saveAfterPause, 700);
     return () => clearTimeout(timer);
-  }, [name]);
+  }, [draft]);
   return (
     <Row id="name" icon="user" label="displayName" hint={user.email}>
       <input
         id="name"
-        value={name}
+        value={draft ?? user.display_name}
         maxLength={80}
         autoComplete="off"
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => setDraft(event.target.value)}
         onBlur={() => {
-          if (changed) onSave(next);
-          else if (!next) setName(user.display_name);
+          if (next && next !== user.display_name) {
+            setDraft(next);
+            save();
+          } else setDraft(null);
         }}
       />
     </Row>
   );
 }
-type SaveName = (name: string) => void;
+type SaveName = (name: string) => Promise<void>;
 
 export function SettingsPage() {
   const {
@@ -239,7 +249,7 @@ export function SettingsPage() {
             {user && (
               <NameField
                 user={user}
-                onSave={(display_name) => void account({ display_name })}
+                onSave={(display_name) => account({ display_name })}
               />
             )}
             <Choice<Language>

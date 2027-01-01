@@ -64,7 +64,20 @@ assert.equal((await bob('getStory', route)).read_revision, null)
 assert.equal((await guest('getStory', route)).bookmarked, false)
 const preferences = { display_name: 'Leitora', locale: 'pt-BR', theme: 'dark' }
 await alice('updateAccount', 'account', { method: 'PUT', body: preferences })
-assert.equal((await alice('getSession', 'session')).user.theme, 'dark')
+const patch = (reader, body, status = 200) =>
+  reader('patchPreferences', 'account', { method: 'PATCH', body, status })
+await patch(guest, { theme: 'light' }, 401)
+for (const body of [{}, { theme: null }, { locale: 'invalid' }, { email: 'unused@example.invalid' }]) {
+  await patch(alice, body, 400)
+}
+await Promise.all([
+  patch(alice, { display_name: 'Leitora de teste' }),
+  patch(alice, { theme: 'light' }),
+])
+const updatedPreferences = (await alice('getSession', 'session')).user
+assert.equal(updatedPreferences.display_name, 'Leitora de teste')
+assert.equal(updatedPreferences.locale, 'pt-BR')
+assert.equal(updatedPreferences.theme, 'light')
 assert.equal((await bob('getSession', 'session')).user.locale, 'en')
 console.log('Reader isolation, topic ranking, translations, bookmarks, history and replay passed.')
 

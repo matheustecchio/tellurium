@@ -1,5 +1,5 @@
 use super::{payload, session, Problem};
-use crate::db::accounts::{self, Credentials, Preferences, Registration};
+use crate::db::accounts::{self, Credentials, Preferences, PreferencesPatch, Registration};
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use axum::{
     extract::{rejection::JsonRejection, State},
@@ -241,12 +241,30 @@ pub(super) async fn update(
     input: Result<Json<Preferences>, JsonRejection>,
 ) -> Result<Json<accounts::User>, Problem> {
     let user = super::require_session(&pool, &headers).await?;
-    let input = payload(input)?;
+    let input = payload(input)?.into();
+    save_preferences(&pool, &user.id, input).await
+}
+
+pub(super) async fn patch_preferences(
+    State(pool): State<PgPool>,
+    headers: HeaderMap,
+    input: Result<Json<PreferencesPatch>, JsonRejection>,
+) -> Result<Json<accounts::User>, Problem> {
+    let user = super::require_session(&pool, &headers).await?;
+    save_preferences(&pool, &user.id, payload(input)?).await
+}
+
+async fn save_preferences(
+    pool: &PgPool,
+    reader: &str,
+    input: PreferencesPatch,
+) -> Result<Json<accounts::User>, Problem> {
     if !input.valid() {
         return Err(Problem::invalid());
     }
-    Ok(Json(accounts::update(&pool, &user.id, &input).await?))
+    Ok(Json(accounts::update(pool, reader, &input).await?))
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;

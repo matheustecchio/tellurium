@@ -151,6 +151,9 @@ const snapshot = async (db) => {
 async function rehearse(dir) {
   stage = 'disposable PostgreSQL'
   cluster = await privatePostgres(root)
+  const retire = (db, status = 0) =>
+    command(bin('migrate'), ['--retire-provider-data'], env(db), status)
+  check(retire(source, 1).stderr.toString().includes('requires migration 0019'))
   const file = join(dir, 'edition.enc')
   const backup = (mode, db, path = file, key = archiveKey, expected = 0) => {
     const p = command(
@@ -191,6 +194,21 @@ async function rehearse(dir) {
     const original = await first.send(route)
     check(original.revision === 1 && original.sources.length === 2 && original.read_revision === 1)
   })
+await query(
+    source,
+    "INSERT INTO provider_settings(reader_id,provider,model,key_ciphertext,context_ciphertext,key_version) VALUES ('demo','openai-compatible','fixture-model',decode(repeat('01',32),'hex'),decode(repeat('02',32),'hex'),3)",
+  )
+  await query(
+    source,
+    "INSERT INTO analysis_budgets(reader_id,window_started_at,last_attempt_at,attempts) VALUES ('demo',now(),now(),2)",
+  )
+  const providerSnapshot = (db) =>
+    scalar(
+      db,
+      "SELECT jsonb_build_array(to_jsonb(p),to_jsonb(b))::text FROM provider_settings p JOIN analysis_budgets b USING (reader_id) WHERE reader_id='demo'",
+    )
+  const legacyBefore = await providerSnapshot(source)
+  check(legacyBefore)
   const before = await snapshot(source)
   stage = 'encrypted dump'
   const created = backup('create', source)
@@ -212,10 +230,45 @@ async function rehearse(dir) {
   check(await scalar(target, "SELECT to_regclass('public.restore_sentinel') IS NOT NULL"))
   await query(target, 'DROP TABLE restore_sentinel')
   exec(target, 'migrate')
+  const version = (db) => scalar(db, 'SELECT max(version)::int FROM _sqlx_migrations WHERE success')
+  check((await version(target)) === 19 && (await providerSnapshot(target)) === legacyBefore)
   check((await snapshot(target)) === before)
   check((await scalar(target, last)) === (await scalar(source, last)))
   check((await scalar(target, 'SELECT count(*)::int FROM sessions')) === 0)
   check((await scalar(target, 'SELECT count(*)::int FROM evidence WHERE date_only')) === 1)
+  stage = 'explicit provider retirement on a second restored copy'
+  const retirement = 'restore_provider_retirement'
+  backup('restore', retirement)
+  const blocked = retire(retirement, 1)
+  check(blocked.stderr.toString().includes('legacy rows remain'))
+  check((await version(retirement)) === 19 && (await providerSnapshot(retirement)) === legacyBefore)
+  check((await scalar(retirement, 'SHOW tellurium.rights_quarantine')) === 'on')
+
+  // Remove only synthetic rows from this dedicated restore.
+  await query(retirement, "DELETE FROM analysis_budgets WHERE reader_id='demo'")
+  await query(retirement, "DELETE FROM provider_settings WHERE reader_id='demo'")
+  const readerLock = new pg.Client({ connectionString: uri(retirement) })
+  try {
+    await readerLock.connect()
+    await readerLock.query('BEGIN READ ONLY')
+    await readerLock.query('SELECT count(*) FROM provider_settings')
+    check(retire(retirement, 1).stderr.toString().includes('lock timed out'))
+  } finally {
+    await readerLock.end()
+  }
+  check((await version(retirement)) === 19)
+  retire(retirement)
+  retire(retirement)
+  exec(retirement, 'migrate')
+  exec(retirement, 'worker', '--once')
+  check((await version(retirement)) === 20)
+  check(await scalar(
+    retirement,
+    "SELECT to_regclass('provider_settings') IS NULL AND to_regclass('analysis_budgets') IS NULL AND to_regclass('story_model_access') IS NOT NULL",
+  ))
+  check((await scalar(retirement, 'SHOW tellurium.rights_quarantine')) === 'on')
+  check((await providerSnapshot(source)) === legacyBefore && (await providerSnapshot(target)) === legacyBefore)
+
   stage = 'release of test quarantine'
   check((await scalar(target, 'SELECT count(*)::int FROM visible_stories')) === 0)
   check((await scalar(target, 'SELECT count(*)::int FROM source_permissions WHERE display')) === 0)

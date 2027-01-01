@@ -95,7 +95,7 @@ async fn an_upgrade_numbers_existing_stories_and_never_reuses_a_number() {
         .await
         .unwrap();
     }
-    steps.run_to(19, pool).await.unwrap();
+    migrations::run_automatic(pool).await.unwrap();
     let numbers: Vec<(String, i32)> =
         sqlx::query_as("SELECT id, number FROM visible_stories ORDER BY number")
             .fetch_all(pool)
@@ -207,6 +207,17 @@ async fn provider_data_retirement_requires_both_tables_to_be_empty() {
             .await
             .unwrap();
     assert!(granted);
+    migrations::run_automatic(pool).await.unwrap();
+    sqlx::query("UPDATE _sqlx_migrations SET checksum=decode('00','hex') WHERE version=20")
+        .execute(pool)
+        .await
+        .unwrap();
+    let error = migrations::run_automatic(pool).await.unwrap_err();
+    assert!(matches!(
+        error,
+        sqlx::Error::Migrate(error)
+            if matches!(*error, sqlx_core::migrate::MigrateError::VersionMismatch(20))
+    ));
     database.close().await;
 }
 

@@ -39,7 +39,7 @@ A single [PostgreSQL 18 custom dump](https://www.postgresql.org/docs/18/app-pgdu
 
 1. Only restore trusted archives from the expected owner. A PostgreSQL archive can execute SQL. Use a separate private PostgreSQL 18 cluster disconnected from ordinary traffic. Block egress and live intake, stop application writers and background services, and keep the original volume intact. Inject a new destination `DATABASE_URL` naming a **nonexistent** database beginning with `restore_`. Its operator needs CREATEDB and access to the maintenance database `postgres`. Keep the archive key available only for verification and restore.
 2. Run `node tests/backup.mjs restore /private/edition.enc`. Authentication and archive listing precede database creation. Creation refuses even an empty existing database. Connections start disabled until PUBLIC access is revoked. The tool also places the destination in rights quarantine. [pg_restore](https://www.postgresql.org/docs/18/app-pgrestore.html) runs in one transaction. Restored sessions, pending contact codes and rate counters are deleted. On failure leave the target isolated for inspection and choose a fresh name. The command never drops a database.
-3. Remove the archive key from the process environment. On the destination run `cargo run --locked --manifest-path backend/Cargo.toml --bin migrate` as the destination owner or use the packaged `migrate` executable. It applies the embedded forward migrations without starting HTTP or intake. Check the migration count and last completed intake against the expected recovery point. Inspect only aggregate results.
+3. Remove the archive key from the process environment. On the destination run `cargo run --locked --manifest-path backend/Cargo.toml --bin migrate` as the destination owner or use the packaged `migrate` executable. Plain `migrate` applies ordinary forward migrations without starting HTTP or intake. A pre-retirement archive retains its provider data with this command. Check the migration count and last completed intake against the expected recovery point. Inspect only aggregate results.
 
 ```sql
 SELECT max(version) FROM _sqlx_migrations WHERE success;
@@ -58,6 +58,28 @@ SELECT count(*) AS revisions FROM developments;
 
 5. Keep `ALLOW_LIVE_SOURCES=false` and `INGESTION_MODE=fixtures`. Archives and upgraded databases may hold encrypted provider keys and context saved by earlier versions. Restrict access to those archives and keep the original provider encryption key separate while recovery is authorized. Validate account isolation, publication precision, citations, revision cursors and duplicate replay on the synthetic copy. Never inject test fixtures into recovered user data.
 6. Obtain approval for the recovery point and any lost writes. Freeze the original writers, make the final backup if available, verify the target and switch the application connection in the secret manager. Start only one API and worker pair after the access and policy checks. Require fresh login. If validation fails before writes resume, stop the new pair, revert the connection, invalidate old sessions on the selected database and restart the original binaries. After writes resume, freeze both sides and reconcile new writes before rollback. Never overwrite the original volume or run two writers against diverging copies.
+
+## Recovering legacy analysis context
+
+The reader export through migration 0018 included the reader's saved analysis
+context when the original provider encryption keyring was available. For a
+reader who still needs this context after an upgrade to 0019, use an authorized
+pre-0019 archive that contains the requested context. Restore it to a new
+private database in quarantine. Use the original release that matches the
+archive through 0018, for example [the #71 merge](https://github.com/matheustecchio/tellurium/commit/743da3024540c3fe7e104706d197726dad0239b4).
+Use that release's own migrator and the matching provider encryption keyring.
+
+Keep this recovery environment isolated from ordinary traffic and model
+providers. Keep rights quarantine enabled and the worker stopped. Give the
+authorized reader local access only to the authenticated account export, using
+a temporary local session and their account password. Transfer the context
+through an approved private channel and retire the recovery environment under
+the agreed retention policy. The export excludes the provider API key.
+
+For archives already at 0019, the current reader's export omits the provider
+context. A release through 0018 expects its own schema. If a reader still
+needs an export and the compatible archive or keys are unavailable, preserve
+the legacy rows and defer retirement until a recovery path is approved.
 
 ## Rehearsal record
 

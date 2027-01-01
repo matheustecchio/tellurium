@@ -96,29 +96,39 @@ cutover. Provider data retirement is a separate operation.
 
 ## Retiring legacy provider data
 
-Migration 0020 drops the two legacy analysis tables only when both are empty.
-Schedule this separately from migration 0019. Keep running a release that ends
-at 0019 until the installation owner authorizes retirement.
+Usual startup and plain `migrate` apply through 0019. An installation can
+upgrade and remain on 0019 while it retains legacy data. Migration 0020 drops
+the two legacy analysis tables only when both are empty.
 
-1. Notify affected readers while they can still use the old release's export.
-   Let them save their analysis context and manage their provider keys directly.
-2. Quiesce all clients and jobs that could write to the database. Verify an
-   encrypted backup and rehearse its restore in quarantine using the 0019
-   release's migration tool. Retain the matching encryption key and archive
-   until their agreed expiry.
+1. Notify affected readers and resolve their export requests before approving
+   retirement. If analysis is already unavailable, follow the
+   [legacy context export procedure](recovery.md#recovering-legacy-analysis-context).
+   Record the installation owner's approval and retention decision.
+2. Stop application processes and other database activity, including backup
+   jobs and open read transactions. Take and verify an encrypted pre-retirement
+   backup. Rehearse its restore in quarantine with plain `migrate` and confirm
+   the two legacy tables and their counts. Preserve the archive and matching
+   keys until their agreed expiry.
 3. Review only aggregate counts in `provider_settings` and `analysis_budgets`.
    An authorized database operator can remove the approved rows in a separate
-   maintenance transaction. If any row still requires retention, defer the
-   migration. Keep the installation quiescent.
-4. Run the new release's packaged `migrate` executable. Migration 0020 locks
-   both tables and aborts if it finds any remaining rows. Start the new API
-   and worker after the migration succeeds. Verify the public reader and MCP
-   tools, including an externally permitted story and one that stays out of
-   the assistant.
+   maintenance transaction. Defer retirement if any row still requires
+   retention.
+4. Run `migrate --retire-provider-data` as the database owner. For Compose,
+   keep the database running and use the command below. The command applies
+   0020 in one transaction. Each lock request has a three-second timeout.
+   If a lock times out, identify the concurrent session and retry after it
+   closes. If legacy rows remain, return to the retention decision in step 3.
 
-For rollback after retirement, validate the pre-retirement archive in a
-separate private database using the matching 0019 release and key before
-cutover. Follow the [restore runbook](recovery.md#restore-and-validation).
+```sh
+docker compose run --rm --no-deps api migrate --retire-provider-data
+```
+
+Check migration 0020 in the ledger, then start the API and worker and verify
+the reader and MCP with both permitted and excluded stories. For rollback
+after 0020, restore the verified pre-retirement archive into a separate
+private database and use plain `migrate`. Follow the
+[restore runbook](recovery.md#restore-and-validation) and reapply approved
+retirement and account deletion decisions before cutover.
 
 ## Dedicated Compose installation and smoke
 
@@ -159,8 +169,9 @@ For a disposable smoke project only, remove its own containers and volume with
 `docker compose down --volumes --remove-orphans` in the same shell and checkout.
 For a persistent installation, use `docker compose down` without `--volumes` and
 follow the [backup and recovery runbook](recovery.md) before upgrades. Restore into a separate private database and verify there before
-replacing a local installation. Forward migrations run on service startup. There
-is no automatic rollback. No public launch, DNS or deployment is part of this CI.
+replacing a local installation. Ordinary forward migrations run on service
+startup. Provider retirement is an explicit maintenance operation. There is no
+automatic rollback. No public launch, DNS or deployment is part of this CI.
 
 ## CI and native desktop
 

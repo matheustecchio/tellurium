@@ -1,7 +1,32 @@
 //! Embed only reviewed PostgreSQL migrations in every executable.
 //! The parity test rejects a missing, renamed or out-of-order SQL file.
-use sqlx::SqlSafeStr;
-use sqlx_core::migrate::{Migration, MigrationType, Migrator};
+use sqlx::{Error, PgPool, SqlSafeStr};
+use sqlx_core::migrate::{MigrateError, Migration, MigrationType, Migrator};
+
+pub const AUTOMATIC_VERSION: i64 = 19;
+pub const RETIRE_PROVIDER_VERSION: i64 = 20;
+
+/// Keep the maintenance migration known to SQLx while leaving its application
+/// to the explicit retirement command.
+pub async fn run_automatic(pool: &PgPool) -> Result<(), Error> {
+    let steps = migrator();
+    steps.run_to(AUTOMATIC_VERSION, pool).await?;
+    // run_to checks checksums only through its target. Check retirement too
+    // when an operator has already applied it.
+    let retired_checksum: Option<Vec<u8>> =
+        sqlx::query_scalar("SELECT checksum FROM _sqlx_migrations WHERE version=$1 AND success")
+            .bind(RETIRE_PROVIDER_VERSION)
+            .fetch_optional(pool)
+            .await?;
+    if retired_checksum.is_some_and(|checksum| {
+        !steps.iter().any(|migration| {
+            migration.version == RETIRE_PROVIDER_VERSION && migration.checksum.as_ref() == checksum
+        })
+    }) {
+        return Err(MigrateError::VersionMismatch(RETIRE_PROVIDER_VERSION).into());
+    }
+    Ok(())
+}
 
 pub fn migrator() -> Migrator {
     let files = [
@@ -88,9 +113,14 @@ pub fn migrator() -> Migrator {
             include_str!("../migrations/0018_esri_briefs.sql"),
         ),
         (
-            19,
+            AUTOMATIC_VERSION,
             "story numbers and articles",
             include_str!("../migrations/0019_story_numbers_and_articles.sql"),
+        ),
+        (
+            RETIRE_PROVIDER_VERSION,
+            "retire provider data",
+            include_str!("../migrations/0020_retire_provider_data.sql"),
         ),
     ];
     Migrator::with_migrations(

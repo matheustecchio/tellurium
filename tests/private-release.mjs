@@ -341,6 +341,10 @@ async function rehearsal() {
   await assertReader()
 
   stage = 'failed upgrade and isolated restore'
+  sql(
+    'tellurium',
+    "INSERT INTO provider_settings(reader_id,provider,model,context_ciphertext) VALUES ('demo','deterministic','fixture-model',decode(repeat('02',32),'hex'))",
+  )
   const archive = run(
     'docker',
     [
@@ -391,17 +395,20 @@ async function rehearsal() {
   restore('restore_upgrade_failure')
   restore('restore_checked')
   sql('restore_upgrade_failure', "UPDATE _sqlx_migrations SET checksum=decode('00','hex') WHERE version=1")
-  const migrate = (name) => [
+  const migrate = (name, retire = false) => [
     ...base,
     'exec',
     '-T',
     'api',
     'sh',
     '-c',
-    'export DATABASE_URL="${DATABASE_URL%/*}/' + name + '"; exec migrate',
+    'export DATABASE_URL="${DATABASE_URL%/*}/' + name + '"; exec migrate' + (retire ? ' --retire-provider-data' : ''),
   ]
   run('docker', migrate('restore_upgrade_failure'), { expected: 1 })
   run('docker', migrate('restore_checked'))
+  run('docker', migrate('restore_checked', true), { expected: 1 })
+  check(sql('restore_checked', 'SELECT max(version) FROM _sqlx_migrations WHERE success') === '19')
+  check(sql('restore_checked', "SELECT count(*) FROM provider_settings WHERE reader_id='demo'") === '1')
   check(sql('restore_checked', 'SELECT count(*) FROM sessions') === '0')
   check(sql('restore_checked', 'SELECT count(*) FROM visible_stories') === '0')
   check(

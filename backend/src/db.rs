@@ -11,7 +11,7 @@ pub async fn connect(url: &str) -> Result<PgPool, sqlx::Error> {
         .max_connections(MAX_CONNECTIONS)
         .connect(url)
         .await?;
-    crate::migrations::migrator().run(&pool).await?;
+    crate::migrations::run_automatic(&pool).await?;
     Ok(pool)
 }
 

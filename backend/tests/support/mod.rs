@@ -11,8 +11,7 @@ pub struct Database {
 impl Database {
     pub async fn new() -> Self {
         let database = Self::empty().await;
-        crate::migrations::migrator()
-            .run(&database.pool)
+        crate::migrations::run_automatic(&database.pool)
             .await
             .unwrap();
         database

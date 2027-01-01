@@ -95,7 +95,7 @@ async fn an_upgrade_numbers_existing_stories_and_never_reuses_a_number() {
         .await
         .unwrap();
     }
-    steps.run(pool).await.unwrap();
+    migrations::run_automatic(pool).await.unwrap();
     let numbers: Vec<(String, i32)> =
         sqlx::query_as("SELECT id, number FROM visible_stories ORDER BY number")
             .fetch_all(pool)
@@ -134,6 +134,90 @@ async fn an_upgrade_numbers_existing_stories_and_never_reuses_a_number() {
         profile,
         ("fixture-model".into(), key_envelope, context_envelope, 3, 2)
     );
+    database.close().await;
+}
+
+#[tokio::test]
+async fn provider_data_retirement_requires_both_tables_to_be_empty() {
+    let database = support::Database::empty().await;
+    let pool = &database.pool;
+    let steps = migrations::migrator();
+    steps.run_to(19, pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO provider_settings(reader_id,provider,model,key_ciphertext,context_ciphertext)
+         VALUES ('demo','openai-compatible','fixture-model',decode(repeat('01',32),'hex'),decode(repeat('02',32),'hex'))",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    let error = steps.run(&mut *connection).await.unwrap_err();
+    // The failed migrator session exits before the next operator attempt.
+    connection.close().await.unwrap();
+    assert!(error.to_string().contains("Legacy provider data remains"));
+    let model: String =
+        sqlx::query_scalar("SELECT model FROM provider_settings WHERE reader_id='demo'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(model, "fixture-model");
+
+    sqlx::query("DELETE FROM provider_settings WHERE reader_id='demo'")
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO analysis_budgets(reader_id,window_started_at,last_attempt_at,attempts)
+         VALUES ('demo',now(),now(),2)",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+    let mut connection = pool.acquire().await.unwrap();
+    let error = steps.run(&mut *connection).await.unwrap_err();
+    // The failed migrator session exits before the next operator attempt.
+    connection.close().await.unwrap();
+    assert!(error.to_string().contains("Legacy provider data remains"));
+    let attempts: i16 =
+        sqlx::query_scalar("SELECT attempts FROM analysis_budgets WHERE reader_id='demo'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!(attempts, 2);
+
+    sqlx::query("DELETE FROM analysis_budgets WHERE reader_id='demo'")
+        .execute(pool)
+        .await
+        .unwrap();
+    steps.run(pool).await.unwrap();
+    let retired: bool = sqlx::query_scalar(
+        "SELECT to_regclass('provider_settings') IS NULL AND to_regclass('analysis_budgets') IS NULL",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert!(retired);
+
+    ingestion::ingest(pool, seed::bulletin("initial").unwrap())
+        .await
+        .unwrap();
+    let granted: bool =
+        sqlx::query_scalar("SELECT hosted_ai_allowed FROM story_model_access WHERE id='route-24'")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert!(granted);
+    migrations::run_automatic(pool).await.unwrap();
+    sqlx::query("UPDATE _sqlx_migrations SET checksum=decode('00','hex') WHERE version=20")
+        .execute(pool)
+        .await
+        .unwrap();
+    let error = migrations::run_automatic(pool).await.unwrap_err();
+    assert!(matches!(
+        error,
+        sqlx::Error::Migrate(error)
+            if matches!(*error, sqlx_core::migrate::MigrateError::VersionMismatch(20))
+    ));
     database.close().await;
 }
 

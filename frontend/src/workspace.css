@@ -56,6 +56,10 @@
   border-inline-end: 1px solid var(--line);
   background: var(--rail);
 }
+/* A short window scrolls the rail; squeezed rows would cover one another. */
+.app-rail > * {
+  flex-shrink: 0;
+}
 .rail-brand {
   display: flex;
   align-items: center;
@@ -327,6 +331,21 @@
 .workspace-content .settings-paper .page-heading .eyebrow {
   display: none;
 }
+/* Keep focused controls clear of the sticky toolbar. */
+.workspace-content :is(a, button, input, select, textarea) {
+  scroll-margin-top: 4.25rem;
+}
+/* The skip link lands here, so show that it did. */
+#main:target:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+.workspace-content :is(h1, h2, h3, a) {
+  overflow-wrap: break-word;
+}
+.workspace-content .section-heading {
+  flex-wrap: wrap;
+}
 .workspace-content :is(#appearance, #reader-preferences) {
   scroll-margin-top: 76px;
 }
@@ -395,6 +414,12 @@
     justify-content: center;
   }
 }
+/* Touch browsers zoom into a focused control with text under 16 px. */
+@media (pointer: coarse) {
+  .toolbar-actions select {
+    font-size: max(1rem, 16px);
+  }
+}
 @media (max-width: 1120px) {
   .workspace-content .front-grid {
     grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr);
@@ -451,5 +476,9 @@
   }
   .app-shell :focus-visible {
     outline-color: Highlight;
+  }
+  /* Color and shadow are replaced here, so width has to carry the selection. */
+  .palette-grid button[aria-pressed="true"] {
+    border-width: 4px;
   }
 }

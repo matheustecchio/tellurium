@@ -106,7 +106,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             </>
           )}
           {error && <p role="alert">{t("authError")}</p>}
-          <button className="primary" disabled={pending}>
+          <button className="primary" aria-disabled={pending}>
             {t(
               pending
                 ? "busy"
@@ -167,6 +167,7 @@ function TopicRow({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   async function toggle() {
+    if (pending) return;
     setPending(true);
     setError(false);
     try {
@@ -180,19 +181,26 @@ function TopicRow({
   }
   return (
     <article className="topic-row" data-topic-id={topic.id}>
-      <h2>
-        <a href={`/topics/${encodeURIComponent(topic.id)}`}>{topic.name} ↗</a>
+      <h2 id={`topic-${topic.id}`}>
+        <a href={`/topics/${encodeURIComponent(topic.id)}`}>
+          {topic.name} <span aria-hidden="true">↗</span>
+        </a>
       </h2>
       {user ? (
         <button
           aria-pressed={followed}
-          disabled={pending}
+          aria-describedby={`topic-${topic.id}`}
+          aria-disabled={pending}
           onClick={() => void toggle()}
         >
           {t(followed ? "unfollow" : "follow")}
         </button>
       ) : (
-        <a className="button" href="/login">
+        <a
+          className="button"
+          href="/login"
+          aria-describedby={`topic-${topic.id}`}
+        >
           {t("follow")}
         </a>
       )}
@@ -222,8 +230,15 @@ export function SettingsPage() {
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState(false);
+  // The toolbar can change the language while this form stays mounted.
+  const [shownLocale, setShownLocale] = useState(locale);
+  if (shownLocale !== locale) {
+    setShownLocale(locale);
+    setLang(locale);
+  }
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
     setPending(true);
     setSuccess(false);
     setError(false);
@@ -302,7 +317,7 @@ export function SettingsPage() {
             reader={reader}
             setReader={setReader}
           />
-          <button className="primary" disabled={pending}>
+          <button className="primary" aria-disabled={pending}>
             {t(pending ? "busy" : "saveSettings")}
           </button>
           {success && <p role="status">{t("settingsSaved")}</p>}

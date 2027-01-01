@@ -99,6 +99,10 @@ export function Workspace({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    document.title = `${section} · Tellurium`;
+  }, [section]);
+
+  useEffect(() => {
     if (!focusOnNavigate.current) return;
     focusOnNavigate.current = false;
     content.current?.focus({ preventScroll: true });
@@ -172,6 +176,7 @@ export function Workspace({ children }: { children: ReactNode }) {
   }
 
   async function logout() {
+    if (signingOut) return;
     setSigningOut(true);
     setError(false);
     try {
@@ -207,7 +212,17 @@ export function Workspace({ children }: { children: ReactNode }) {
         className="app-shell"
         data-collapsed={collapsed}
         data-menu-open={menu}
-        onClick={navigate}
+        onClick={(event) => {
+          // A tap outside the open mobile menu closes it.
+          const target = event.target as Node;
+          if (
+            menu &&
+            !rail.current?.contains(target) &&
+            !toggle.current?.contains(target)
+          )
+            setMenu(false);
+          navigate(event);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape" && menu) {
             setMenu(false);
@@ -289,7 +304,7 @@ export function Workspace({ children }: { children: ReactNode }) {
                 (user ? (
                   <button
                     type="button"
-                    disabled={signingOut}
+                    aria-disabled={signingOut}
                     onClick={() => void logout()}
                     aria-label={t(signingOut ? "busy" : "signout")}
                     title={t("signout")}
@@ -368,6 +383,8 @@ export function Workspace({ children }: { children: ReactNode }) {
             id="main"
             className="workspace-content"
             tabIndex={-1}
+            // The open menu covers this content, so focus here closes it.
+            onFocus={() => setMenu(false)}
           >
             {offline ? (
               <>
@@ -385,7 +402,9 @@ export function Workspace({ children }: { children: ReactNode }) {
                 )}
               </>
             ) : (
-              <div key={`${route}:${user?.id ?? "guest"}:${locale}`}>
+              <div
+                key={`${route}:${user?.id ?? "guest"}:${path === "/settings" ? "" : locale}`}
+              >
                 {children}
               </div>
             )}

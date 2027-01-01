@@ -150,6 +150,13 @@ citations, clipped-until-focused skip navigation and responsive evidence support
 accessible reading. Loading, empty, offline, API, source, read and analysis failures
 have explicit states.
 
+Controls that write use `aria-disabled` and ignore repeated activation, so
+keyboard focus stays on them. When a control removes itself, move focus to a
+stable neighbor. The page title follows the section or story, and focused
+content scrolls clear of the sticky toolbar. `e2e/accessibility.spec.ts` covers
+these rules; speech results are recorded in
+[assistive reading verification](../docs/assistive-reading.md).
+
 ## Installable offline shell
 
 `public/manifest.webmanifest`, original telescope favicon and 192/512 PNG icons, including a maskable one, and the service

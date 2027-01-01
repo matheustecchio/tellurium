@@ -39,11 +39,9 @@ then the real Chromium journey. It supplies `TEST_API_URL`, an isolated
 production preview uses 4187. The runner refuses occupied ports and leaves existing listeners alone. Avoid concurrent runs in this checkout because ports and build
 outputs are deliberately exclusive.
 
-`AI_ENCRYPTION_KEY` is a fresh random 32-byte base64 value held only in the runner
-and child process environment. `ALLOW_EXTERNAL_AI=false`,
 `ALLOW_LIVE_SOURCES=false`, `INGESTION_MODE=fixtures` and local HTTP session
 settings are enforced by the runner. Application logs and browser captures are
-disabled. No real provider credentials are needed. Do not enable tracing or dump
+disabled. Do not enable tracing or dump
 environment variables while investigating this suite.
 
 The runner uses `integration_<32 random hex characters>` with no public-schema
@@ -92,7 +90,7 @@ with an existing installation. Run these commands from that checkout.
 ```sh
 export COMPOSE_PROJECT_NAME=tellurium-local-review
 export WEB_PORT=4187 DB_PORT=55438
-export INGESTION_MODE=fixtures ALLOW_LIVE_SOURCES=false ALLOW_EXTERNAL_AI=false
+export INGESTION_MODE=fixtures ALLOW_LIVE_SOURCES=false
 node scripts/init-env.mjs
 docker compose config --quiet
 docker compose up --wait --wait-timeout 240 --build
@@ -100,8 +98,7 @@ node tests/compose-smoke.mjs
 ```
 
 The generator preserves an existing `.env`. A fresh checkout is essential for
-fresh credentials. Keep `.env` private and preserve its encryption key if this is
-a persistent local installation. Never print resolved Compose configuration,
+fresh credentials. Keep `.env` private. Never print resolved Compose configuration,
 raw service logs or environment files. Docker build inputs deliberately exclude
 tests. Production builds must not require test directories or npm packages.
 
@@ -116,8 +113,7 @@ In CI only, a separate check runs with 60-second fixture cycles. It creates a sy
 For a disposable smoke project only, remove its own containers and volume with
 `docker compose down --volumes --remove-orphans` in the same shell and checkout.
 For a persistent installation, use `docker compose down` without `--volumes` and
-follow the [backup and recovery runbook](recovery.md) before upgrades. Preserve the matching [key versions](../backend/PROVIDERS.md#key-rotation) separately in protected storage. Losing
-that key makes encrypted profiles and credentials unrecoverable. Restore into a separate private database and verify there before
+follow the [backup and recovery runbook](recovery.md) before upgrades. Restore into a separate private database and verify there before
 replacing a local installation. Forward migrations run on service startup. There
 is no automatic rollback. No public launch, DNS or deployment is part of this CI.
 

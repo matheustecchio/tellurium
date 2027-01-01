@@ -1,4 +1,5 @@
 use super::{invalid, EventTiming, Report};
+use crate::article::Articles;
 use reqwest::Url;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -38,6 +39,7 @@ struct Brief {
     title: [String; 2],
     summary: [String; 2],
     context: [String; 2],
+    article: Option<Articles>,
     development: [String; 2],
     byline: String,
     url: String,
@@ -200,8 +202,10 @@ pub fn parse_reviewed_briefs(bytes: &[u8]) -> Result<Vec<Report>, sqlx::Error> {
             let [summary, summary_pt] = brief.summary;
             let [context, context_pt] = brief.context;
             let [value, value_pt] = brief.development;
+            let id = publication(&brief.source, &brief.url).ok_or_else(invalid)?;
             let report = Report {
-                id: publication(&brief.source, &brief.url).ok_or_else(invalid)?,
+                article: brief.article.map(|article| article.cite_by_default(&id)),
+                id,
                 story: brief.story,
                 source: brief.source,
                 topic: brief.topic,

@@ -6,6 +6,7 @@ import {
   Loading,
   Failure,
   AccountGate,
+  StoryNumber,
   TopicName,
   Bookmark,
   StateLabel,
@@ -14,6 +15,7 @@ import { Timestamp } from "./Timestamp";
 import { EditorialArt } from "./EditorialArt";
 import type { Summary } from "./api";
 import { Icon } from "./Icon";
+import { ValueChange } from "./StoryReporting";
 type View =
   "home" | "latest" | "following" | "bookmarks" | "history" | "updates";
 
@@ -49,6 +51,7 @@ function Kicker({ story }: { story: Summary }) {
   return (
     <div className="kicker">
       <p className="eyebrow">
+        <StoryNumber story={story} />
         <TopicName id={story.topic} />
         {story.source_kind === "official" && <> · {t("official")}</>}
       </p>
@@ -130,6 +133,63 @@ function StoryCard({
     </article>
   );
 }
+
+// Reads the reported values for display only. Opening the story marks it read.
+function FrontChanges({
+  stories,
+  leadId,
+}: {
+  stories: Summary[];
+  leadId: string;
+}) {
+  const { user, locale, t } = useReader();
+  const details = useResource(
+    () => Promise.all(stories.map((story) => api.story(story.id, locale))),
+    [locale, user?.id, stories.map((story) => [story.id, story.revision])],
+  );
+  return (
+    <section className="front-changes" aria-labelledby="front-changes-title">
+      <p className="eyebrow">{t("since")}</p>
+      <h2 id="front-changes-title">{t("readerUpdates")}</h2>
+      <ul>
+        {stories.map((story, index) => {
+          const change = details.data?.[index].timeline.find(
+            (item) =>
+              story.read_revision !== null &&
+              item.revision > story.read_revision,
+          );
+          return (
+            <li
+              key={story.id}
+              data-story-id={story.id === leadId ? undefined : story.id}
+            >
+              <div>
+                <h3>
+                  {/* The lead's own title is already right above. */}
+                  <a href={storyPath(story)}>
+                    {(story.id === leadId && change?.title) || story.title}
+                  </a>
+                </h3>
+                <p>{change?.detail ?? story.summary}</p>
+              </div>
+              {change && (
+                <ValueChange
+                  previous={
+                    change.time_only
+                      ? change.previous_value
+                      : (change.previous_value ?? t("notEstablished"))
+                  }
+                  value={change.new_value}
+                  timeOnly={change.time_only}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 const pageSize = 12;
 const lastOffset = Math.floor(10000 / pageSize) * pageSize;
 
@@ -172,6 +232,18 @@ export function Home({
   const pageStories = resource.data?.stories.slice(0, pageSize) ?? [];
   const hasNext =
     (resource.data?.stories.length ?? 0) > pageSize && offset < lastOffset;
+  const changed = pageStories
+    .filter((story) => story.read_revision !== null && story.unread_count > 0)
+    .slice(0, 3);
+  // Each story appears once: as the lead, a change, a recent story or below.
+  const others = pageStories
+    .slice(1)
+    .filter((story) => !changed.includes(story));
+  // A full changes panel is taller, so one more recent story sits beside it.
+  const recentCount = changed.length === 3 ? 4 : 3;
+  const recent = others.slice(0, recentCount);
+  const filler = changed.length ? undefined : others[3];
+  const more = others.slice(recentCount + (filler ? 1 : 0));
   const title = search ? (
     t("searchFor")
   ) : topic ? (
@@ -313,10 +385,20 @@ export function Home({
           {view === "home" && !search && !topic ? (
             <>
               <div className="front-grid">
-                <Lead story={pageStories[0]} />
+                <div className="front-lead">
+                  <Lead story={pageStories[0]} />
+                  {changed.length > 0 ? (
+                    <FrontChanges
+                      stories={changed}
+                      leadId={pageStories[0].id}
+                    />
+                  ) : (
+                    filler && <StoryCard story={filler} />
+                  )}
+                </div>
                 <aside className="latest">
                   <h2>{t("recent")}</h2>
-                  {pageStories.slice(1, 4).map((story) => (
+                  {recent.map((story) => (
                     <StoryCard key={story.id} story={story} compact />
                   ))}
                   {pageStories.length === 1 && (
@@ -326,11 +408,11 @@ export function Home({
                   )}
                 </aside>
               </div>
-              {pageStories.length > 4 && (
+              {more.length > 0 && (
                 <section className="more-stories">
                   <h2>{t("moreStories")}</h2>
                   <div className="story-cards">
-                    {pageStories.slice(4).map((story) => (
+                    {more.map((story) => (
                       <StoryCard key={story.id} story={story} />
                     ))}
                   </div>

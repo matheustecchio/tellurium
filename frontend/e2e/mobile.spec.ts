@@ -14,7 +14,7 @@ const noHorizontalScroll = (page: Page) =>
 const hasFocusWithin = (locator: Locator) =>
   locator.evaluate((element) => element.contains(document.activeElement));
 
-test("rotating a touch screen keeps the story, the draft and the read state", async ({
+test("rotating a touch screen keeps the story, an open source and the read state", async ({
   page,
 }) => {
   const state = await mockApi(page, { signedIn: true });
@@ -22,15 +22,16 @@ test("rotating a touch screen keeps the story, the draft and the read state", as
   await expect
     .poll(() => state.reads.get("route-24"))
     .toBe(storyFixture.revision);
-  const draft = page.locator("#analysis-context");
-  await draft.fill("Fictional unsent note");
+  const source = page.locator(".story-aside .citation button").first();
+  await source.tap();
+  await expect(source).toHaveAttribute("aria-expanded", "true");
   const writes = state.writes.length;
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   const signOut = page.getByRole("button", { name: "Sign out", exact: true });
 
   // A short landscape phone keeps the menu; its last item scrolls into reach.
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(draft).toHaveValue("Fictional unsent note");
+  await expect(source).toHaveAttribute("aria-expanded", "true");
   expect(await noHorizontalScroll(page)).toBe(true);
   await menu.tap();
   await signOut.click({ trial: true });
@@ -44,7 +45,7 @@ test("rotating a touch screen keeps the story, the draft and the read state", as
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
-  await expect(draft).toHaveValue("Fictional unsent note");
+  await expect(source).toHaveAttribute("aria-expanded", "true");
   expect(state.writes).toHaveLength(writes);
   expect(state.errors).toEqual([]);
 });
@@ -138,7 +139,6 @@ test("offline use and sign-out leave nothing private in caches or browser storag
   context,
 }) => {
   const password = "synthetic-password-marker";
-  const note = "synthetic-context-marker";
   const state = await mockApi(page);
   await page.goto("/login");
   await page
@@ -151,15 +151,6 @@ test("offline use and sign-out leave nothing private in caches or browser storag
   await expect
     .poll(() => state.reads.get("route-24"))
     .toBe(storyFixture.revision);
-  await page.locator("#analysis-context").fill(note);
-  await page.locator(".analysis input[type=checkbox]").check();
-  await page
-    .locator(".analysis")
-    .getByRole("button", { name: /analy[sz]/i })
-    .last()
-    .tap();
-  await expect.poll(() => state.analysis.length).toBe(1);
-  expect(state.analysis[0]).toMatchObject({ context: note });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
 
   await page.unroute("**/api/v1/**");
@@ -204,7 +195,6 @@ test("offline use and sign-out leave nothing private in caches or browser storag
   )!.title;
   for (const secret of [
     password,
-    note,
     readerFixture.email as string,
     readerFixture.display_name,
     title,

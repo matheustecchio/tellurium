@@ -1,6 +1,7 @@
 import type { Story } from "./api";
 export const storyFixture: Story = {
   id: "route-24",
+  number: 1,
   topic: "transport",
   title: "Route 24 departure moves to 08:35",
   summary:
@@ -74,7 +75,7 @@ export const storyFixture: Story = {
     },
   ],
 };
-import type { User, Provider, Source, Topic, Language } from "./api";
+import type { User, Source, Topic, Language } from "./api";
 export const readerFixture: User = {
   id: "reader-test",
   email: "reader@example.invalid",
@@ -82,15 +83,6 @@ export const readerFixture: User = {
   locale: "en",
   theme: "light",
   is_admin: false,
-};
-export const providerFixture: Provider = {
-  provider: "deterministic",
-  model: "local-v1",
-  has_key: false,
-  context: "",
-  endpoint: null,
-  storage_available: true,
-  external_enabled: false,
 };
 export const sourceFixture: Source = {
   id: "civic-desk",
@@ -186,6 +178,7 @@ export function civicFixtures(locale: Language = "en"): Story[] {
         index,
       ): Story => ({
         id,
+        number: index + 2,
         topic,
         title: locale === "pt-BR" ? titlePt : title,
         summary: locale === "pt-BR" ? summaryPt : summary,

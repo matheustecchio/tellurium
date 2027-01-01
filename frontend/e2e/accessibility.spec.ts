@@ -1,6 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { providerFixture } from "../src/fixtures";
 import { mockApi } from "./mock-api";
 
 // Keep a write pending long enough for a disabled control to lose focus.
@@ -93,14 +92,6 @@ test("toggles and save buttons keep keyboard focus while they write", async ({
     ["/stories/route-24", () => page.locator(".bookmark button")],
     ["/topics", () => page.locator(".topic-row button").first()],
     ["/settings", () => page.getByRole("button", { name: "Save settings" })],
-    [
-      "/settings/analysis",
-      () => page.getByRole("button", { name: "Save analysis settings" }),
-    ],
-    [
-      "/settings/analysis",
-      () => page.getByRole("button", { name: "Remove key and saved context" }),
-    ],
     ["/sources", () => page.getByRole("button", { name: /intake/ }).first()],
   ];
   for (const [path, locate] of cases) {
@@ -148,12 +139,6 @@ test("controls that disappear hand focus to a predictable place", async ({
       route.fulfill({ status: 500, json: { code: "x", message: "x" } }),
     { times: 1 },
   );
-  let release = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route("**/api/v1/stories/*/analysis**", async (route) => {
-    await held;
-    await route.abort();
-  });
   await page.goto("/stories/route-24");
 
   const citation = page.locator(".story-aside .citation").first();
@@ -165,12 +150,12 @@ test("controls that disappear hand focus to a predictable place", async ({
   );
   await expect(source).toBeFocused();
 
-  await page.locator(".analysis input[type=checkbox]").check();
-  const request = page.locator('[data-action="request-analysis"]');
-  await press(page, request);
-  await press(page, page.getByRole("button", { name: "Cancel analysis" }));
-  await expect(request).toBeFocused();
-  release();
+  await page.goto("/recover");
+  await press(
+    page,
+    page.getByRole("button", { name: "I already have a code" }),
+  );
+  await expect(page.getByLabel("Contact code")).toBeFocused();
 });
 
 test("keyboard focus stays below the sticky toolbar", async ({ page }) => {
@@ -250,13 +235,7 @@ for (const locale of ["en", "pt-BR"] as const) {
           : { forcedColors: "active", reducedMotion: "reduce" },
       );
       await mockApi(page, { signedIn: true, locale });
-      for (const path of [
-        "/",
-        "/stories/route-24",
-        "/topics",
-        "/settings",
-        "/settings/analysis",
-      ]) {
+      for (const path of ["/", "/stories/route-24", "/topics", "/settings"]) {
         await page.goto(path);
         await expect(page.getByRole("main")).toHaveCount(1);
         await expect(page.getByRole("banner")).toHaveCount(1);
@@ -299,33 +278,4 @@ test("repeated follow and save controls say what they act on", async ({
   await expect(
     page.getByRole("button", { name: "Save story" }),
   ).toHaveAccessibleDescription("Route 24 departure moves to 08:35");
-});
-
-test("switching analysis provider or entering a code keeps a focus target", async ({
-  page,
-}) => {
-  const state = await mockApi(page, { signedIn: true });
-  state.setProvider({
-    ...providerFixture,
-    provider: "openai-compatible",
-    model: "synthetic-model",
-    has_key: true,
-    external_enabled: true,
-    endpoint: "https://analysis.example.invalid/v1",
-  });
-  await page.goto("/stories/route-24");
-  const request = page.locator('[data-action="request-analysis"]');
-  for (const name of [
-    "Use analysis on this server",
-    "Use configured provider",
-  ]) {
-    await press(page, page.getByRole("button", { name }));
-    await expect(request).toBeFocused();
-  }
-  await page.goto("/recover");
-  await press(
-    page,
-    page.getByRole("button", { name: "I already have a code" }),
-  );
-  await expect(page.getByLabel("Contact code")).toBeFocused();
 });

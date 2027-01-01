@@ -3,7 +3,7 @@
 The Tellurium maintainer owns release decisions and incident response. The
 backend owner handles database or account incidents, the ingestion owner handles
 worker and source incidents, and the maintainer coordinates both when a source
-or provider must be suspended. For the fixture rehearsal, the maintainer can
+must be suspended. For the fixture rehearsal, the maintainer can
 exercise all three roles.
 
 The current release decision is to keep Tellurium available as a local MVP.
@@ -36,15 +36,14 @@ only. Rehearsal cookies are Secure, HttpOnly and SameSite=Lax.
 
 Runtime API, worker and database containers have no permitted external
 destinations. Builds may use the pinned image registries and dependency
-registries. The provider fault uses an invented destination in an isolated
-network. Live sources stay disabled. A future host needs a reviewed egress
-allowlist for permitted official sources and separately approved providers.
+registries. Live sources stay disabled. A future host needs a reviewed egress
+allowlist for permitted official sources.
 
 | Classification | Examples | Handling |
 | --- | --- | --- |
 | Public editorial | Published permitted facts, citations, shell assets | May be displayed under source policy. Preserve attribution. |
 | Private reader data | Account, reading state, follows, preferences | Restrict access to the reader and authorized recovery operators. |
-| Secrets and sensitive content | Passwords, session tokens, provider keys, context, backup keys | Keep values out of logs and issue reports. Store backup keys separately. |
+| Secrets and sensitive content | Passwords, session tokens, backup keys | Keep values out of logs and issue reports. Store backup keys separately. |
 | Restricted operations | Aggregate status and service lifecycle | Keep on the administrative interface. Share redacted summaries. |
 
 Use synthetic accounts and facts for rehearsal. The provisional capacity
@@ -74,24 +73,20 @@ source for an authorized operator.
 | Observe | Act |
 | --- | --- |
 | PostgreSQL probe fails or the pool has zero idle connections and is at capacity for three consecutive 30-second samples | Pause additional traffic, confirm database access and disk use, verify API recovery after the database returns. |
-| At least 20 requests and over 5% 5xx or over 10% taking at least a second within five minutes | Pause traffic increases and check pool, worker and provider status. |
+| At least 20 requests and over 5% 5xx or over 10% taking at least a second within five minutes | Pause traffic increases and check pool and worker status. |
 | Worker exits, heartbeat is unhealthy, or a lease remains expired for two samples | Check the worker and confirm another scheduled attempt finishes after restart. |
 | An approved enabled source has no success for an hour | Review its permission, retry state and upstream availability. Suspend that source if its rights or integrity are in doubt. |
-| External provider failures rise while the database and editorial paths are healthy | Freeze external sends, offer deterministic analysis and review provider configuration. |
 
 Keep proxy access logs off. Suppress request-bearing proxy error lines as well.
 Use Docker lifecycle, health checks and the aggregate counters for triage.
 Keep incident timestamps, release revision, aggregate counts and outcome.
-Exclude request URLs and queries, account data, source bodies and raw provider
-responses from reports.
+Exclude request URLs and queries, account data and source bodies from reports.
 
-1. Freeze provider sends with `ALLOW_EXTERNAL_AI=false`, recreate the API and
-   verify external analysis is disabled. Credentials already sent upstream
-   require provider-side revocation. Clear saved settings and follow the
-   [key rotation procedure](../backend/PROVIDERS.md#key-rotation) for suspected key compromise.
+1. Stop new traffic at the proxy if reader data or reporting may be wrong. This
+   also stops the [assistant endpoint](assistant.md).
 2. Pause the independent worker if ingestion can compound the incident. Apply
    the [source decision and withdrawal procedure](sources.md) for a rights
-   change. Check the citation, feed and AI paths before traffic returns.
+   change. Check the citation, feed and assistant paths before traffic returns.
 3. Use the [account security procedures](account-security.md) to close
    registration and revoke affected sessions. For system-wide credential
    exposure, keep traffic paused and use a controlled restore with no sessions.
@@ -135,7 +130,7 @@ Compose project and browser context and verifies teardown. The job records the
 runner image and Playwright version.
 
 The suite checks the certificate and wrong-host rejection, port inventory, PWA
-cache isolation, Secure sessions, worker and source signals, provider failure,
+cache isolation, Secure sessions, worker and source signals, assistant access by story number,
 database recovery, failure of a corrupted migration checksum, and a separate
 quarantined restore. On Windows, `node tests/desktop-https.mjs` uses the native
 transport with a separate loopback TLS fixture. Its test process trusts only
@@ -148,6 +143,6 @@ For each release candidate, record its commit and image digests, lockfile and
 dependency audit results, base image review, migration compatibility, backup
 age, recovery duration and the test run. Keep open risks and owners visible.
 Live source rights and outbound policy belong to the ingestion owner. Mail
-delivery, real provider approval, capacity measurements and the hosting decision
+delivery, capacity measurements and the hosting decision
 belong to the maintainer. Real devices and distribution are tracked in #22 and
 #23. This rehearsal provisions no public infrastructure or paid services.

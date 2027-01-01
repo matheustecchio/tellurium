@@ -243,10 +243,6 @@ try {
     ...process.env,
     DATABASE_URL: database,
     SESSION_SECURE: 'true',
-    ALLOW_EXTERNAL_AI: 'false',
-    AI_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
-    AI_KEY_VERSION: '1',
-    AI_PREVIOUS_KEYS: '',
     ALLOW_LIVE_SOURCES: 'false',
     INGESTION_MODE: 'fixtures',
     ACCOUNT_REGISTRATION: 'verified',
@@ -300,21 +296,11 @@ try {
   await send(a, 'topics/transport/follow', 204, { enabled: true }, reader.cookie, 'PUT')
   await send(a, 'stories/route-24/bookmark', 204, { enabled: true }, reader.cookie, 'PUT')
   await send(a, 'stories/route-24/read', 204, { revision: 1 }, reader.cookie, 'PUT')
-  const marker = 'synthetic local context'
-  await send(
-    a,
-    'provider',
-    200,
-    { provider: 'deterministic', model: 'local-v1', context: marker },
-    reader.cookie,
-    'PUT',
-  )
   const data = await (
     await send(b, 'account/export', 200, { password: reader.password }, reader.cookie)
   ).json()
   check(
     data.account.id === reader.id &&
-      data.provider.context === marker &&
       data.reading.follows.length === 1 &&
       data.reading.bookmarks.length === 1 &&
       data.reading.reads.length === 1,
@@ -332,7 +318,7 @@ try {
   )
   check((await (await send(b, 'session', 200, null, reader.cookie)).json()).user === null)
   check((await (await send(b, 'session', 200, null, other.cookie)).json()).user.id === other.id)
-  for (const table of ['accounts', 'sessions', 'provider_settings', 'reads', 'follows', 'bookmarks']) {
+  for (const table of ['accounts', 'sessions', 'reads', 'follows', 'bookmarks']) {
     const field = table === 'accounts' ? 'id' : 'reader_id'
     const result = await db.query('SELECT count(*)::int AS total FROM ' + table + ' WHERE ' + field + '=$1', [
       reader.id,

@@ -109,6 +109,28 @@ uses midnight UTC as a storage convention without displaying an hour. Review
 each brief's uncertainty and distinguish planned developments from completed ones.
 This curated path is independent of scheduled data collection.
 
+A brief may add an `article` with the same structure in `en` and `pt-BR`. Write
+original text and keep every figure traceable to a cited source.
+
+```json
+"article": {
+  "en": {
+    "points": ["One short fact per item."],
+    "sections": [{ "heading": "What changed", "paragraphs": ["Original text."] }],
+    "table": { "columns": ["Before", "Now"], "rows": [["Places", "8", "10"]] },
+    "unknowns": ["What the sources do not say."]
+  },
+  "pt-BR": { "…": "the same number of items, sections, rows and sources" }
+}
+```
+
+`table` is optional. A section takes `sources` and the table takes `source`,
+using evidence identifiers of the same story. Leave them out to cite the
+publication of this brief. The import rejects unknown evidence, markup and
+languages that do not match. The article belongs to one revision. Repeated
+coverage keeps it, and a new material change replaces it or, without a new
+article, removes it.
+
 For CSO, use the canonical release overview. For an Oireachtas debate,
 use the dated sitting PDF at the page containing the outcome. Use a single
 reviewed report per cited page and check for the same proceeding before entering

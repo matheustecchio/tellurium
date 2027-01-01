@@ -19,7 +19,7 @@ macro_rules! summaries {
     ($suffix:literal) => { summaries!("", "", $suffix) };
     ($prefix:literal, $extra:literal, $suffix:literal) => { concat!(
         $prefix,
-        "SELECT s.id, s.topic,
+        "SELECT s.id, s.number, s.topic,
                 CASE WHEN $2='pt-BR' THEN COALESCE(s.title_pt,s.title) ELSE s.title END AS title,
                 CASE WHEN $2='pt-BR' THEN COALESCE(s.summary_pt,s.summary) ELSE s.summary END AS summary,
                 s.updated_at, s.event_at, s.revision,
@@ -184,15 +184,20 @@ pub async fn story_for(
     let Some(summary) = summary else {
         return Ok(None);
     };
-    let context = sqlx::query_scalar(
+    let (context, article): (String, Option<String>) = sqlx::query_as(
         "
-        SELECT CASE WHEN $2='pt-BR' THEN COALESCE(context_pt,context) ELSE context END
+        SELECT CASE WHEN $2='pt-BR' THEN COALESCE(context_pt,context) ELSE context END,
+               (article->$2)::text
         FROM visible_stories WHERE id=$1",
     )
     .bind(id)
     .bind(lang)
     .fetch_one(&mut *tx)
     .await?;
+    let article = article
+        .map(|value| serde_json::from_str(&value))
+        .transpose()
+        .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
     let timeline = sqlx::query_as("
         SELECT revision,
                CASE WHEN $2='pt-BR' THEN COALESCE(title_pt,title) ELSE title END AS title,
@@ -221,9 +226,18 @@ pub async fn story_for(
     Ok(Some(Story {
         summary,
         context,
+        article,
         timeline,
         sources,
     }))
+}
+
+/// Find the visible story behind a public number such as #12.
+pub async fn story_id(pool: &PgPool, number: i32) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar("SELECT id FROM visible_stories WHERE number=$1")
+        .bind(number)
+        .fetch_optional(pool)
+        .await
 }
 
 // Compatibility for the local fixture CLI only. Never call this from HTTP handlers.

@@ -7,10 +7,6 @@ services:
       OPS_BIND_ADDR: 127.0.0.1:8081
       SESSION_SECURE: 'true'
       ACCOUNT_REGISTRATION: local
-      ALLOW_EXTERNAL_AI: 'true'
-      AI_BASE_URL: https://mock-provider.invalid/v1
-      AI_ALLOWED_HOSTS: mock-provider.invalid
-      AI_REVIEWED_MODELS: fixture-model
   web:
     ports: !override
       - "127.0.0.1:${REHEARSAL_PORT:?Set a private HTTPS port}:8443"

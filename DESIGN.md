@@ -44,8 +44,8 @@ Use the brand teal #0D9488 for the lens of the telescope mark. The deeper accent
 | Lead and story list | Identify the topic, fictional reporting when applicable, time, source count and status. Keep Save separate from the story link. |
 | Change summary | Put changed values and a citation before the illustration. Retain the opening snapshot during the visit. Name previous and new values in reading order. Distinguish first visit, no change and new developments in words. |
 | Timeline and sources | Keep the announcement, scheduled event and publication labels distinct. Display the original precision of each date. Provide a usable citation link or a fictional bulletin with expandable details. |
-| Analysis and settings | Separate reporting, background, uncertainty and generated interpretation. Show the destination, context and consent before each request. Never prefill a saved API key. |
-| Feedback | Give empty, loading, failure and offline states their own messages. Use stable status regions for source and interpretation completion. Keep focus at the triggering control and private content out of the offline shell. |
+| Story numbers and settings | Show the public number quietly beside the topic so a reader can quote it to their own assistant. Keep settings short and free of account secrets. |
+| Feedback | Give empty, loading, failure and offline states their own messages. Use stable status regions for source loading. Keep focus at the triggering control and private content out of the offline shell. |
 
 Reuse [shared controls](frontend/src/UI.tsx), [icons](frontend/src/Icon.tsx), [time formatting](frontend/src/Timestamp.tsx) and [localized copy](frontend/src/i18n.ts). Keep a visible 3 px keyboard focus outline, generous tap targets and reduced-motion support. Avoid color-only status indicators.
 

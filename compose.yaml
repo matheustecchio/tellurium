@@ -49,13 +49,6 @@ services:
       ACCOUNT_REGISTRATION: ${ACCOUNT_REGISTRATION:-local}
       ACCOUNT_MAIL_SINK_PORT: ${ACCOUNT_MAIL_SINK_PORT:-}
       SESSION_SECURE: ${SESSION_SECURE:-false}
-      AI_KEY_VERSION: ${AI_KEY_VERSION:-1}
-      AI_PREVIOUS_KEYS: ${AI_PREVIOUS_KEYS:-}
-      AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
-      ALLOW_EXTERNAL_AI: ${ALLOW_EXTERNAL_AI:-false}
-      AI_BASE_URL: ${AI_BASE_URL:-}
-      AI_ALLOWED_HOSTS: ${AI_ALLOWED_HOSTS:-}
-      AI_REVIEWED_MODELS: ${AI_REVIEWED_MODELS:-}
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/api/v1/health"]
       interval: 10s

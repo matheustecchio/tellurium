@@ -265,7 +265,7 @@ fn unemployment(source: &str, month: Date, rate: f64, updated: OffsetDateTime) -
         value: format!("{value} in {date}"), value_pt: format!("{value_pt} em {date_pt}"),
         status: "confirmed".into(), editorial_priority: EditorialPriority::Standard, published: updated,
         publication_date_only: false, event: None, event_timing: EventTiming::Undated,
-        url: url.into(), synthetic: false,
+        url: url.into(), synthetic: false, article: None,
     }
 }
 
@@ -339,7 +339,7 @@ fn acts(data: &Value, now: OffsetDateTime) -> Result<Vec<Report>, &'static str> 
             publication_date_only: false, event: Some(signed.with_time(Time::MIDNIGHT).assume_utc()),
             event_timing: EventTiming::DateOnly,
             url: format!("https://www.oireachtas.ie/en/bills/bill/{bill_year}/{bill_number}/"),
-            synthetic: false,
+            synthetic: false, article: None,
         });
     }
     Ok(reports)

@@ -67,6 +67,10 @@ export function ExternalLink({
     <span>{children}</span>
   );
 }
+// Readers quote this number, for example to an assistant connected to Tellurium.
+export function StoryNumber({ story }: { story: Pick<Summary, "number"> }) {
+  return <span className="story-number">#{story.number}</span>;
+}
 export function TopicName({ id }: { id: string }) {
   const { t } = useReader();
   const message = topicMessage(id);

@@ -20,7 +20,6 @@ const bin = (name) =>
     name + (process.platform === 'win32' ? '.exe' : ''),
   )
 const secret = () => randomBytes(32).toString('base64')
-const profileKey = secret()
 const archiveKey = secret()
 const start = Date.now()
 let stage = 'initialization'
@@ -49,7 +48,6 @@ const uri = (db) => new URL('/' + db, cluster).href
 const env = (db) => ({
   ...base,
   DATABASE_URL: uri(db),
-  ALLOW_EXTERNAL_AI: 'false',
   ALLOW_LIVE_SOURCES: 'false',
   INGESTION_MODE: 'fixtures',
   SESSION_SECURE: 'false',
@@ -70,12 +68,12 @@ const source = 'integration'
 const target = 'restore_edition'
 const route = 'stories/route-24'
 const api = 'http://127.0.0.1:18189/api/v1/'
-async function server(db, key, work) {
+async function server(db, work) {
   const probe = createServer().listen(18189, '127.0.0.1')
   await once(probe, 'listening')
   await new Promise((resolve) => probe.close(resolve))
   const child = spawn(bin('api'), [], {
-    env: { ...env(db), AI_ENCRYPTION_KEY: key },
+    env: env(db),
     stdio: 'ignore',
     windowsHide: true,
   })
@@ -121,7 +119,7 @@ function reader() {
       send(
         'auth/register',
         'POST',
-        { ...credentials, display_name: 'Test', locale: 'en', theme: 'system' },
+        { ...credentials, display_name: profile, locale: 'en', theme: 'system' },
         201,
       ),
     login: () => send('auth/login', 'POST', credentials),
@@ -140,7 +138,6 @@ const snapshot = async (db) => {
     'stories',
     'developments',
     'evidence',
-    'provider_settings',
     'ingestion_runs',
     'sources',
   ]
@@ -178,7 +175,7 @@ async function rehearse(dir) {
   )
   const last = "SELECT max(finished_at)::text FROM ingestion_runs WHERE status='success'"
   check(await scalar(source, last))
-  await server(source, profileKey, async () => {
+  await server(source, async () => {
     stage = 'two readers'
     await first.register()
     await second.register()
@@ -193,7 +190,6 @@ async function rehearse(dir) {
     }
     const original = await first.send(route)
     check(original.revision === 1 && original.sources.length === 2 && original.read_revision === 1)
-    await first.send('provider', 'PUT', { provider: 'deterministic', model: 'local-v1', context: profile })
   })
   const before = await snapshot(source)
   stage = 'encrypted dump'
@@ -201,7 +197,7 @@ async function rehearse(dir) {
   backup('create', source, file, archiveKey, 1)
   backup('verify', source)
   const bytes = readFileSync(file)
-  check(![profile, profileKey, archiveKey, uri(source)].some((value) => bytes.includes(Buffer.from(value))))
+  check(![profile, archiveKey, uri(source)].some((value) => bytes.includes(Buffer.from(value))))
   stage = 'negative controls'
   const cut = join(dir, 'cut.enc')
   writeFileSync(cut, bytes.subarray(0, -1), { mode: 0o600 })
@@ -228,7 +224,7 @@ async function rehearse(dir) {
   stage = 'idempotent fixture replay'
   exec(target, 'fixture', 'duplicate')
   stage = 'restored API startup'
-  await server(target, profileKey, async () => {
+  await server(target, async () => {
     for (const [client, topic, id] of [
       [first, 'transport', 'route-24'],
       [second, 'climate', 'tidal-garden'],
@@ -245,7 +241,7 @@ async function rehearse(dir) {
       check(stories.length && stories.every((s) => s.topic === topic))
     }
     stage = 'profile recovery'
-    check((await first.send('provider')).context === profile)
+    check((await first.send('session')).user.display_name === profile)
     stage = 'idempotent replay'
     const unchanged = await first.send(route)
     check(unchanged.revision === 1 && unchanged.unread_count === 0 && unchanged.timeline.length === 1)
@@ -265,19 +261,6 @@ async function rehearse(dir) {
     )
     check((await second.send(route)).read_revision === null)
   })
-  stage = 'lost storage key and revocation'
-  for (const [key, status] of [
-    ['', 403],
-    [secret(), 409],
-  ]) {
-    await server(target, key, async () => {
-      await first.login()
-      const error = await first.send('provider', 'GET', undefined, status)
-      check(!JSON.stringify(error).includes(profile) && !JSON.stringify(error).includes(profileKey))
-      if (key) await first.send('provider', 'DELETE', undefined, 204)
-    })
-  }
-  check((await scalar(target, 'SELECT count(*)::int FROM provider_settings')) === 0)
   check(
     (await snapshot(source)) === before && (await scalar(source, 'SELECT count(*)::int FROM sessions')) === 2,
   )

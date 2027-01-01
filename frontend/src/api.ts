@@ -5,9 +5,7 @@ export type Schema<K extends keyof components["schemas"]> =
 export type Story = Schema<"Story">;
 export type Summary = Schema<"StorySummary">;
 export type Evidence = Schema<"Evidence">;
-export type Analysis = Schema<"Analysis">;
 export type User = Schema<"User">;
-export type Provider = Schema<"ProviderSettings">;
 export type Source = Schema<"Source">;
 export type Topic = Schema<"Topic">;
 export type Language = "en" | "pt-BR";
@@ -86,22 +84,6 @@ export const api = {
     ),
   read: (id: string, revision: number) =>
     write<void>(`/stories/${encodeURIComponent(id)}/read`, "PUT", { revision }),
-  analyze: (
-    id: string,
-    input: Schema<"AnalysisRequest">,
-    lang: Language = "en",
-    signal?: AbortSignal,
-  ) =>
-    webRequest<Analysis>(
-      `/stories/${encodeURIComponent(id)}/analysis${query({ lang })}`,
-      {
-        method: "POST",
-        body: JSON.stringify(input),
-        signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(25000)])
-          : undefined,
-      },
-    ),
   login: (input: Schema<"Credentials">) =>
     write<User>("/auth/login", "POST", input),
   register: (input: Schema<"Registration">) =>
@@ -140,8 +122,4 @@ export const api = {
   sources: () => webRequest<{ sources: Source[] }>("/sources"),
   source: (id: string, enabled: boolean) =>
     write<void>(`/sources/${encodeURIComponent(id)}`, "PUT", { enabled }),
-  provider: () => webRequest<Provider>("/provider"),
-  saveProvider: (input: Schema<"ProviderInput">) =>
-    write<Provider>("/provider", "PUT", input),
-  clearProvider: () => write<void>("/provider", "DELETE"),
 };

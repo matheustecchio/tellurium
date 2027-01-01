@@ -8,7 +8,6 @@ import {
   SettingsPage,
   PrivateGate,
 } from "./AccountPages";
-import { ProviderPage } from "./ProviderPage";
 import { SourcesPage } from "./SourcesPage";
 import { Loading } from "./UI";
 import { Workspace } from "./Workspace";
@@ -79,12 +78,6 @@ function Page() {
       return <ContactPage />;
     case "/verify-contact":
       return <ContactPage verify />;
-    case "/settings/analysis":
-      return (
-        <PrivateGate>
-          <ProviderPage />
-        </PrivateGate>
-      );
     case "/login":
       return <AuthPage />;
     case "/signup":

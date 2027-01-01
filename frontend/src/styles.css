@@ -442,12 +442,6 @@ footer p {
   max-width: 70ch;
   white-space: pre-line;
 }
-.analysis label {
-  display: block;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  margin: 20px 0 8px;
-}
 textarea {
   width: 100%;
   resize: vertical;
@@ -457,40 +451,6 @@ textarea {
   border-radius: 0;
   color: var(--ink);
   background: var(--paper);
-}
-.samples {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  font-size: 0.75rem;
-}
-.samples button {
-  font-size: 0.75rem;
-  padding: 8px 12px;
-}
-.analysis .consent {
-  display: flex;
-  align-items: start;
-  gap: 12px;
-  margin: 24px 0;
-  font-size: 0.875rem;
-}
-.consent input {
-  accent-color: var(--accent);
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  margin: 2px 0;
-}
-.analysis-result {
-  margin-top: 24px;
-  border-left: 3px solid var(--accent);
-  padding: 8px 0 8px 24px;
-}
-.analysis-result > p {
-  white-space: pre-line;
 }
 .notice {
   padding: 64px 0;
@@ -673,12 +633,6 @@ main {
   }
   .source-detail {
     padding: 16px;
-  }
-  .samples {
-    gap: 8px;
-  }
-  .samples > span {
-    width: 100%;
   }
   .story-header .byline {
     font-size: 0.6875rem;
@@ -946,7 +900,6 @@ form .primary {
 .story-body > section {
   max-width: 100%;
 }
-.story-body .analysis p,
 .story-body .background p {
   max-width: 72ch;
 }
@@ -957,36 +910,17 @@ form .primary {
 .story-body .changes p {
   font-size: 1rem;
 }
-.provider-disclosure {
-  background: var(--surface);
-  padding: 20px;
-  margin-top: 24px;
-}
-.provider-disclosure > div {
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 12px;
-  padding: 4px 0;
-  font-size: 0.8125rem;
-  overflow-wrap: anywhere;
-}
 dt {
   color: var(--muted);
 }
 dd {
   margin: 0;
 }
-.analysis .consent {
-  font-weight: 400;
-}
 .notice-inline {
   padding: 16px 20px;
   border-left: 3px solid var(--accent);
   background: var(--surface);
   font-size: 0.875rem;
-}
-.analysis-result .eyebrow {
-  line-height: 1.8;
 }
 .search-form {
   display: grid;
@@ -1390,12 +1324,8 @@ main:focus-visible {
   .search-form select {
     min-width: 0;
   }
-  .provider-disclosure > div,
   .source-facts dl > div {
     grid-template-columns: 96px 1fr;
-  }
-  .provider-disclosure {
-    padding: 16px;
   }
   .source-facts {
     padding: 20px;
@@ -1428,9 +1358,6 @@ main:focus-visible {
   .story-toolbar {
     align-items: flex-start;
     flex-wrap: wrap;
-  }
-  .story-body .analysis-result {
-    padding-left: 16px;
   }
   .brand {
     min-width: 0;

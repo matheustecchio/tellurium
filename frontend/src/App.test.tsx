@@ -7,7 +7,6 @@ import { runStartupUpdateCheck } from "./native";
 import {
   storyFixture,
   readerFixture,
-  providerFixture,
   sourceFixture,
   topicFixtures,
   civicFixtures,
@@ -19,20 +18,16 @@ const fetchMock = vi.fn<typeof fetch>();
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status });
 let guest = false;
-let provider: Awaited<ReturnType<typeof api.provider>> = { ...providerFixture };
 beforeEach(() => {
   history.replaceState({}, "", "/stories/route-24");
   localStorage.clear();
   guest = false;
-  provider = { ...providerFixture };
   vi.stubGlobal("fetch", fetchMock);
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input, init) => {
     const url = new URL(String(input), "http://localhost");
     if (url.pathname.endsWith("/session"))
       return json({ user: guest ? null : readerFixture });
-    if (url.pathname.endsWith("/provider") && !init?.method)
-      return json(provider);
     if (url.pathname.endsWith("/sources"))
       return json({ sources: [sourceFixture] });
     if (url.pathname.endsWith("/topics"))
@@ -40,18 +35,6 @@ beforeEach(() => {
     if (init?.method === "PUT") return new Response(null, { status: 204 });
     if (url.pathname.endsWith("/auth/logout"))
       return new Response(null, { status: 204 });
-    if (init?.method === "POST" && url.pathname.endsWith("/analysis")) {
-      const { provider, model } = JSON.parse(String(init.body));
-      return json({
-        provider,
-        model,
-        text: "Consider checking the timetable; arrival time is unknown.",
-        reporting: "Reported · Departure change · 08:15 → 08:35",
-        question: null,
-        evidence_ids: ["change"],
-        used_context: true,
-      });
-    }
     if (url.pathname.includes("/evidence/"))
       return json(
         storyFixture.sources.find((source) => url.pathname.endsWith(source.id)),
@@ -67,8 +50,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-const posts = () =>
-  fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
 it("shows Portuguese release notes and disabled updates in desktop settings", async () => {
   history.replaceState({}, "", "/settings");
   const invoke = vi.fn().mockImplementation((command) =>
@@ -252,19 +233,13 @@ describe("public reporting and reader isolation", () => {
     expect(reads[0][1]?.headers).toMatchObject({ "X-Tellurium-Client": "1" });
     expect(screen.getAllByText("08:15").length).toBeGreaterThan(0);
   });
-  it("does not acknowledge or load private provider configuration for guests", async () => {
+  it("does not acknowledge reading for guests", async () => {
     guest = true;
     render(<App />);
     await screen.findByText(/Sign in to keep your reading place/);
     expect(
       fetchMock.mock.calls.some(([, init]) => init?.method === "PUT"),
     ).toBe(false);
-    expect(
-      fetchMock.mock.calls.some(([url]) => String(url).includes("/provider")),
-    ).toBe(false);
-    expect(
-      screen.getByRole("button", { name: "Request analysis" }),
-    ).toHaveAttribute("aria-disabled", "true");
   });
   it("shows all original subjects in public browsing and never writes a read on the feed", async () => {
     guest = true;
@@ -286,19 +261,16 @@ describe("public reporting and reader isolation", () => {
     fetchMock.mockImplementation(async (input, init) =>
       String(input).endsWith("/session")
         ? json({ user: readerFixture })
-        : String(input).endsWith("/provider")
-          ? json(provider)
-          : init?.method === "PUT"
-            ? new Response(null, { status: 204 })
-            : json({ ...storyFixture, read_revision: 2, unread_count: 0 }),
+        : init?.method === "PUT"
+          ? new Response(null, { status: 204 })
+          : json({ ...storyFixture, read_revision: 2, unread_count: 0 }),
     );
     render(<App />);
-    await screen.findByText(
-      "No new material developments since your last reading.",
-    );
     expect(
-      screen.getByRole("heading", { name: "The story so far" }),
+      await screen.findByRole("heading", { name: "Timeline" }),
     ).toBeVisible();
+    expect(screen.queryByText("Since your last reading")).toBeNull();
+    expect(await screen.findByText(/Reading saved/)).toHaveClass("sr-only");
   });
   it("retries failed acknowledgement without losing reporting", async () => {
     const base = fetchMock.getMockImplementation()!;
@@ -377,183 +349,6 @@ describe("public reporting and reader isolation", () => {
     ).toBe(false);
   });
 });
-describe("informed analysis", () => {
-  it("includes exact revision/provider/model and only explicitly edited context after consent", async () => {
-    provider = { ...providerFixture, context: "Saved suggestion" };
-    render(<App />);
-    await screen.findByText(/Reading saved/);
-    await screen.findByRole("button", { name: /Use saved context/ });
-    expect(
-      screen.getByRole("textbox", { name: "Your context (optional)" }),
-    ).toHaveValue("");
-    expect(posts()).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: "Commuter" }));
-    expect(
-      screen.getByRole("button", { name: "Request analysis" }),
-    ).toHaveAttribute("aria-disabled", "true");
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Request analysis" }),
-    );
-    await screen.findByText(/Consider checking/);
-    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({
-      context: "I commute on Route 24 and need to arrive by 09:00.",
-      consent: true,
-      revision: 2,
-      provider: "deterministic",
-      model: "local-v1",
-    });
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(
-      screen.getByRole("button", { name: "Request analysis" }),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByRole("textbox", { name: "Your context (optional)" }),
-    ).toHaveValue("");
-    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
-    expect(localStorage.length).toBe(0);
-  });
-  it("requires another opt-in after success and supports withdrawing before sending", async () => {
-    render(<App />);
-    await screen.findByText("local-v1");
-    const consent = screen.getByRole("checkbox");
-    const request = screen.getByRole("button", { name: "Request analysis" });
-    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
-    await userEvent.click(consent);
-    await userEvent.click(consent);
-    expect(
-      screen.getByRole("textbox", { name: "Your context (optional)" }),
-    ).toHaveValue("");
-    expect(posts()).toHaveLength(0);
-    await userEvent.click(consent);
-    await userEvent.click(request);
-    await screen.findByText(/Consider checking/);
-    await userEvent.click(request);
-    expect(posts()).toHaveLength(1);
-    expect(consent).not.toBeChecked();
-    await userEvent.click(consent);
-    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
-    await userEvent.click(request);
-    await screen.findByText(/Consider checking/);
-    expect(posts()).toHaveLength(2);
-    expect(consent).not.toBeChecked();
-  });
-  it("discloses actual external destination and never calls that origin directly", async () => {
-    provider = {
-      ...providerFixture,
-      provider: "openai-compatible",
-      model: "operator-model",
-      endpoint: "https://provider.example.invalid/v1",
-      has_key: true,
-      external_enabled: true,
-    };
-    render(<App />);
-    await screen.findByText("https://provider.example.invalid/v1");
-    expect(screen.getByText("operator-model")).toBeVisible();
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Request analysis" }),
-    );
-    await screen.findByText(/Consider checking/);
-    expect(JSON.parse(String(posts()[0][1]?.body)).endpoint).toBe(
-      provider.endpoint,
-    );
-    expect(
-      fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/v1/")),
-    ).toBe(true);
-  });
-  it("requires a fresh local runtime choice and drops a cancelled result", async () => {
-    provider = {
-      ...providerFixture,
-      context: "Saved suggestion",
-      local_runtime: {
-        model: "fixture-model",
-        endpoint: "http://127.0.0.1:11434/v1",
-      },
-    };
-    const base = fetchMock.getMockImplementation()!;
-    let respond: (() => void) | undefined;
-    fetchMock.mockImplementation((url, init) =>
-      init?.method === "POST" && String(url).includes("/analysis")
-        ? new Promise((resolve) => {
-            respond = () => resolve(base(url, init));
-          })
-        : base(url, init),
-    );
-    render(<App />);
-    const runtime = await screen.findByRole("button", {
-      name: "Use model on the API host",
-    });
-    await userEvent.click(
-      screen.getByRole("button", { name: /Use saved context/ }),
-    );
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(runtime);
-    expect(screen.getByText("fixture-model")).toBeVisible();
-    expect(screen.getByText("http://127.0.0.1:11434/v1")).toBeVisible();
-    expect(
-      screen.getByRole("textbox", { name: "Your context (optional)" }),
-    ).toHaveValue("");
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-    expect(posts()).toHaveLength(0);
-    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
-    await userEvent.click(screen.getByRole("checkbox"));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Request analysis" }),
-    );
-    const [[path, init]] = posts();
-    expect(String(path)).toMatch(/^\/api\/v1\/stories\/route-24\/analysis/);
-    expect(JSON.parse(String(init?.body))).toEqual({
-      consent: true,
-      revision: 2,
-      provider: "local-runtime",
-      model: "fixture-model",
-      endpoint: "http://127.0.0.1:11434/v1",
-      context: "I cycle to work instead of taking Route 24.",
-    });
-    await userEvent.click(
-      screen.getByRole("button", { name: "Cancel analysis" }),
-    );
-    expect(init?.signal?.aborted).toBe(true);
-    await act(async () => respond?.());
-    expect(screen.queryByText(/Consider checking/)).not.toBeInTheDocument();
-    expect(screen.getByRole("checkbox")).not.toBeChecked();
-  });
-  it("blocks disallowed source policies and unknown provider configuration", async () => {
-    const base = fetchMock.getMockImplementation()!;
-    fetchMock.mockImplementation((url, init) =>
-      String(url).includes("/provider")
-        ? Promise.reject(new Error("provider failed"))
-        : base(url, init),
-    );
-    render(<App />);
-    await screen.findByText(/Provider configuration could not be verified/);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(posts()).toHaveLength(0);
-  });
-  it("rejects stale configuration and clears context and results without retrying external calls", async () => {
-    render(<App />);
-    await screen.findByText(/Reading saved/);
-    await screen.findByText("local-v1");
-    await userEvent.click(screen.getByRole("button", { name: "Cyclist" }));
-    await userEvent.click(screen.getByRole("checkbox"));
-    fetchMock.mockResolvedValueOnce(
-      json({ code: "stale_configuration", message: "Changed" }, 409),
-    );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Request analysis" }),
-    );
-    await screen.findByRole("alert");
-    expect(
-      screen.getByRole("button", { name: "Request analysis" }),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByRole("textbox", { name: "Your context (optional)" }),
-    ).toHaveValue("");
-    expect(posts()).toHaveLength(1);
-  });
-});
 describe("adapters and language boundaries", () => {
   it("uses credentialed no-store requests and write guards including logout", async () => {
     await api.logout();
@@ -605,23 +400,7 @@ describe("adapters and language boundaries", () => {
     ]);
   });
 });
-it("blocks analysis when a source disallows AI use", async () => {
-  const base = fetchMock.getMockImplementation()!;
-  fetchMock.mockImplementation((url, init) =>
-    String(url).includes("/stories/route-24?")
-      ? Promise.resolve(json({ ...storyFixture, ai_allowed: false }))
-      : base(url, init),
-  );
-  render(<App />);
-  await screen.findByText(
-    "The source policy does not permit analysis of this reporting.",
-  );
-  expect(
-    screen.queryByRole("button", { name: "Request analysis" }),
-  ).not.toBeInTheDocument();
-  expect(posts()).toHaveLength(0);
-});
-it("shows a first-visit baseline and preserves duplicate confirmation as evidence only", async () => {
+it("starts a first visit with the story and preserves duplicate confirmation as evidence only", async () => {
   const base = fetchMock.getMockImplementation()!;
   fetchMock.mockImplementation((url, init) =>
     String(url).includes("/stories/route-24?")
@@ -636,7 +415,8 @@ it("shows a first-visit baseline and preserves duplicate confirmation as evidenc
       : base(url, init),
   );
   render(<App />);
-  await screen.findByText("A fresh perspective.");
+  await screen.findByRole("heading", { name: "Timeline" });
+  expect(document.querySelector(".changes")).toBeNull();
   expect(document.querySelectorAll(".timeline li")).toHaveLength(1);
   expect(document.querySelectorAll(".source-item")).toHaveLength(3);
 });

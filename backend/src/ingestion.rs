@@ -12,7 +12,7 @@ pub use editorial::{parse_reviewed_briefs, EditorialPriority, BRIEF_LIMIT};
 pub use scheduler::{cycle, heartbeat, WorkerConfig};
 pub use temporal::EventTiming;
 
-use crate::seed::Bulletin;
+use crate::{article::Articles, seed::Bulletin};
 use sqlx::{PgPool, Postgres, Transaction};
 use time::OffsetDateTime;
 
@@ -30,6 +30,7 @@ pub struct Report {
     pub summary_pt: String,
     pub context: String,
     pub context_pt: String,
+    pub article: Option<Articles>,
     pub value: String,
     pub value_pt: String,
     pub status: String,
@@ -107,6 +108,13 @@ impl Report {
                     || s.len() > 4000
                     || s.chars().any(|c| c.is_control() || c == '<' || c == '>')
             })
+        {
+            return Err(invalid());
+        }
+        if self
+            .article
+            .as_ref()
+            .is_some_and(|article| !article.valid())
         {
             return Err(invalid());
         }
@@ -194,6 +202,12 @@ async fn apply(
     let mut count = 0;
     for r in reports {
         r.validate()?;
+        let article = r
+            .article
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|_| invalid())?;
         let retired: bool =
             sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM retired_stories WHERE story_id=$1)")
                 .bind(&r.story)
@@ -259,8 +273,8 @@ async fn apply(
             sqlx::query(
                 "INSERT INTO stories(id, topic, title, title_pt, summary, summary_pt, context,
                 context_pt, event_at, updated_at, revision, current_value,
-                synthetic) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11,
-                $12)",
+                synthetic, article) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1, $11,
+                $12, $13::text::jsonb)",
             )
             .bind(&r.story)
             .bind(&r.topic)
@@ -274,6 +288,7 @@ async fn apply(
             .bind(r.published)
             .bind(&r.value)
             .bind(r.synthetic)
+            .bind(&article)
             .execute(&mut **tx)
             .await?;
         }
@@ -411,7 +426,7 @@ async fn apply(
             sqlx::query(
                 "UPDATE stories SET revision=$2, current_value=$3, title=$4, title_pt=$5, summary=$6,
                 summary_pt=$7, context=$8, context_pt=$9, event_at=$10,
-                updated_at=$11 WHERE id=$1",
+                updated_at=$11, article=$12::text::jsonb WHERE id=$1",
             )
             .bind(&r.story)
             .bind(revision)
@@ -424,8 +439,23 @@ async fn apply(
             .bind(&r.context_pt)
             .bind(next_event)
             .bind(r.published)
+            .bind(&article)
             .execute(&mut **tx)
             .await?;
+            if let Some(article) = &r.article {
+                // Every citation must open evidence that belongs to this story.
+                let cited = article.citations();
+                let known: i64 = sqlx::query_scalar(
+                    "SELECT count(*) FROM evidence WHERE story_id=$1 AND id=ANY($2)",
+                )
+                .bind(&r.story)
+                .bind(&cited)
+                .fetch_one(&mut **tx)
+                .await?;
+                if known != cited.len() as i64 {
+                    return Err(invalid());
+                }
+            }
         }
     }
     Ok(count)

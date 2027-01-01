@@ -145,44 +145,6 @@ async function run() {
     const report = await (await web.get('/api/v1/stories/route-24')).json()
     assert.equal(report.bookmarked, true)
     assert.equal(report.read_revision, report.revision)
-    stage = 'analysis'
-    const [chooser] = await Promise.all([
-      p.waitForEvent('filechooser'),
-      btn('Choose an excerpt from a file').press('Enter'),
-    ])
-    await chooser.setFiles({
-      name: 'synthetic.md',
-      mimeType: 'text/markdown',
-      buffer: Buffer.from('---\nprivate: metadata\n---\nI commute on Route 24 and need to arrive by 09:00.\n[[unselected-note]]'),
-    })
-    const note = p.locator('#analysis-note-selection')
-    await expect(note).toHaveValue('I commute on Route 24 and need to arrive by 09:00.')
-    await note.press('Control+a')
-    await btn('Use selected text').press('Enter')
-    await expect(p.locator('#analysis-context')).toBeFocused()
-    const requestWithKeyboard = async (label, ready) => {
-      const consent = p.locator('.analysis input[type=checkbox]')
-      await consent.focus()
-      await p.keyboard.press('Space')
-      await expect(consent).toBeChecked()
-      await p.keyboard.press('Tab')
-      await expect(btn(label)).toBeFocused()
-      await p.keyboard.press('Enter')
-      await expect(p.locator('.analysis > [role=status]')).toHaveText(ready)
-      await expect(btn(label)).toBeFocused()
-      await expect(btn(label)).toBeDisabled()
-    }
-    await requestWithKeyboard('Request analysis', 'Interpretation ready. Sending again requires new consent.')
-    await expect(p.locator('.analysis-result')).toContainText('20 minutes')
-    await expect(p.locator('.analysis-result')).toContainText('Generated interpretation')
-    await p.locator('.analysis-result').getByRole('button', { name: 'Analysis evidence' }).first().click()
-    await expect(p.locator('.analysis-result .source-detail')).toContainText('Harbour Transit')
-    assert.deepEqual(await (await web.get('/api/v1/stories/route-24')).json(), report)
-    await expect(p.getByRole('checkbox')).not.toBeChecked()
-    await expect(p.locator('#analysis-context')).toHaveValue('')
-    await expect(btn('Request analysis')).toBeDisabled()
-    await check('/settings/analysis')
-    await expect(p.locator('#profile-context')).toHaveValue('')
     stage = 'preferences'
     await check('/settings')
     const appUpdates = p.getByRole('region', { name: 'App updates' })
@@ -209,12 +171,6 @@ async function run() {
     await expect(p.locator('#panel-corners')).toHaveValue('square')
     await check('/saved')
     await expect(p.locator('[data-story-id="route-24"]')).toBeVisible()
-    stage = 'Portuguese interpretation and evidence'
-    await check('/stories/route-24')
-    await requestWithKeyboard('Solicitar análise', 'Interpretação pronta. Um novo envio exige nova autorização.')
-    await expect(p.locator('.analysis-result')).toContainText('Interpretação gerada')
-    await p.locator('.analysis-result').getByRole('button', { name: 'Evidências da análise' }).first().click()
-    await expect(p.locator('.analysis-result .source-detail')).toContainText('Harbour Transit')
     stage = 'disputed reporting and source keyboard order'
     await check('/stories/river-archive')
     await expect(p.locator('.timeline li').first()).toContainText('Contestado')
@@ -284,12 +240,10 @@ async function run() {
       true,
     )
     await check('/stories/route-24')
-    await p.locator('#analysis-context').fill('Synthetic context for logout')
     await btn('Sair').click()
     await expect(p.getByRole('link', { name: 'Sign in', exact: true })).toBeVisible()
     await check('/stories/route-24')
-    await expect(p.locator('#analysis-context')).toHaveValue('')
-    await expect(p.locator('.analysis-result')).toHaveCount(0)
+    await expect(p.locator('.read-status')).toContainText('Sign in')
     assert.ok((await browserUser()).id)
     assert.deepEqual(network, [])
     stage = 'sign in again before restart'
@@ -307,7 +261,7 @@ async function run() {
     await expect(btn('Sign out')).toHaveCount(0)
     assert.ok((await browserUser()).id)
     console.log(
-      'Packaged reader passed. Reader state, consent, localized reporting, source permissions, logout and session clearance on restart.',
+      'Packaged reader passed. Reader state, localized reporting, source permissions, logout and session clearance on restart.',
     )
   } catch {
     throw Error('Windows reader assertion failed during ' + stage)

@@ -137,8 +137,9 @@ test("two windows adopt an edition without background writes or private offline 
     await expect
       .poll(() => other.reads.get("route-24"))
       .toBe(storyFixture.revision);
-    const unsent = companion.locator("#analysis-context");
-    await unsent.fill("Rascunho fictício na outra janela");
+    const source = companion.locator(".story-aside .citation button").first();
+    await source.click();
+    await expect(source).toHaveAttribute("aria-expanded", "true");
     await expect(action).toHaveCount(0);
     const writes = [current.writes.length, other.writes.length];
     const companionNavigation = await companion.evaluate(
@@ -160,7 +161,7 @@ test("two windows adopt an edition without background writes or private offline 
     await expect.poll(edition).toBe("second");
     await expect(companion).toHaveURL(route);
     await expect(otherAction).toBeVisible();
-    await expect(unsent).toHaveValue("Rascunho fictício na outra janela");
+    await expect(source).toHaveAttribute("aria-expanded", "true");
     expect(await companion.evaluate(() => performance.timeOrigin)).toBe(
       companionNavigation,
     );

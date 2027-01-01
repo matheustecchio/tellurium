@@ -2,6 +2,8 @@
 
 The executable registry starts in [migration 0003](../backend/migrations/0003_sources.sql). Each row records terms and license links, attribution, separate permissions, review state and date. The sources endpoint exposes policy and sanitized health, including failures, latest success and the next retry. Only an administrator can toggle intake. The operator command below records restrictive decisions. A grant, renewal or expansion of rights requires a separately reviewed migration.
 
+**Model use** records whether the source terms allow Tellurium itself to process the text with a model. Tellurium currently runs none. The column does not limit the [assistant endpoint](assistant.md), which returns every displayed story to the assistant a reader chose, as decided on 2026-12-31.
+
 | Source | Permitted scope | Attribution | Storage | Display | Model use | Initial state |
 | --- | --- | --- | --- | --- | --- | --- |
 | Harbour Transit, Northbank Bulletin, Northbank Civic Desk | Original fictional records under the [project license](../LICENSE) | Name the fictional publisher and label the material as synthetic | Yes | Yes | Yes | Approved, enabled for fixtures |
@@ -21,13 +23,11 @@ on installation. The manual article and debate-record grants are separate.
 
 | Registry key | Approved acquisition and projection | Model use |
 | --- | --- | --- |
-| `cso-unemployment` | Read the official MUM01 JSON-stat dataset. Keep the latest monthly, seasonally adjusted Irish unemployment rate for both sexes aged 15–74, the reference month and dataset timestamp. Credit CSO Ireland and link the dataset and license. Drop contact metadata and other series. [Dataset](https://data.gov.ie/dataset/mum01-seasonally-adjusted-monthly-unemployment) · [CSO reuse policy](https://www.cso.ie/en/aboutus/whoweare/copyrightpolicy/) | On-demand analysis of the retained first-party statistical projection under CC BY 4.0 |
-| `eurostat-unemployment` | Query the official `une_rt_m` API for the EU-27 aggregate, total ages and both sexes as a share of the labour force, seasonally adjusted. Select the most recent unflagged observation in the three-month response and credit European Commission, Eurostat. Preserve the month and dataset timestamp. [API guide](https://ec.europa.eu/eurostat/en/web/user-guides/data-browser/api-data-access/api-introduction) · [Eurostat reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) | On-demand analysis of the retained first-party EU aggregate only |
+| `cso-unemployment` | Read the official MUM01 JSON-stat dataset. Keep the latest monthly, seasonally adjusted Irish unemployment rate for both sexes aged 15–74, the reference month and dataset timestamp. Credit CSO Ireland and link the dataset and license. Drop contact metadata and other series. [Dataset](https://data.gov.ie/dataset/mum01-seasonally-adjusted-monthly-unemployment) · [CSO reuse policy](https://www.cso.ie/en/aboutus/whoweare/copyrightpolicy/) | Permitted for the retained first-party statistical projection under CC BY 4.0 |
+| `eurostat-unemployment` | Query the official `une_rt_m` API for the EU-27 aggregate, total ages and both sexes as a share of the labour force, seasonally adjusted. Select the most recent unflagged observation in the three-month response and credit European Commission, Eurostat. Preserve the month and dataset timestamp. [API guide](https://ec.europa.eu/eurostat/en/web/user-guides/data-browser/api-data-access/api-introduction) · [Eurostat reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) | Permitted for the retained first-party EU aggregate only |
 | `oireachtas-acts` | Query the legislation API for up to 20 enacted items in a rolling 45-day window. Keep act and bill identifiers, the official short title, signing date and registry update time. Link the bill record and credit the Houses of the Oireachtas Service. Exclude bill text, debates, attachments, sponsor data and linked documents. [API terms](https://api.oireachtas.ie/) | Off |
 
-The statistical grants block hosted dispatch. The worker does not call a model.
-Reader-requested model analysis uses only permitted story data and explicitly
-consented context. The in-app source links include attribution and disclose
+No part of the server calls a model. The in-app source links include attribution and disclose
 Tellurium's summaries and translations. The original source controls whether a
 law is in force. A signing date establishes enactment.
 
@@ -35,9 +35,6 @@ The local preview on 2026-12-28 collected one record for each unemployment
 series and six Irish acts. The scheduler recorded success and a 15-minute
 next attempt for each API. The PostgreSQL regression replays the same batch
 and checks that a corrected rate advances the existing story exactly once.
-Chromium verified a consented pt-BR analysis of the Irish statistic using
-Qwen3 8B through Ollama on loopback. A legislative analysis request was
-rejected by source policy and the cited statistical timeline remained unchanged.
 
 ## Editorial source review
 
@@ -138,7 +135,7 @@ summary was explicitly imported. Replaying that import added zero evidence.
 Reviewed on 2026-12-28 and 2026-12-29 for the loopback-only, individual and
 non-commercial edition. The reader shows the selected feed in publisher order, opens articles
 at the publisher and keeps the most recent snapshot in RAM. It adds no RSS
-items to the database, search, timeline or AI analysis. Only plain feed text,
+items to the database, search, timeline or assistant endpoint. Only plain feed text,
 dates, optional credit and approved channel branding are rendered. Article
 pages, bodies and photos are outside this review.
 
@@ -301,6 +298,6 @@ Storage revocation hides reporting immediately. Confirm the approved removal and
 
 A corroborating publisher can support a new, independently reviewed summary when its own license covers that material. The current pipeline cannot reliably trace each assertion to that publisher. It withholds the original story and blocks replay of its retired identity. Any future replacement needs fresh verification and a deliberate editorial workflow. Do not copy previous summary text, dispute labels, chronology or reader cursors into it automatically.
 
-Rights changes are serialized with active provider exchanges and ingestion. Queued provider requests recheck the current permission and reporting revision before dispatch. The compatible adapter has bounded timeouts. An already dispatched request may reach its provider before the decision commits. It cannot be recalled by this application. Record the exposure window with the provider and follow the agreed retention or deletion process. Previously rendered pages, copied material and external links are outside server control. API data is omitted from offline shell storage.
+Rights changes are serialized with ingestion. The reader and the assistant endpoint stop serving a withdrawn story as soon as the decision commits. Previously rendered pages, text an assistant already read, copied material and external links are outside server control. API data is omitted from offline shell storage.
 
 Keep pre-withdrawal backups private until the retention window expires or applicable rights require earlier destruction. Reconcile any legal hold with the owner and reviewer. When restoring, replay the independent journal before re-enabling access. See the [recovery runbook](recovery.md#restore-and-validation).

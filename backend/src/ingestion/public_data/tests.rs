@@ -125,13 +125,6 @@ async fn replay_and_correction_preserve_one_story_and_enforce_separate_grants() 
     let story = db::story(pool, &initial.story).await.unwrap().unwrap();
     assert_eq!(story.summary.revision, 2);
     assert!(story.summary.ai_allowed);
-    let hosted_ai_allowed: bool =
-        sqlx::query_scalar("SELECT hosted_ai_allowed FROM story_model_access WHERE id=$1")
-            .bind(&story.summary.id)
-            .fetch_one(pool)
-            .await
-            .unwrap();
-    assert!(!hosted_ai_allowed);
     assert_eq!(
         story.timeline[0].previous_value.as_deref(),
         Some("4.6% in November 2026")

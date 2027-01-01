@@ -132,16 +132,6 @@ for (const width of [320, 768, 1024, 1440]) {
       .click();
     await expect(page.getByText("Revised timetable bulletin")).toBeVisible();
     expect(state.writes).toHaveLength(0);
-    expect(state.analysis).toHaveLength(0);
-    await page.getByRole("button", { name: "Commuter", exact: true }).click();
-    await page.getByRole("checkbox").check();
-    await page
-      .getByRole("button", { name: "Request analysis", exact: true })
-      .click();
-    await expect(
-      page.getByText("Interpretation only. Arrival time remains unknown."),
-    ).toBeVisible();
-    expect(state.analysis).toHaveLength(1);
     expect(
       await page.evaluate(() => [localStorage.length, sessionStorage.length]),
     ).toEqual([0, 0]);
@@ -216,8 +206,9 @@ test("account journey: sign up, follow, search, save, read history, settings and
     })
     .click();
   await expect(
-    page.getByText("No new material developments since your last reading."),
+    page.getByRole("heading", { name: "Timeline", exact: true }),
   ).toBeVisible();
+  await expect(page.locator(".changes")).toHaveCount(0);
   await page.goto("/settings");
   await expect(page.getByRole("region", { name: "App updates" })).toBeVisible();
   await page.getByLabel("Display name", { exact: true }).fill("Updated Reader");
@@ -245,66 +236,6 @@ test("account journey: sign up, follow, search, save, read history, settings and
   await expect(
     page.getByRole("link", { name: "Sign in", exact: true }),
   ).toBeVisible();
-  expect(
-    await page.evaluate(() => [localStorage.length, sessionStorage.length]),
-  ).toEqual([0, 0]);
-  expect(state.errors).toEqual([]);
-});
-test("private provider context is an editable suggestion and credentials stay write-only", async ({
-  page,
-}) => {
-  const state = await mockApi(page, { signedIn: true });
-  await page.goto("/settings/analysis");
-  await page
-    .getByLabel("Saved context (optional)", { exact: true })
-    .fill("I need accessible public transport.");
-  await page
-    .getByRole("button", { name: "Save analysis settings", exact: true })
-    .click();
-  await expect(
-    page.getByText("Analysis settings saved.", { exact: true }),
-  ).toBeVisible();
-  await page.goto("/stories/route-24");
-  await expect(page.getByText(/Reading saved/)).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Your context (optional)", exact: true }),
-  ).toHaveValue("");
-  expect(state.analysis).toHaveLength(0);
-  await page
-    .getByRole("button", {
-      name: "Use saved context as an editable suggestion",
-      exact: true,
-    })
-    .click();
-  await expect(page.getByRole("textbox")).toHaveValue(
-    "I need accessible public transport.",
-  );
-  await page.getByRole("checkbox").check();
-  await page
-    .getByRole("button", { name: "Request analysis", exact: true })
-    .click();
-  await expect(
-    page.getByText("Interpretation only. Arrival time remains unknown."),
-  ).toBeVisible();
-  await expect(page.getByRole("checkbox")).not.toBeChecked();
-  await expect(page.locator('[data-action="request-analysis"]')).toBeDisabled();
-  await expect(page.getByRole("textbox")).toHaveValue("");
-  await page.getByRole("button", { name: "Clear", exact: true }).click();
-  await expect(
-    page.getByText("Interpretation only. Arrival time remains unknown."),
-  ).toHaveCount(0);
-  await page.goto("/settings/analysis");
-  await page
-    .getByRole("button", { name: "Remove key and saved context", exact: true })
-    .click();
-  await expect(
-    page.getByText("Key and saved context removed. Local analysis restored.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Saved context (optional)" }),
-  ).toHaveValue("");
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
@@ -448,16 +379,10 @@ test("installable offline shell caches assets and never caches API responses", a
     0,
   );
 });
-import { providerFixture } from "../src/fixtures";
-test("login, write-only external credentials and exact disclosed consent boundary", async ({
+test("signing out leaves no private session behind the back button", async ({
   page,
 }) => {
   const state = await mockApi(page);
-  state.setProvider({
-    ...providerFixture,
-    external_enabled: true,
-    endpoint: "https://analysis.example.invalid/v1",
-  });
   await page.goto("/login");
   await page
     .getByLabel("Email", { exact: true })
@@ -469,47 +394,8 @@ test("login, write-only external credentials and exact disclosed consent boundar
   await expect(
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
-  await page.goto("/settings/analysis");
-  await page
-    .getByRole("combobox", { name: "Provider", exact: true })
-    .selectOption("openai-compatible");
-  await page
-    .getByRole("textbox", { name: "Model", exact: true })
-    .fill("fixture-model");
-  const input = page.getByLabel("API key (write-only)", { exact: true });
-  await input.fill(["synthetic", "test", "only"].join("-"));
-  await page
-    .getByRole("button", { name: "Save analysis settings", exact: true })
-    .click();
-  await expect(
-    page.getByText("Analysis settings saved.", { exact: true }),
-  ).toBeVisible();
-  await expect(input).toHaveValue("");
   await page.goto("/stories/route-24");
-  await expect(
-    page.getByText("https://analysis.example.invalid/v1", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("fixture-model", { exact: true })).toBeVisible();
-  expect(state.analysis).toHaveLength(0);
-  await page.getByRole("checkbox").check();
-  await page
-    .getByRole("button", { name: "Request analysis", exact: true })
-    .click();
-  await expect(
-    page.getByText("Interpretation only. Arrival time remains unknown."),
-  ).toBeVisible();
-  await expect(page.getByRole("checkbox")).not.toBeChecked();
-  await expect(page.locator('[data-action="request-analysis"]')).toBeDisabled();
-  expect(state.analysis).toEqual([
-    {
-      context: "",
-      consent: true,
-      revision: 2,
-      provider: "openai-compatible",
-      model: "fixture-model",
-      endpoint: "https://analysis.example.invalid/v1",
-    },
-  ]);
+  await expect(page.locator(".read-status")).toContainText("Reading saved");
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
@@ -528,9 +414,6 @@ test("login, write-only external credentials and exact disclosed consent boundar
   await expect(
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("textbox", { name: "Your context (optional)", exact: true }),
-  ).toHaveValue("");
   expect(state.errors).toEqual([]);
 });
 
@@ -647,80 +530,4 @@ test("clock corrections and source estimates retain distinct accessible dates", 
   await expect(
     cited.locator("time[datetime='2026-03-17T08:18:00Z']"),
   ).toBeVisible();
-});
-
-test("a science reader can edit a topic-specific suggestion without sending it", async ({
-  page,
-}) => {
-  const state = await mockApi(page);
-  await page.goto("/stories/river-observatory");
-  await expect(page.getByRole("button", { name: "Commuter" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Teacher", exact: true }).click();
-  await expect(page.locator("#analysis-context")).toHaveValue(/teach science/);
-  await page.getByRole("checkbox").check();
-  await page.locator("#analysis-context").fill("I teach a class.");
-  await expect(page.getByRole("checkbox")).not.toBeChecked();
-  expect(state.analysis).toHaveLength(0);
-});
-
-test("the keyboard can choose, preview and withdraw a note excerpt", async ({
-  page,
-}) => {
-  const state = await mockApi(page);
-  await page.goto("/stories/route-24");
-  const choose = page.getByRole("button", {
-    name: "Choose an excerpt from a file",
-  });
-  const [dialog] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    choose.press("Enter"),
-  ]);
-  await dialog.setFiles({
-    name: "synthetic.txt",
-    mimeType: "text/plain",
-    buffer: Buffer.from("First note line\nUnselected second line"),
-  });
-  const note = page.getByRole("textbox", { name: "Note text on this device" });
-  await note.press("Control+Home");
-  await note.press("Shift+End");
-  await page.getByRole("button", { name: "Use selected text" }).press("Enter");
-  const editor = page.getByRole("textbox", { name: "Your context (optional)" });
-  await expect(editor).toBeFocused();
-  await expect(editor).toHaveValue("First note line");
-  await expect(page.locator("#context-count")).toHaveText(
-    "15 / 2000 characters",
-  );
-  await page.getByRole("checkbox").press("Space");
-  await page.getByRole("checkbox").press("Space");
-  await expect(editor).toHaveValue("");
-  expect(state.analysis).toHaveLength(0);
-});
-
-test("lost settings can be revoked explicitly even when decryption fails", async ({
-  page,
-}) => {
-  await mockApi(page, { signedIn: true });
-  let revoked = 0;
-  await page.route("**/api/v1/provider", async (route) => {
-    if (route.request().method() === "DELETE") {
-      revoked++;
-      return route.fallback();
-    }
-    if (!revoked)
-      return route.fulfill({
-        status: 503,
-        json: { code: "provider_unavailable", message: "Unavailable" },
-      });
-    return route.fallback();
-  });
-  await page.goto("/settings/analysis");
-  const remove = page.getByRole("button", {
-    name: "Remove key and saved context",
-  });
-  await expect(remove).toBeDisabled();
-  await page.getByRole("checkbox").check();
-  expect(revoked).toBe(0);
-  await remove.click();
-  await expect(page.locator("#profile-context")).toBeVisible();
-  expect(revoked).toBe(1);
 });

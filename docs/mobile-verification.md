@@ -3,7 +3,7 @@
 The mobile release gate is [#22](https://github.com/matheustecchio/tellurium/issues/22).
 Use a private secure origin, as described under [Phone sessions](#phone-sessions).
 Use synthetic accounts,
-fixture stories and the deterministic provider on both releases. Record only
+and fixture stories on both releases. Record only
 device test metadata and screenshots with synthetic content.
 
 | Environment | Result | Coverage |
@@ -75,8 +75,7 @@ Known behaviour to record on devices, unchanged by this run:
 
 One person can run both. Use a build that includes the final icon from
 [#13](https://github.com/matheustecchio/tellurium/issues/13); an older build
-cannot pass the icon check. Use only fixture stories, the deterministic provider
-and a throwaway account: name `Test Reader`, email `reader@example.invalid` and
+cannot pass the icon check. Use only fixture stories and a throwaway account: name `Test Reader`, email `reader@example.invalid` and
 a password used nowhere else.
 
 Steps marked **[approval]** install software, change the computer or a phone's

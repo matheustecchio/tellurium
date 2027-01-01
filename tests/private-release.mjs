@@ -49,11 +49,8 @@ const markers = [
   secret(),
   randomUUID() + '@example.invalid',
   randomUUID(),
-  'fixture-only-' + secret(),
-  randomBytes(32).toString('base64'),
-  'fixture-context-' + randomUUID(),
 ]
-const [dbPassword, appPassword, email, password, providerKey, encryptionKey, contextMarker] = markers
+const [dbPassword, appPassword, email, password] = markers
 const base = [
   '--context',
   'default',
@@ -199,7 +196,6 @@ async function rehearsal() {
     [
       'POSTGRES_PASSWORD=' + dbPassword,
       'APP_DB_PASSWORD=' + appPassword,
-      'AI_ENCRYPTION_KEY=' + encryptionKey,
       'REHEARSAL_TLS_DIR=' + tls.replaceAll('\\', '/'),
       'REHEARSAL_PORT=' + port,
       'WORKER_INTERVAL_SECONDS=60',
@@ -327,21 +323,12 @@ async function rehearsal() {
   await assertReader()
   docker('up', '-d', 'worker')
 
-  stage = 'provider failure with no provider egress'
-  await api('provider', 200, 'PUT', {
-    provider: 'openai-compatible',
-    model: 'fixture-model',
-    api_key: providerKey,
+  stage = 'assistant reads a story by number'
+  const { result } = await api('mcp', 200, 'POST', {
+    jsonrpc: '2.0', id: 1, method: 'tools/call',
+    params: { name: 'get_story', arguments: { number: original.number } },
   })
-  await api(route + '/analysis', 503, 'POST', {
-    consent: true,
-    revision: original.revision,
-    provider: 'openai-compatible',
-    model: 'fixture-model',
-    endpoint: 'https://mock-provider.invalid/v1',
-    context: contextMarker,
-  })
-  check(ops().provider.failures === 1 && ops().database.probe_ok)
+  check(!result.isError && result.content[0].text.startsWith('# Story #' + original.number + ': '))
   await assertReader()
 
   stage = 'database outage and restart'

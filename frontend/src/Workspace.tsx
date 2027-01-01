@@ -28,7 +28,6 @@ const routes = new Set<string>([
   "/search",
   "/settings",
   "/settings/security",
-  "/settings/analysis",
   "/login",
   "/signup",
   "/recover",

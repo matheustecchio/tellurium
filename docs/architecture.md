@@ -13,12 +13,10 @@ flowchart LR
     F[Fictional sources] --> I[Ingestion worker]
     S[Approved official datasets] -. operator and administrator opt-in .-> I
     I --> P
-    A --> L[Deterministic interpretation]
-  A -. policy and consent .-> R2[Model on API loopback]
-    A -. policy and consent .-> E[Allowed compatible endpoint]
+    M[Reader's own assistant] -->|read-only stories by number| N
 ```
 
-The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Server code lives in [backend/src](../backend/src). Development, Compose and Windows all run the same reporting and analysis logic.
+The [OpenAPI document](../contracts/openapi.yaml) defines the HTTP boundary. Server code lives in [backend/src](../backend/src). Development, Compose and Windows all run the same reporting logic.
 
 The [desktop update channel](../desktop/README.md#signed-desktop-updates) is
 compiled separately from the reader transport. A normal build leaves it
@@ -39,18 +37,14 @@ the signature and signed version, and starts installation after reader approval.
 
 An anonymous request has no cursor. First visits establish a baseline. The UI captures the incoming revision and prior read revision, renders the difference and acknowledges that exact revision. The backend serializes acknowledgements against material changes, rejects future revisions and never moves a cursor backward. `/updates` shows only already-read stories with a higher revision. An open page retains its change summary until the user leaves.
 
-## From reader to interpretation
+## From story to assistant
 
-The [analysis module](../backend/PROVIDERS.md) returns a cited observation, interpretation, optional question and evidence identifiers. The server renders the observation from reporting. An adapter may interpret supported evidence, with no mechanism to update a fact or a read cursor. No ingestion path calls a model.
-
-The optional compatible adapter requires a signed-in reader, storage key, an approved operator endpoint, a saved credential, allowed evidence and explicit consent. The client sends the displayed story revision, provider, model and endpoint. The server compares them against current state, rechecks rights, reserves a bounded attempt and uses the configured destination. The final permission check runs under a shared lock that a restrictive rights decision acquires exclusively. Saved context enters the editor only through an explicit reader action. No chat memory is assumed.
-
-The [optional local runtime](../backend/PROVIDERS.md#model-on-the-api-host) is a per-analysis choice. It uses the API process's loopback at an operator-configured port, with the same evidence, revision and consent gates. It does not open the hosted credential store or change the reader's saved provider.
+Each story gets a permanent public number when it is first stored. A reader can quote it to their own assistant, which reads the story through the [assistant endpoint](assistant.md) at `/api/v1/mcp`. The endpoint renders the same `visible_stories` data as the reader, ignores sessions and has no write path. No server process calls a model.
 
 ## Process and persistence decisions
 
 - [ADR 0001](adr/0001-story-revisions.md) separates material changes from publications.
 - [ADR 0002](adr/0002-server-processes.md) defines process ownership and failure modes.
-- [ADR 0003](adr/0003-analysis-boundary.md) describes the analysis and consent boundary.
+- [ADR 0007](adr/0007-reader-assistant.md) removes in-app analysis and lets readers bring their own assistant.
 - [ADR 0004](adr/0004-shared-reader.md) defines browser and native transport.
 - [Integration boundaries](integration.md) map the code, migrations and validation commands. [Operations](operations.md) covers the local deployment and test environments.

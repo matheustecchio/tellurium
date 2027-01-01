@@ -8,7 +8,7 @@ Tellurium groups reports into evolving stories. Follow a topic, check what chang
 
 ## Run 0.1.0 locally
 
-The default edition uses six fictional stories, three synthetic publishers and a deterministic analysis provider. No paid API key or live feed is required. Run commands from the repository root. In Windows PowerShell, use `npm.cmd` for `npm`.
+The default edition uses six fictional stories, three synthetic publishers. No paid API key or live feed is required. Run commands from the repository root. In Windows PowerShell, use `npm.cmd` for `npm`.
 
 ### Docker Compose
 
@@ -36,21 +36,18 @@ npm run build --prefix frontend
 node scripts/dev.mjs --local-db --preview
 ```
 
-This starts a private development cluster in `.local/native-db` on port 55439, the API on 18080, the worker and the production reader on 4173. Use `node scripts/dev.mjs --local-db` for Vite on 5173. Stop the launcher with Ctrl+C. To use an existing development database, set `DATABASE_URL` privately and omit `--local-db`. The launcher disables hosted AI.
+This starts a private development cluster in `.local/native-db` on port 55439, the API on 18080, the worker and the production reader on 4173. Use `node scripts/dev.mjs --local-db` for Vite on 5173. Stop the launcher with Ctrl+C. To use an existing development database, set `DATABASE_URL` privately and omit `--local-db`.
 
 Add `--live-sources` with `--local-db` to start the independent Rust live
 worker alongside the fixture worker. Enable each approved source separately
 in the administrator's Sources view. The default live interval is 15 minutes.
-Set `AI_LOCAL_PORT` and `AI_LOCAL_MODEL` for the same launcher to use an
-already installed [loopback model](backend/PROVIDERS.md#model-on-the-api-host) on demand.
 
 ## Explore the reader
 
 1. Read the public edition or create an account with a fictional email and a passphrase of at least 12 characters. New accounts are ordinary readers.
 2. Follow **Transport** under **Topics**. Return to the front page, open Route 24, inspect its timeline and expand a source. Save the story and find it under **Saved** and **History**.
-3. Try **Commuter** and **Cyclist** under the analysis section. Edit the sample, check the destination and explicitly consent for each request. The reported departure stays the same. Arrival time is unknown.
-4. Open **What changed** for material updates to stories you already read. The fixture worker loads the completed edition on the first run. For a live sequence, follow the [guided timetable walkthrough](docs/timetable.md#try-it-in-a-browser). It uses an isolated test schema and advances through the 07:00 read, the duplicate and the correction.
-5. Choose **PT-BR** or English and a light, dark or system theme. Signed-in preferences follow your account. **Sources** shows permissions, intake state and health.
+3. Open **What changed** for material updates to stories you already read. The fixture worker loads the completed edition on the first run. For a live sequence, follow the [guided timetable walkthrough](docs/timetable.md#try-it-in-a-browser). It uses an isolated test schema and advances through the 07:00 read, the duplicate and the correction.
+4. Choose **PT-BR** or English and a light, dark or system theme. Signed-in preferences follow your account. **Sources** shows permissions, intake state and health.
 
 ### Walk through the changing story
 
@@ -74,11 +71,11 @@ The [React reader](frontend/README.md) runs independently of Tauri. Use a suppor
 
 For Windows, follow the [Tauri 2 build instructions](desktop/README.md). With native development, the executable uses the loopback API on port 18080. When using Compose, set `TELLURIUM_API_ORIGIN` to `http://127.0.0.1:4173` in the launching shell. The [packaged reader](docs/proof/desktop.png) keeps its session in Rust memory.
 
-## Source and analysis policy
+## Sources and assistants
 
 [The source register](docs/sources.md) documents the evaluated USGS and ECB datasets, attribution and permitted fields. Both official adapters start disabled. GDELT remains a discovery candidate with processing disabled. The application never retrieves linked publisher pages. See [ingestion](backend/INGESTION.md) for scheduling, retries and the separate operator and administrator controls.
 
-The [provider interface](backend/PROVIDERS.md) supports local deterministic interpretation and an operator-allowlisted OpenAI-compatible endpoint. External calls are off by default. A reader can save an encrypted key and context when storage is configured. Each request uses only explicit context. A provider has no assumed access to chat history or personal notes.
+Tellurium runs no AI analysis. Each story has a public number, and a reader can [connect their own assistant](docs/assistant.md) to the server and quote it. The endpoint is read-only and has no access to reader accounts.
 
 ## Engineering
 

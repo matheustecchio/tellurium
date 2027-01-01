@@ -277,10 +277,7 @@ export function SettingsPage() {
           <a href="/sources">{t("sources")}</a>
           {rssHref && <a href={rssHref}>{t("personalRss")}</a>}
           {user ? (
-            <>
-              <a href="/settings/security">{t("accountSecurity")}</a>
-              <a href="/settings/analysis">{t("profile")}</a>
-            </>
+            <a href="/settings/security">{t("accountSecurity")}</a>
           ) : (
             <a href="/login">{t("signin")}</a>
           )}

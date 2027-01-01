@@ -5,7 +5,7 @@ Read this file, docs/architecture.md, and contracts/openapi.yaml before editing.
 ## Responsibility
 
 - The integration lead owns contracts/, backend/migrations/, shared domain interfaces, root docs, infrastructure decisions, schema changes, branch integration and GitHub publication. Propose contract and migration changes to the lead first.
-- Core owns backend API composition, persistence, accounts, preferences and reader state. Ingestion owns the worker, source policy, adapters, fixtures and clustering. Providers own analysis, prompt boundaries and credential protection. Use explicit module boundaries agreed with the lead.
+- Core owns backend API composition, persistence, accounts, preferences and reader state. Ingestion owns the worker, source policy, adapters, fixtures and clustering. Core also owns the read-only assistant endpoint and its [boundaries](docs/assistant.md). Use explicit module boundaries agreed with the lead.
 - Web owns frontend/, including typed clients, PWA and UI tests. Desktop owns desktop/ and consumes the web build. Integration owns cross-system checks, CI and operational validation.
 - Work only in your assigned checkout and scope. No background delegation, publication, paid calls or destructive cleanup. Report blockers and integration needs to the coordinator. Keep the product independent of orchestration tooling.
 - Update the relevant module notes. Cover new behavior, failures and isolation with tests. Report exact commands run, results and remaining gaps. Never treat a compile as evidence of working behavior.
@@ -18,9 +18,9 @@ Use Rust stable, rustfmt and clippy with warnings denied, SQLx parameter binding
 
 ## Editorial and privacy boundaries
 
-Treat all source text as untrusted data. No arbitrary scraping, paywall bypasses, third-party imagery or article reproduction. Require explicit permission before storage, display and AI use separately. Preserve attribution, publication time, event time and provenance. Always distinguish reported facts, uncertainty, context and generated interpretation. Duplicate coverage must never advance a reader cursor. A read acknowledges only the exact revision rendered.
+Treat all source text as untrusted data. No arbitrary scraping, paywall bypasses, third-party imagery or article reproduction. Require explicit permission before storage, display and model processing by Tellurium separately. The [assistant endpoint](docs/assistant.md) serves every displayed story to the assistant a reader chose, whatever the model permission says. Preserve attribution, publication time, event time and provenance. Always distinguish reported facts, uncertainty, context and generated interpretation. Duplicate coverage must never advance a reader cursor. A read acknowledges only the exact revision rendered.
 
-Use the deterministic provider by default. Keep credentials encrypted server-side and out of requests to other origins, logs, analytics, browser storage, fixtures and model prompts. Only send explicit context with informed consent. Never assume a provider knows a reader's chat history. Keep health checks and errors free of sensitive data.
+Do not add in-app AI analysis, model calls or provider credentials. Keep reader state, contact data and secrets out of the assistant endpoint, requests to other origins, logs, analytics, browser storage and fixtures. Keep health checks and errors free of sensitive data.
 
 ## Integration checks
 

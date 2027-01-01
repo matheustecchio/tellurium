@@ -13,7 +13,7 @@ use axum::{
 use serde::Deserialize;
 use sqlx::PgPool;
 mod accounts;
-mod providers;
+mod mcp;
 mod registry;
 
 #[derive(Debug)]
@@ -150,13 +150,6 @@ pub fn router(pool: PgPool) -> Router {
         .route("/api/v1/stories", get(list))
         .route("/api/v1/stories/{id}", get(story))
         .route("/api/v1/stories/{id}/read", put(read))
-        .route("/api/v1/stories/{id}/analysis", post(providers::analyze))
-        .route(
-            "/api/v1/provider",
-            get(providers::settings)
-                .put(providers::save)
-                .delete(providers::clear),
-        )
         .route("/api/v1/stories/{id}/bookmark", put(registry::bookmark))
         .route("/api/v1/evidence/{id}", get(evidence))
         .route("/api/v1/session", get(accounts::current))
@@ -188,6 +181,7 @@ pub fn router(pool: PgPool) -> Router {
         .route("/api/v1/topics/{id}/follow", put(registry::follow))
         .route("/api/v1/sources", get(registry::sources))
         .route("/api/v1/sources/{id}", put(registry::source))
+        .route(mcp::PATH, post(mcp::handle))
         .fallback(|| async { missing() })
         .method_not_allowed_fallback(|| async {
             Problem::new(
@@ -206,7 +200,10 @@ async fn boundary(request: Request, next: Next) -> Response {
         *request.method(),
         Method::GET | Method::HEAD | Method::OPTIONS
     );
+    // Assistants cannot send the application header. Their endpoint is read-only,
+    // ignores cookies and refuses requests from web pages by itself.
     let mut response = if writing
+        && request.uri().path() != mcp::PATH
         && (request
             .headers()
             .get("X-Tellurium-Client")

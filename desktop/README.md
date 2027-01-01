@@ -75,7 +75,10 @@ download. The checked offer expires after ten minutes. Startup checks are a
 local opt-in, and installation always takes an explicit action.
 
 Keep the updater signing key private and separate from any Windows code-signing
-identity. Sign and rehearse the candidate in a disposable Windows environment
+identity; [two signing keys](../docs/desktop-distribution.md#two-signing-keys)
+sets out who holds each and what happens if one is lost or leaked. Check a signed
+installer with [release verification](../docs/desktop-distribution.md#verify-a-release).
+Sign and rehearse the candidate in a disposable Windows environment
 using an operator-approved release configuration. Use
 `tauri signer sign --app-version <version>` if signing a candidate separately, and
 verify that the manifest announces the signed version. The default tests use

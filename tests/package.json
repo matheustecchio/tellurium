@@ -13,6 +13,7 @@
     "test:recovery": "node recovery.mjs",
     "test:accounts": "node account-lifecycle.mjs",
     "test:guard": "node --test private-postgres.test.mjs",
+    "test:release": "node --test verify-release.test.mjs",
     "check:workflows": "node check-workflows.mjs"
   },
   "devDependencies": {

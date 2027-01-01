@@ -61,9 +61,10 @@ permissions, so this pilot checks the individual article byline and terms.
 | Central Statistics Office Ireland | Irish official statistics | Approved for original bilingual syntheses of individually checked first-party releases under CC BY 4.0. Attribute CSO and link the release and license. Explain the measure, comparison period and revisions. Exclude third-party assets and separately restricted data. [CSO copyright policy](https://www.cso.ie/en/aboutus/whoweare/copyrightpolicy/) |
 | Eurostat | Comparable European statistics | Approved for original bilingual syntheses of individually checked first-party dated releases under CC BY 4.0. Credit European Commission, Eurostat and disclose the summary and translation. Exclude third-party works and datasets with separate restrictions. [Eurostat reuse policy](https://ec.europa.eu/eurostat/help/copyright-notice) |
 | Economic and Social Research Institute (ESRI) | Independent Irish analysis and research reporting | Approved on 2026-12-29 for original bilingual syntheses of two named CC BY 4.0 reports. Credit the named researchers and ESRI, link the original and identify Tellurium's synthesis and translation. Keep estimates separate from observations. Exclude media, third-party material, scheduled intake and model use. [Independence](https://www.esri.ie/about-us/independence) · [Study SUSTAT149 licence](https://www.esri.ie/system/files/publications/SUSTAT149.pdf#page=2) · [Study RS247 licence](https://www.esri.ie/system/files/publications/RS247.pdf#page=2) |
-| Courts News Ireland | Independent Irish court reporting | Approved for original headlines and article links in the personal browser reader. A separate same-day abstract grant has attribution, volume, reporting and non-substitution conditions. Story intake remains pending. [Terms](https://courtsnewsireland.ie/terms-conditions/) · [Copyright policy](https://courtsnewsireland.ie/copyright-policy/) |
-| Irish Examiner | Independent Irish newsroom with national and regional coverage | Approved for the published Ireland feed in the personal browser reader. Article reuse, story intake and model use remain pending. [Official syndication page](https://www.irishexaminer.com/syndication/) · [Terms](https://www.irishexaminer.com/terms-conditions/) |
-| Coimisiún na Meán journalism schemes | Discovery route to funded stories from Irish local newsrooms | The hub permits reuse of eligible LDRS and CRS copy with the original byline, scheme attribution, notice of intent and a correction check. It requires unchanged copy. Keep the bilingual synthesis and scheduled routes closed pending a separate grant. [Reuse conditions](https://journalismschemes.cnam.ie/terms_conditions) |
+| Courts News Ireland | Independent Irish court reporting | Approved for original headlines and article links in the personal browser reader. A separate same-day abstract grant has attribution, volume, reporting and non-substitution conditions. Story intake deferred on 2026-12-31. [Terms](https://courtsnewsireland.ie/terms-conditions/) · [Copyright policy](https://courtsnewsireland.ie/copyright-policy/) · [Review](publisher-qualification.md#recurring-independent-irish-newsroom-delivery) |
+| Irish Examiner | Independent Irish newsroom with national and regional coverage | Approved for the published Ireland feed in the personal browser reader. Article reuse, story intake and model use remain pending, deferred on 2026-12-31. [Official syndication page](https://www.irishexaminer.com/syndication/) · [Terms](https://www.irishexaminer.com/terms-conditions/) · [Review](publisher-qualification.md#recurring-independent-irish-newsroom-delivery) |
+| Coimisiún na Meán journalism schemes | Discovery route to funded stories from Irish local newsrooms | The hub permits reuse of eligible LDRS and CRS copy with the original byline, scheme attribution, notice of intent and a correction check. It requires unchanged copy. Keep the bilingual synthesis and scheduled routes closed pending a separate grant, confirmed on 2026-12-31. [Reuse conditions](https://journalismschemes.cnam.ie/terms_conditions) · [Review](publisher-qualification.md#recurring-independent-irish-newsroom-delivery) |
+| Dublin Inquirer | Independent Dublin newsroom | Pending. Reproduction needs the editor's written permission. No intake. [Terms](https://www.dublininquirer.com/terms-of-service/) · [Review](publisher-qualification.md#recurring-independent-irish-newsroom-delivery) |
 
 These six grants expire on 2027-03-28 and permit storage and display of
 reviewed summaries and citation metadata. AI permission and default intake
@@ -86,7 +87,10 @@ the new report's author, original link and license in both languages.
 Its second import added zero records. The first 12 home stories represented
 seven publishers and Latest remained chronological. The [coverage
 issue](https://github.com/matheustecchio/tellurium/issues/55) tracks recurring
-delivery and independent Irish reporting.
+delivery and independent Irish reporting. The 2026-12-31
+[newsroom qualification](publisher-qualification.md#recurring-independent-irish-newsroom-delivery)
+for [issue #62](https://github.com/matheustecchio/tellurium/issues/62) approved
+no recurring route.
 
 For the Brazilian pilot, open the original, record its named author and
 publication date, and compare the byline, footer and copyright notice.
@@ -157,7 +161,9 @@ pages, bodies and photos are outside this review.
 
 The [publisher qualification matrix](publisher-qualification.md) records
 the permitted personal scope for BBC and RTÉ and the pending grants for
-G1, CNN Brasil and international CNN.
+G1, CNN Brasil and international CNN. It also records the deferred recurring
+routes for Irish Examiner, Courts News Ireland, Dublin Inquirer and the
+journalism scheme portal.
 The Guardian's reader help and current automated-access terms need a scope
 decision before enabling it. An accessible feed alone does not establish a grant.
 Recheck the allowed channels by 2027-03-28 and before any redistribution.

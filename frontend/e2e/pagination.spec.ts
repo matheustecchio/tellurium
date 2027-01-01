@@ -26,6 +26,13 @@ async function feed(page: Page, count: number) {
 }
 const toEnd = (page: Page) =>
   page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+const manualPaging = (page: Page) =>
+  page.addInitScript(() =>
+    localStorage.setItem(
+      "tellurium.appearance.reader",
+      JSON.stringify({ autoLoad: false }),
+    ),
+  );
 
 test("scrolling adds stories until the list ends and keeps the search filters", async ({
   page,
@@ -48,17 +55,29 @@ test("scrolling adds stories until the list ends and keeps the search filters", 
 });
 
 test("Back returns to the same story in a long list", async ({ page }) => {
+  await manualPaging(page);
   const { items, requests, cards } = await feed(page, 60);
   await page.goto("/latest");
   await expect(cards).toHaveCount(12);
-  await toEnd(page);
-  await expect(cards).toHaveCount(24);
-  const card = page.locator('[data-story-id="route-20"]');
-  await card.scrollIntoViewIfNeeded();
-  const top = () => card.evaluate((item) => item.getBoundingClientRect().top);
+  for (const count of [24, 36]) {
+    await page.getByRole("button", { name: "Load more" }).click();
+    await expect(cards).toHaveCount(count);
+  }
+  const link = page.getByRole("link", { name: "Timetable 20" });
+  await link.scrollIntoViewIfNeeded();
+  const anchor = await cards.evaluateAll((rows) =>
+    rows
+      .find((row) => row.getBoundingClientRect().bottom > 0)
+      ?.getAttribute("data-story-id"),
+  );
+  expect(anchor).toBeTruthy();
+  const top = () =>
+    page
+      .locator(`[data-story-id="${anchor}"]`)
+      .evaluate((item) => item.getBoundingClientRect().top);
   const before = await top();
   const shown = await cards.count();
-  await card.getByRole("link").first().click();
+  await link.click();
   await expect(page).toHaveURL(/stories\/route-20$/);
   // A new report at the top must not push the reader off their story.
   items.unshift(
@@ -116,14 +135,6 @@ test("a reader can load more with a button instead of scrolling", async ({
   await page.getByRole("button", { name: "Load more" }).click();
   await expect(cards).toHaveCount(20);
 });
-
-const manualPaging = (page: Page) =>
-  page.addInitScript(() =>
-    localStorage.setItem(
-      "tellurium.appearance.reader",
-      JSON.stringify({ autoLoad: false }),
-    ),
-  );
 
 test("removing a saved story during a fetch keeps the next unread saved row", async ({
   page,

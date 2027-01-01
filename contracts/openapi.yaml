@@ -160,6 +160,23 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/User' }
         default: { $ref: '#/components/responses/Error' }
+    patch:
+      operationId: patchPreferences
+      description: Update only the provided preferences and return the current account.
+      security: [{ session: [] }]
+      parameters: [{ $ref: '#/components/parameters/Client' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PreferencesPatch' }
+      responses:
+        '200':
+          description: Updated reader settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        default: { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteAccount
       description: Require the current password and explicit confirmation. Delete the reader account and its private state.
@@ -513,6 +530,14 @@ components:
     Preferences:
       type: object
       required: [display_name, locale, theme]
+      properties:
+        display_name: { type: string, minLength: 1, maxLength: 80 }
+        locale: { type: string, enum: [en, pt-BR] }
+        theme: { type: string, enum: [system, light, dark] }
+    PreferencesPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
       properties:
         display_name: { type: string, minLength: 1, maxLength: 80 }
         locale: { type: string, enum: [en, pt-BR] }

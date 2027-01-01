@@ -2,12 +2,8 @@ import { ContactPage, SecurityPage } from "./AccountSecurity";
 import { ReaderProvider, useReader } from "./ReaderContext";
 import { Home } from "./Home";
 import { StoryPage } from "./StoryPage";
-import {
-  AuthPage,
-  TopicsPage,
-  SettingsPage,
-  PrivateGate,
-} from "./AccountPages";
+import { AuthPage, TopicsPage, PrivateGate } from "./AccountPages";
+import { SettingsPage } from "./SettingsPage";
 import { SourcesPage } from "./SourcesPage";
 import { Loading } from "./UI";
 import { Workspace } from "./Workspace";

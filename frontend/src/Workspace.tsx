@@ -12,6 +12,7 @@ import { ShellUpdate } from "./ShellUpdate";
 import { ReleaseNotes } from "./ReleaseNotes";
 import { personalRssHref } from "./native";
 import { api } from "./api";
+import { saveFeedPosition } from "./feedPosition";
 
 const destinations = [
   ["/", "front", "home"],
@@ -48,10 +49,9 @@ export function Workspace({ children }: { children: ReactNode }) {
     user,
     ready,
     locale,
-    theme,
     t,
     identity,
-    preferences,
+    saveAccount,
     sessionError,
     sessionChanged,
     choiceError,
@@ -159,6 +159,7 @@ export function Workspace({ children }: { children: ReactNode }) {
       window.scrollTo(0, 0);
       return;
     }
+    saveFeedPosition();
     history.pushState(null, "", next + url.hash);
     focusOnNavigate.current = true;
     setRoute(next);
@@ -347,7 +348,9 @@ export function Workspace({ children }: { children: ReactNode }) {
                 id="header-lang"
                 value={locale}
                 onChange={(event) =>
-                  void preferences(event.target.value as "en" | "pt-BR", theme)
+                  void saveAccount({
+                    locale: event.target.value as "en" | "pt-BR",
+                  })
                 }
               >
                 <option value="en">EN</option>
@@ -375,7 +378,9 @@ export function Workspace({ children }: { children: ReactNode }) {
               {t("sessionError")}
             </p>
           )}
-          {(choiceError || error) && <p role="alert">{t("saveError")}</p>}
+          {((choiceError && path !== "/settings") || error) && (
+            <p role="alert">{t("saveError")}</p>
+          )}
           <ShellUpdate />
           <main
             ref={content}

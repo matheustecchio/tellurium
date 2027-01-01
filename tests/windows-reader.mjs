@@ -162,9 +162,15 @@ async function run() {
     await p.locator('#panel-corners').selectOption('square')
     await expect(p.locator('.appearance-preview')).toHaveAttribute('data-scheme', 'dark')
     await expect(p.locator('.appearance-preview')).toHaveCSS('border-radius', '0px')
-    await btn('Save settings').click()
+    // Every change saves itself.
+    await expect(p.getByText('Configurações salvas.')).toBeVisible()
     await expect(p.locator('html')).toHaveAttribute('lang', 'pt-BR')
-    assert.equal((await browserUser()).locale, 'pt-BR')
+    await expect
+      .poll(async () => {
+        const { locale, theme } = await browserUser()
+        return { locale, theme }
+      })
+      .toEqual({ locale: 'pt-BR', theme: 'dark' })
     await check('/settings')
     await expect(p.locator('#reader-accent')).toHaveValue('indigo')
     await expect(p.locator('#reading-font')).toHaveValue('serif')

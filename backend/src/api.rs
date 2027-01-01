@@ -162,7 +162,9 @@ pub fn router(pool: PgPool) -> Router {
         .route("/api/v1/auth/reset", post(accounts::lifecycle::reset))
         .route(
             "/api/v1/account",
-            put(accounts::update).delete(accounts::lifecycle::delete),
+            put(accounts::update)
+                .patch(accounts::patch_preferences)
+                .delete(accounts::lifecycle::delete),
         )
         .route(
             "/api/v1/account/password",

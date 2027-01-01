@@ -18,6 +18,7 @@ import {
   type ReaderAppearance,
 } from "./appearance";
 type Theme = User["theme"];
+type AccountChange = Parameters<typeof api.patchPreferences>[0];
 function anonymousChoice(key: string) {
   try {
     return localStorage.getItem(`tellurium.${key}`);
@@ -38,6 +39,11 @@ function useReaderState() {
   const [sessionError, setSessionError] = useState(false);
   const [sessionChanged, setSessionChanged] = useState(false);
   const channel = useRef<BroadcastChannel | null>(null);
+  const sessionVersion = useRef(0);
+  const turn = useRef(0);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const draft = useRef<AccountChange>({});
+  const confirmed = useRef<User | null>(null);
   useEffect(() => {
     // Only the invalidation signal crosses tabs. A background story must not
     // be reopened automatically, since that could acknowledge it for a new reader.
@@ -46,6 +52,10 @@ function useReaderState() {
     channel.current = changes;
     changes.onmessage = ({ data }) => {
       if (data !== "changed") return;
+      sessionVersion.current++;
+      turn.current++;
+      draft.current = {};
+      confirmed.current = null;
       setSessionChanged(true);
       setUser(null);
     };
@@ -63,11 +73,13 @@ function useReaderState() {
   const [choiceError, setChoiceError] = useState(false);
   useEffect(() => {
     let active = true;
+    const session = sessionVersion.current;
     api
       .session()
       .then((result) => {
-        if (active) {
+        if (active && sessionVersion.current === session) {
           const next = result.user as User | null;
+          confirmed.current = next;
           setUser(next);
           if (next) {
             setLocale(next.locale);
@@ -99,7 +111,13 @@ function useReaderState() {
     saveAppearance(next, reader);
   }
   function identity(next: User | null) {
-    if (user?.id !== next?.id) channel.current?.postMessage("changed");
+    turn.current++;
+    draft.current = {};
+    if (confirmed.current?.id !== next?.id) {
+      sessionVersion.current++;
+      channel.current?.postMessage("changed");
+    }
+    confirmed.current = next;
     setUser(next);
     if (next) {
       setLocale(next.locale);
@@ -109,28 +127,49 @@ function useReaderState() {
       setTheme(initialTheme);
     }
   }
-  async function preferences(nextLocale: Language, nextTheme: Theme) {
+  async function saveAccount(change: AccountChange): Promise<boolean> {
     setChoiceError(false);
-    try {
-      if (user) {
-        const next = await api.account({
-          display_name: user.display_name,
-          locale: nextLocale,
-          theme: nextTheme,
-        });
-        identity(next);
-      } else {
-        setLocale(nextLocale);
-        setTheme(nextTheme);
-        try {
-          localStorage.setItem("tellurium.locale", nextLocale);
-          localStorage.setItem("tellurium.theme", nextTheme);
-        } catch {
-          /* Preferences remain usable without browser storage. */
-        }
+    if (change.locale) setLocale(change.locale);
+    if (change.theme) setTheme(change.theme);
+    if (!user) {
+      try {
+        localStorage.setItem("tellurium.locale", change.locale ?? locale);
+        localStorage.setItem("tellurium.theme", change.theme ?? theme);
+      } catch {
+        /* Preferences remain usable without browser storage. */
       }
+      return true;
+    }
+    const current = ++turn.current;
+    const session = sessionVersion.current;
+    draft.current = { ...draft.current, ...change };
+    // Only unsent fields are coalesced. A successful patch must never be
+    // replayed by a later save that changes another field.
+    const request = queue.current.then(async () => {
+      if (turn.current !== current) return;
+      const pending = draft.current;
+      draft.current = {};
+      try {
+        const updated = await api.patchPreferences(pending);
+        if (sessionVersion.current === session) confirmed.current = updated;
+      } catch (error) {
+        if (sessionVersion.current === session && turn.current !== current) {
+          draft.current = { ...pending, ...draft.current };
+        }
+        throw error;
+      }
+    });
+    queue.current = request.catch(() => {});
+    try {
+      await request;
+      if (turn.current !== current) return false;
+      identity(confirmed.current);
+      return true;
     } catch {
+      if (turn.current !== current) return false;
+      identity(confirmed.current);
       setChoiceError(true);
+      return false;
     }
   }
   return {
@@ -142,7 +181,7 @@ function useReaderState() {
     theme,
     t: translator(locale),
     identity,
-    preferences,
+    saveAccount,
     palettes,
     readerAppearance,
     setAppearance,

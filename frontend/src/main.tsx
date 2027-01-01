@@ -5,6 +5,7 @@ import App from "./App";
 import "./styles.css";
 import "./edition.css";
 import "./workspace.css";
+import "./finish.css";
 const root = createRoot(document.getElementById("root")!);
 root.render(<App />);
 // Do not revive a private reader snapshot from the browser back/forward cache.

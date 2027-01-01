@@ -1,9 +1,9 @@
 /* Gentum's rail, toolbar and panels, using Tellurium's reader tokens. */
 :root {
-  --paper: #fff;
+  --paper: #f6f7f9;
   --surface: #f7f8fa;
   --panel: #fff;
-  --rail: #f2f3f5;
+  --rail: #eceef2;
   --hover: #e9ebef;
   --active: #e0e3e8;
   --ink: #1a1b1e;
@@ -256,7 +256,7 @@
   min-width: 0;
   padding: clamp(14px, 1.6vw, 22px);
   border: 1px solid var(--line);
-  border-radius: var(--panel-radius, 9px);
+  border-radius: var(--panel-radius, 14px);
   background: var(--panel);
 }
 .workspace-content .lead {
@@ -428,18 +428,8 @@
 .workspace-content .section-heading {
   flex-wrap: wrap;
 }
-.workspace-content :is(#appearance, #reader-preferences) {
+.workspace-content .settings-groups > section {
   scroll-margin-top: 76px;
-}
-.palette-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 14px;
-  font-size: 0.875rem;
-  font-weight: 650;
 }
 .palette-grid {
   display: grid;
@@ -503,11 +493,6 @@
   }
 }
 
-.story-number {
-  margin-right: 8px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 .background h3 {
   margin: 20px 0 8px;
   font-size: 1.0625rem;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { version } from "../package.json";
+import { Icon } from "./Icon";
 import { useReader } from "./ReaderContext";
 import {
   automaticUpdateCheck,
@@ -110,7 +111,9 @@ export function ReleaseNotes() {
   const busy = action !== null || remotelyBusy;
   return (
     <section id="app-updates" aria-labelledby="app-updates-heading">
-      <h2 id="app-updates-heading">{t("appUpdates")}</h2>
+      <h2 id="app-updates-heading">
+        <Icon name="download" /> {t("appUpdates")}
+      </h2>
       <p>{t("appVersion", { version })}</p>
       {native && update?.channel ? (
         <>

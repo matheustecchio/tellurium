@@ -879,14 +879,17 @@ form .primary {
 .more-stories .story-cards {
   margin-top: 32px;
 }
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding-top: 48px;
+.feed-end {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  min-height: 44px;
+  margin-top: 24px;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+}
+.feed-end p {
+  margin: 0;
 }
 .story-toolbar {
   display: flex;
@@ -968,15 +971,6 @@ dd {
   gap: clamp(16px, 4vw, 40px);
   margin-top: 24px;
 }
-.settings-workspace form {
-  margin-top: 0;
-  min-width: 0;
-}
-.settings-workspace #app-updates {
-  grid-column: -2 / -1;
-  border-top: 1px solid var(--line);
-  padding-top: 24px;
-}
 .update-automatic {
   display: flex;
   align-items: baseline;
@@ -999,26 +993,15 @@ dd {
   border-bottom: 1px solid var(--line);
   color: var(--accent);
 }
-.settings-appearance {
-  min-width: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  padding: 0;
-  margin: 24px 0 0;
-}
-.settings-appearance legend {
-  font-weight: 700;
-  padding-right: 8px;
-}
 .appearance-preview {
   margin: 16px 0 24px;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: var(--panel-radius, 9px);
+  border-radius: var(--panel-radius, 14px);
   background: var(--panel);
   color: var(--ink);
 }
-.appearance-preview h2 {
+.appearance-preview h3 {
   font-size: 1rem;
   margin: 0;
 }
@@ -1351,12 +1334,6 @@ main:focus-visible {
   }
   .source-record h2 {
     font-size: 1.5625rem;
-  }
-  .pagination {
-    gap: 12px;
-  }
-  .pagination .button {
-    padding: 10px;
   }
   .story-toolbar {
     align-items: flex-start;

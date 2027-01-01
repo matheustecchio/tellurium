@@ -165,9 +165,12 @@ test('real reader, ingestion, privacy and offline production journey', async ({ 
     }
     await page.goto('/settings')
     await page.locator('#name').fill('Synthetic preference')
+    await page.locator('#name').blur()
     await page.locator('#locale').selectOption('pt-BR')
     await page.locator('#theme').selectOption('dark')
-    await page.locator('form button.primary').click()
+    await expect.poll(async () => (await json(page.request, '/api/v1/session')).user).toMatchObject({
+      display_name: 'Synthetic preference', locale: 'pt-BR', theme: 'dark',
+    })
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR')
     await page.goto('/stories/route-24')
     await expect(page.locator('.story-header h1')).toHaveText((await json(page.request, route + '?lang=pt-BR')).title)
